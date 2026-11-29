@@ -10,6 +10,7 @@ program test_constant_volume_translation
    call test_translation()
    call test_helmholtz_consistency()
    call test_translated_properties()
+   call test_residual_energy_corrections()
    call test_zero_translation()
    call test_excess_properties()
 
@@ -182,18 +183,8 @@ contains
       real(pr) :: T
       real(pr) :: P
       real(pr) :: P_base
-      real(pr) :: Ar
-      real(pr) :: Ar_base
       real(pr) :: lnphi(2)
       real(pr) :: lnphi_base(2)
-      real(pr) :: Hr
-      real(pr) :: Hr_base
-      real(pr) :: Gr
-      real(pr) :: Gr_base
-      real(pr) :: Sr
-      real(pr) :: Sr_base
-      real(pr) :: Cp
-      real(pr) :: Cp_base
       character(len=6) :: root
       integer :: i
 
@@ -214,34 +205,10 @@ contains
       call model%pressure(n, V, T, P)
       call assert(rel_error(P_base, P) < 1.e-12_pr, "Translated pressure equals base pressure at V+C")
 
-      call base%residual_helmholtz(n, W, T, Ar=Ar_base)
-      call model%residual_helmholtz(n, V, T, Ar=Ar)
-      call assert(abs(Ar - Ar_base - sum(n)*R*T*log(V/W)) < 1.e-12_pr, &
-         "Helmholtz includes the ideal-reference correction")
-
       ! For a linear shift, ln(phi_i) changes by -P*c_i/(RT).
       call base%lnphi_vt(n, W, T, lnPhi=lnphi_base)
       call model%lnphi_vt(n, V, T, lnPhi=lnphi)
       call assert(allclose(lnphi_base-P*c/(R*T), lnphi, 1.e-12_pr), "Fugacity coefficient correction")
-
-      ! These residual properties use the ideal reference at each state's volume.
-      call base%gibbs_residual_vt(n, W, T, Gr=Gr_base)
-      call model%gibbs_residual_vt(n, V, T, Gr=Gr)
-      call assert(abs(Gr - (Gr_base - P*C_total + sum(n)*R*T*log(V/W))) < 1.e-10_pr, &
-         "Residual Gibbs includes the volume reference correction")
-
-      call base%entropy_residual_vt(n, W, T, Sr=Sr_base)
-      call model%entropy_residual_vt(n, V, T, Sr=Sr)
-      call assert(abs(Sr - (Sr_base - sum(n)*R*log(V/W))) < 1.e-10_pr, &
-         "Residual entropy includes the volume reference correction")
-
-      call base%enthalpy_residual_vt(n, W, T, Hr=Hr_base)
-      call model%enthalpy_residual_vt(n, V, T, Hr=Hr)
-      call assert(rel_error(Hr_base-P*C_total, Hr) < 1.e-12_pr, "Residual enthalpy changes by -P*C")
-
-      call base%Cp_residual_vt(n, W, T, Cp_base)
-      call model%Cp_residual_vt(n, V, T, Cp)
-      call assert(rel_error(Cp_base, Cp) < 1.e-12_pr, "Constant shift preserves residual Cp")
 
       ! The inherited volume method uses the base solver for each root type.
       do i = 1, 3
@@ -266,6 +233,155 @@ contains
       V = model%get_v0(n, 1._pr, 200._pr)
       call assert(rel_error(W-C_total, V) < 1.e-12_pr, "Initial volume is shifted by C")
    end subroutine test_translated_properties
+
+   subroutine test_residual_energy_corrections()
+      ! Follow "Residual energetic properties" in the volume-translations guide.
+      class(ArModel), allocatable :: base
+      type(ConstantVolumeTranslation) :: model
+      real(pr), parameter :: tol = 1.e-10_pr
+      real(pr) :: n(2)
+      real(pr) :: shifts(2)
+      real(pr) :: nt
+      real(pr) :: V
+      real(pr) :: W
+      real(pr) :: T
+      real(pr) :: P
+      real(pr) :: C
+      real(pr) :: dCdT
+      real(pr) :: d2CdT2
+      real(pr) :: dPdT_base
+      real(pr) :: dPdW_base
+      real(pr) :: ArTW_base
+      real(pr) :: ArWW_base
+      real(pr) :: Ar
+      real(pr) :: Ar_base
+      real(pr) :: Gr
+      real(pr) :: Gr_base
+      real(pr) :: Sr
+      real(pr) :: Sr_base
+      real(pr) :: Ur
+      real(pr) :: Ur_base
+      real(pr) :: Hr
+      real(pr) :: Hr_base
+      real(pr) :: Cv
+      real(pr) :: Cv_base
+      real(pr) :: Cp
+      real(pr) :: Cp_base
+      real(pr) :: expected
+      integer :: state
+
+      ! Non-normalized amounts: every energy and displacement is extensive.
+      base = PengRobinson76(&
+         [190.564_pr, 305.32_pr], [45.99_pr, 48.72_pr], [0.01142_pr, 0.0995_pr] &
+         )
+      n = [0.8_pr, 1.5_pr]
+      nt = sum(n)
+      shifts = [0.012_pr, 0.021_pr]
+      model = ConstantVolumeTranslation(base, shifts)
+
+      ! C is temperature independent. Keep its zero derivatives visible so
+      ! each expected value can be read directly against the general formula.
+      C = dot_product(n, shifts)
+      dCdT = 0._pr
+      d2CdT2 = 0._pr
+
+      do state = 1, 2
+         T = 330._pr + 100._pr*real(state - 1, pr)
+         V = 0.8_pr
+         W = V + C
+
+         call base%pressure(n, W, T, P, dPdT=dPdT_base, dPdV=dPdW_base)
+
+         ! VT references: ideal gas at V for the translation, at W for the base.
+         ! Helmholtz: the logarithm moves the ideal-gas reference from W to V.
+         call base%residual_helmholtz(n, W, T, Ar=Ar_base, ArTV=ArTW_base, ArV2=ArWW_base)
+         call model%residual_helmholtz(n, V, T, Ar=Ar)
+
+         expected = Ar_base + nt*R*T*log(V/W)
+         call assert(abs(Ar - expected) < tol, "Constant VT: Ar = Ar_base + NRT ln(V/W)")
+
+         ! Gibbs: pressure-volume correction plus the reference correction.
+         call base%gibbs_residual_vt(n, W, T, Gr=Gr_base)
+         call model%gibbs_residual_vt(n, V, T, Gr=Gr)
+
+         expected = Gr_base - P*C + nt*R*T*log(V/W)
+         call assert(abs(Gr - expected) < tol, "Constant VT: Gr = Gr_base - PC + NRT ln(V/W)")
+
+         ! Entropy: the temperature-dependent contribution vanishes here.
+         call base%entropy_residual_vt(n, W, T, Sr=Sr_base)
+         call model%entropy_residual_vt(n, V, T, Sr=Sr)
+
+         expected = Sr_base + P*dCdT - nt*R*log(V/W)
+         call assert(abs(Sr - expected) < tol, "Constant VT: Sr = Sr_base + P dC/dT - NR ln(V/W)")
+
+         ! Internal energy is preserved; enthalpy still changes by -PC.
+         call base%internal_energy_residual_vt(n, W, T, Ur=Ur_base)
+         call model%internal_energy_residual_vt(n, V, T, Ur=Ur)
+
+         expected = Ur_base + T*P*dCdT
+         call assert(abs(Ur - expected) < tol, "Constant VT: Ur = Ur_base + TP dC/dT")
+
+         call base%enthalpy_residual_vt(n, W, T, Hr=Hr_base)
+         call model%enthalpy_residual_vt(n, V, T, Hr=Hr)
+
+         expected = Hr_base - P*(C - T*dCdT)
+         call assert(abs(Hr - expected) < tol, "Constant VT: Hr = Hr_base - P(C - T dC/dT)")
+
+         ! Cv: check both documented forms, first Helmholtz, then pressure.
+         ! Base T derivatives hold W fixed; ArTW and ArWW differentiate W.
+         call base%Cv_residual_vt(n, W, T, Cv_base)
+         call model%Cv_residual_vt(n, V, T, Cv)
+
+         expected = Cv_base &
+            - 2*T*(ArTW_base - nt*R/W)*dCdT &
+            - T*(ArWW_base + nt*R*T/W**2)*dCdT**2 &
+            + T*P*d2CdT2
+         call assert(abs(Cv - expected) < tol, "Constant VT: Cv correction from Helmholtz derivatives")
+
+         expected = Cv_base + 2*T*dPdT_base*dCdT + T*dPdW_base*dCdT**2 + T*P*d2CdT2
+         call assert(abs(Cv - expected) < tol, "Constant VT: Cv correction from pressure derivatives")
+
+         ! Cp: only the second temperature derivative of C survives.
+         call base%Cp_residual_vt(n, W, T, Cp_base)
+         call model%Cp_residual_vt(n, V, T, Cp)
+
+         expected = Cp_base + T*P*d2CdT2
+         call assert(abs(Cp - expected) < tol, "Constant VT: Cp = Cp_base + TP d2C/dT2")
+
+         ! PT references: both models now use the ideal gas at the same P,T.
+         ! Solve the same branch in each model; the logarithms must cancel.
+         call base%helmholtz_residual_pt(n, P, T, "vapor", Ar=Ar_base)
+         call model%helmholtz_residual_pt(n, P, T, "vapor", Ar=Ar)
+
+         expected = Ar_base
+         call assert(abs(Ar - expected) < tol, "Constant PT: Ar = Ar_base")
+
+         call base%gibbs_residual_pt(n, P, T, "vapor", Gr=Gr_base)
+         call model%gibbs_residual_pt(n, P, T, "vapor", Gr=Gr)
+
+         expected = Gr_base - P*C
+         call assert(abs(Gr - expected) < tol, "Constant PT: Gr = Gr_base - PC")
+
+         call base%entropy_residual_pt(n, P, T, "vapor", Sr=Sr_base)
+         call model%entropy_residual_pt(n, P, T, "vapor", Sr=Sr)
+
+         expected = Sr_base + P*dCdT
+         call assert(abs(Sr - expected) < tol, "Constant PT: Sr = Sr_base + P dC/dT")
+
+         ! U and H retain the same corrections under the PT convention.
+         call base%internal_energy_residual_pt(n, P, T, "vapor", Ur=Ur_base)
+         call model%internal_energy_residual_pt(n, P, T, "vapor", Ur=Ur)
+
+         expected = Ur_base + T*P*dCdT
+         call assert(abs(Ur - expected) < tol, "Constant PT: Ur = Ur_base + TP dC/dT")
+
+         call base%enthalpy_residual_pt(n, P, T, "vapor", Hr=Hr_base)
+         call model%enthalpy_residual_pt(n, P, T, "vapor", Hr=Hr)
+
+         expected = Hr_base - P*(C - T*dCdT)
+         call assert(abs(Hr - expected) < tol, "Constant PT: Hr = Hr_base - P(C - T dC/dT)")
+      end do
+   end subroutine test_residual_energy_corrections
 
    subroutine test_zero_translation()
       ! With c_i=0 the translated model must reduce to the original EOS.

@@ -9,6 +9,7 @@ program test_linear_volume_translation
    call test_translation()
    call test_helmholtz_consistency()
    call test_translated_properties()
+   call test_residual_energy_corrections()
    call test_property_derivatives()
    call test_constant_limit()
    call test_excess_properties()
@@ -224,17 +225,7 @@ contains
       real(pr) :: P
       real(pr) :: Pbase
       real(pr) :: C
-      real(pr) :: CT
-      real(pr) :: Ar
-      real(pr) :: Arbase
-      real(pr) :: Gr
-      real(pr) :: Grbase
-      real(pr) :: Sr
-      real(pr) :: Srbase
-      real(pr) :: Hr
-      real(pr) :: Hrbase
       real(pr) :: Cp
-      real(pr) :: Cpbase
       real(pr) :: lnphi(4)
       real(pr) :: lnphibase(4)
       real(pr) :: volume_plus
@@ -255,50 +246,25 @@ contains
       V = 0.8_pr
       linear = LinearVolumeTranslation(base, a, b)
 
-      ! Compare corresponding states at two temperatures, with CT /= 0.
+      ! Compare pressure and fugacity at corresponding volumes.
       do i = 1, 2
          T = 400._pr + 200._pr*real(i - 1, pr)
          C = dot_product(n, a + b*T)
-         CT = dot_product(n, b)
          W = V + C
 
          call base%pressure(n, W, T, Pbase)
          call linear%pressure(n, V, T, P)
          call assert(rel_error(P, Pbase) < 1.e-12_pr, "Pressure at corresponding volumes")
 
-         ! The logarithm changes the ideal-gas reference from W to V.
-         call base%residual_helmholtz(n, W, T, Ar=Arbase)
-         call linear%residual_helmholtz(n, V, T, Ar=Ar)
-         call assert(abs(Ar - Arbase - sum(n)*R*T*log(V/W)) < 1.e-10_pr, &
-            "Helmholtz includes the ideal-reference correction")
-
          call base%lnphi_vt(n, W, T, lnPhi=lnphibase)
          call linear%lnphi_vt(n, V, T, lnPhi=lnphi)
          call assert(allclose(lnphi, lnphibase - P*(a + b*T)/(R*T), 1.e-12_pr), &
             "Fugacity coefficient correction")
 
-         ! Residual G and S use ideal references at their respective volumes.
-         call base%gibbs_residual_vt(n, W, T, Gr=Grbase)
-         call linear%gibbs_residual_vt(n, V, T, Gr=Gr)
-         call assert(abs(Gr - (Grbase - P*C + sum(n)*R*T*log(V/W))) < 1.e-10_pr, &
-            "Residual Gibbs includes the volume reference correction")
-
-         call base%entropy_residual_vt(n, W, T, Sr=Srbase)
-         call linear%entropy_residual_vt(n, V, T, Sr=Sr)
-         call assert(abs(Sr - (Srbase + P*CT - sum(n)*R*log(V/W))) < 1.e-10_pr, &
-            "Residual entropy includes the temperature and reference corrections")
-
-         call base%enthalpy_residual_vt(n, W, T, Hr=Hrbase)
-         call linear%enthalpy_residual_vt(n, V, T, Hr=Hr)
-         call assert(abs(Hr - (Hrbase - P*(C - T*CT))) < 1.e-10_pr, &
-            "Enthalpy changes by -P*(C - T*CT)")
-
-         call base%Cp_residual_vt(n, W, T, Cpbase)
-         call linear%Cp_residual_vt(n, V, T, Cp)
-         call assert(abs(Cp - Cpbase) < 1.e-10_pr, "Linear shift preserves Cp at fixed P")
       end do
 
       ! Cp is also the temperature derivative of enthalpy at fixed pressure.
+      call linear%Cp_residual_vt(n, V, T, Cp)
       call linear%volume(n, P, T + step, volume_plus, "vapor")
       call linear%volume(n, P, T - step, volume_minus, "vapor")
       call assert(volume_plus > 0._pr .and. volume_minus > 0._pr, "Cp test volumes are positive")
@@ -313,6 +279,164 @@ contains
       call assert(W > 0._pr .and. V > 0._pr, "Positive vapor volumes")
       call assert(abs(V - W + C) < 1.e-12_pr, "Translated vapor volume")
    end subroutine test_translated_properties
+
+   subroutine test_residual_energy_corrections()
+      ! Follow "Residual energetic properties" in the volume-translations guide.
+      class(ArModel), allocatable :: base
+      type(LinearVolumeTranslation) :: model
+      real(pr), parameter :: tol = 1.e-10_pr
+      real(pr) :: n(4)
+      real(pr) :: a(4)
+      real(pr) :: b(4)
+      real(pr) :: nt
+      real(pr) :: V
+      real(pr) :: W
+      real(pr) :: T
+      real(pr) :: P
+      real(pr) :: C
+      real(pr) :: dCdT
+      real(pr) :: d2CdT2
+      real(pr) :: dPdT_base
+      real(pr) :: dPdW_base
+      real(pr) :: ArTW_base
+      real(pr) :: ArWW_base
+      real(pr) :: Ar
+      real(pr) :: Ar_base
+      real(pr) :: Gr
+      real(pr) :: Gr_base
+      real(pr) :: Sr
+      real(pr) :: Sr_base
+      real(pr) :: Ur
+      real(pr) :: Ur_base
+      real(pr) :: Hr
+      real(pr) :: Hr_base
+      real(pr) :: Cv
+      real(pr) :: Cv_base
+      real(pr) :: Cp
+      real(pr) :: Cp_base
+      real(pr) :: expected
+      integer :: state
+
+      ! Non-normalized amounts and mixed-sign slopes exercise the extensive
+      ! translation with a nonzero first temperature derivative.
+      base = PengRobinson76(&
+         [190.564_pr, 305.32_pr, 369.83_pr, 425.12_pr], &
+         [45.99_pr, 48.72_pr, 42.48_pr, 37.96_pr], &
+         [0.0115_pr, 0.0995_pr, 0.1523_pr, 0.2002_pr] &
+         )
+      n = [1.5_pr, 0.2_pr, 0.7_pr, 2.3_pr]
+      nt = sum(n)
+      a = [0.010_pr, 0.020_pr, -0.005_pr, 0.030_pr]
+      b = [0.00004_pr, -0.00002_pr, 0.00003_pr, 0.00002_pr]
+      model = LinearVolumeTranslation(base, a, b)
+
+      ! Calculate C and its derivatives from the prescribed rule, rather
+      ! than asking the implementation for the expected corrections.
+      dCdT = dot_product(n, b)
+      d2CdT2 = 0._pr
+
+      do state = 1, 2
+         T = 400._pr + 200._pr*real(state - 1, pr)
+         C = dot_product(n, a + b*T)
+         V = 0.8_pr
+         W = V + C
+
+         call base%pressure(n, W, T, P, dPdT=dPdT_base, dPdV=dPdW_base)
+
+         ! VT references: ideal gas at V for the translation, at W for the base.
+         ! Helmholtz: the logarithm moves the ideal-gas reference from W to V.
+         call base%residual_helmholtz(n, W, T, Ar=Ar_base, ArTV=ArTW_base, ArV2=ArWW_base)
+         call model%residual_helmholtz(n, V, T, Ar=Ar)
+
+         expected = Ar_base + nt*R*T*log(V/W)
+         call assert(abs(Ar - expected) < tol, "Linear VT: Ar = Ar_base + NRT ln(V/W)")
+
+         ! Gibbs: pressure-volume correction plus the reference correction.
+         call base%gibbs_residual_vt(n, W, T, Gr=Gr_base)
+         call model%gibbs_residual_vt(n, V, T, Gr=Gr)
+
+         expected = Gr_base - P*C + nt*R*T*log(V/W)
+         call assert(abs(Gr - expected) < tol, "Linear VT: Gr = Gr_base - PC + NRT ln(V/W)")
+
+         ! Entropy now includes the nonzero temperature derivative of C.
+         call base%entropy_residual_vt(n, W, T, Sr=Sr_base)
+         call model%entropy_residual_vt(n, V, T, Sr=Sr)
+
+         expected = Sr_base + P*dCdT - nt*R*log(V/W)
+         call assert(abs(Sr - expected) < tol, "Linear VT: Sr = Sr_base + P dC/dT - NR ln(V/W)")
+
+         ! Internal energy and enthalpy have no logarithmic reference term.
+         call base%internal_energy_residual_vt(n, W, T, Ur=Ur_base)
+         call model%internal_energy_residual_vt(n, V, T, Ur=Ur)
+
+         expected = Ur_base + T*P*dCdT
+         call assert(abs(Ur - expected) < tol, "Linear VT: Ur = Ur_base + TP dC/dT")
+
+         call base%enthalpy_residual_vt(n, W, T, Hr=Hr_base)
+         call model%enthalpy_residual_vt(n, V, T, Hr=Hr)
+
+         expected = Hr_base - P*(C - T*dCdT)
+         call assert(abs(Hr - expected) < tol, "Linear VT: Hr = Hr_base - P(C - T dC/dT)")
+
+         ! For C = sum(n_i*(a_i + b_i*T)), enthalpy also simplifies to this.
+         expected = Hr_base - P*dot_product(n, a)
+         call assert(abs(Hr - expected) < tol, "Linear VT: Hr = Hr_base - P sum(n_i a_i)")
+
+         ! Cv: check both documented forms, first Helmholtz, then pressure.
+         ! Base T derivatives hold W fixed; ArTW and ArWW differentiate W.
+         call base%Cv_residual_vt(n, W, T, Cv_base)
+         call model%Cv_residual_vt(n, V, T, Cv)
+
+         expected = Cv_base &
+            - 2*T*(ArTW_base - nt*R/W)*dCdT &
+            - T*(ArWW_base + nt*R*T/W**2)*dCdT**2 &
+            + T*P*d2CdT2
+         call assert(abs(Cv - expected) < tol, "Linear VT: Cv correction from Helmholtz derivatives")
+
+         expected = Cv_base + 2*T*dPdT_base*dCdT + T*dPdW_base*dCdT**2 + T*P*d2CdT2
+         call assert(abs(Cv - expected) < tol, "Linear VT: Cv correction from pressure derivatives")
+
+         ! Cp is preserved even though Cv changes: d2C/dT2 is zero.
+         call base%Cp_residual_vt(n, W, T, Cp_base)
+         call model%Cp_residual_vt(n, V, T, Cp)
+
+         expected = Cp_base + T*P*d2CdT2
+         call assert(abs(Cp - expected) < tol, "Linear VT: Cp = Cp_base + TP d2C/dT2")
+
+         ! PT references: both models now use the ideal gas at the same P,T.
+         ! Solve the same branch in each model; the logarithms must cancel.
+         call base%helmholtz_residual_pt(n, P, T, "vapor", Ar=Ar_base)
+         call model%helmholtz_residual_pt(n, P, T, "vapor", Ar=Ar)
+
+         expected = Ar_base
+         call assert(abs(Ar - expected) < tol, "Linear PT: Ar = Ar_base")
+
+         call base%gibbs_residual_pt(n, P, T, "vapor", Gr=Gr_base)
+         call model%gibbs_residual_pt(n, P, T, "vapor", Gr=Gr)
+
+         expected = Gr_base - P*C
+         call assert(abs(Gr - expected) < tol, "Linear PT: Gr = Gr_base - PC")
+
+         call base%entropy_residual_pt(n, P, T, "vapor", Sr=Sr_base)
+         call model%entropy_residual_pt(n, P, T, "vapor", Sr=Sr)
+
+         expected = Sr_base + P*dCdT
+         call assert(abs(Sr - expected) < tol, "Linear PT: Sr = Sr_base + P dC/dT")
+
+         ! U and H retain the same corrections under the PT convention.
+         call base%internal_energy_residual_pt(n, P, T, "vapor", Ur=Ur_base)
+         call model%internal_energy_residual_pt(n, P, T, "vapor", Ur=Ur)
+
+         expected = Ur_base + T*P*dCdT
+         call assert(abs(Ur - expected) < tol, "Linear PT: Ur = Ur_base + TP dC/dT")
+
+         call base%enthalpy_residual_pt(n, P, T, "vapor", Hr=Hr_base)
+         call model%enthalpy_residual_pt(n, P, T, "vapor", Hr=Hr)
+
+         expected = Hr_base - P*(C - T*dCdT)
+         call assert(abs(Hr - expected) < tol, "Linear PT: Hr = Hr_base - P(C - T dC/dT)")
+      end do
+   end subroutine test_residual_energy_corrections
 
    subroutine test_property_derivatives()
       ! Check property derivatives independently, at their specified constraints.

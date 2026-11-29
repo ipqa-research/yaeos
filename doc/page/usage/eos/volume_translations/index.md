@@ -230,6 +230,164 @@ The derivatives of \(C\) are supplied by the concrete translation model.
 The volume derivatives contain no \(\partial C/\partial V\) terms because
 this interface requires \(C\) to be independent of volume.
 
+## Residual energetic properties
+
+The [residual-property definitions](../index.html) express each property in
+terms of \(A^r\) and its derivatives. Substituting the translated derivatives
+above gives **the base property plus a translation contribution**.
+In every comparison below, the translated model is evaluated at
+\((\mathbf n,V,T)\) and the base model at \((\mathbf n,W,T)\), with
+\(W=V+C\). These corresponding states have the same pressure:
+
+\[
+P=\frac{NRT}{W}-\frac{\partial A^r_{\rm base}}{\partial W}
+\]
+
+All base temperature derivatives hold \(W\) fixed, and derivatives of \(C\)
+hold \(\mathbf n\) fixed. Energies are extensive, in bar L; entropy and heat
+capacities are in bar L/K.
+
+### Ideal-gas reference at each model's volume
+
+First use the `_vt` convention: the ideal reference is at \(V\) for the
+translated model and at \(W\) for the base model. The defining identities are
+
+\[
+\begin{aligned}
+S^r&=-\frac{\partial A^r}{\partial T}\\
+U^r&=A^r-T\frac{\partial A^r}{\partial T}\\
+G^r&=A^r-V\frac{\partial A^r}{\partial V}\\
+H^r&=A^r-T\frac{\partial A^r}{\partial T}
+          -V\frac{\partial A^r}{\partial V}
+\end{aligned}
+\]
+
+For the base model, replace \(V\) by \(W\) in these identities. For example,
+subtracting the two Gibbs expressions gives
+
+\[
+\begin{aligned}
+G^r_{\rm tr}-G^r_{\rm base}
+&=NRT\ln\!\left(\frac{V}{W}\right)
+  +C\left(\frac{\partial A^r_{\rm base}}{\partial W}
+                  -\frac{NRT}{W}\right)\\
+&=NRT\ln\!\left(\frac{V}{W}\right)-PC
+\end{aligned}
+\]
+
+The resulting corrections are
+
+\[
+\boxed{
+\begin{aligned}
+A^r_{\rm tr}&=A^r_{\rm base}+NRT\ln\!\left(\frac{V}{W}\right)\\
+G^r_{\rm tr}&=G^r_{\rm base}-PC+NRT\ln\!\left(\frac{V}{W}\right)\\
+S^r_{\rm tr}&=S^r_{\rm base}
+             +P\frac{\partial C}{\partial T}
+             -NR\ln\!\left(\frac{V}{W}\right)\\
+U^r_{\rm tr}&=U^r_{\rm base}
+             +TP\frac{\partial C}{\partial T}\\
+H^r_{\rm tr}&=H^r_{\rm base}
+             -P\left(C-T\frac{\partial C}{\partial T}\right)
+\end{aligned}
+}
+\]
+
+Thus the first volume derivative of the base Helmholtz energy enters only
+through \(P\). No new base derivatives are needed for these five properties.
+
+### Heat capacities
+
+For \(C_V^r=-T\,\partial^2 A^r/\partial T^2\), direct substitution gives
+
+\[
+\begin{aligned}
+C^r_{V,\rm tr}=C^r_{V,\rm base}
+&-2T\left(\frac{\partial^2 A^r_{\rm base}}{\partial T\,\partial W}
+                      -\frac{NR}{W}\right)\frac{\partial C}{\partial T}\\
+&-T\left(\frac{\partial^2 A^r_{\rm base}}{\partial W^2}
+                      +\frac{NRT}{W^2}\right)
+                    \left(\frac{\partial C}{\partial T}\right)^2\\
+&+TP\frac{\partial^2 C}{\partial T^2}
+\end{aligned}
+\]
+
+Equivalently, using the base pressure derivatives,
+
+\[
+\boxed{
+C^r_{V,\rm tr}=C^r_{V,\rm base}
++2T\left(\frac{\partial P_{\rm base}}{\partial T}\right)_{W,\mathbf n}
+       \frac{\partial C}{\partial T}
++T\left(\frac{\partial P_{\rm base}}{\partial W}\right)_{T,\mathbf n}
+       \left(\frac{\partial C}{\partial T}\right)^2
++TP\frac{\partial^2 C}{\partial T^2}
+}
+\]
+
+The constant-pressure identity is
+
+\[
+C_P^r=C_V^r
+-T\frac{\left[(\partial P/\partial T)_{V,\mathbf n}\right]^2}
+        {(\partial P/\partial V)_{T,\mathbf n}}-NR
+\]
+
+Since \(P_{\rm tr}(\mathbf n,V,T)=P_{\rm base}(\mathbf n,W,T)\),
+
+\[
+\begin{aligned}
+\left(\frac{\partial P_{\rm tr}}{\partial V}\right)_{T,\mathbf n}
+&=\left(\frac{\partial P_{\rm base}}{\partial W}\right)_{T,\mathbf n}\\
+\left(\frac{\partial P_{\rm tr}}{\partial T}\right)_{V,\mathbf n}
+&=\left(\frac{\partial P_{\rm base}}{\partial T}\right)_{W,\mathbf n}
++\left(\frac{\partial P_{\rm base}}{\partial W}\right)_{T,\mathbf n}
+  \frac{\partial C}{\partial T}
+\end{aligned}
+\]
+
+Substitution cancels both terms containing \(\partial C/\partial T\),
+leaving
+
+\[
+\boxed{C^r_{P,\rm tr}=C^r_{P,\rm base}
+                         +TP\frac{\partial^2 C}{\partial T^2}}
+\]
+
+These heat capacities describe a smooth homogeneous branch where the
+constant-pressure derivatives exist.
+
+### Ideal-gas reference at the common pressure
+
+The `_pt` convention uses the same ideal-gas reference for both models.
+At corresponding states, \(Z_{\rm tr}/Z_{\rm base}=V/W\). Applying
+\(A^r_{PT}=A^r_{VT}-NRT\ln Z\),
+\(G^r_{PT}=G^r_{VT}-NRT\ln Z\), and
+\(S^r_{PT}=S^r_{VT}+NR\ln Z\) cancels the logarithmic terms:
+
+\[
+\boxed{
+\begin{aligned}
+A^r_{{\rm tr},PT}&=A^r_{{\rm base},PT}\\
+G^r_{{\rm tr},PT}&=G^r_{{\rm base},PT}-PC\\
+S^r_{{\rm tr},PT}&=S^r_{{\rm base},PT}
+                            +P\frac{\partial C}{\partial T}
+\end{aligned}
+}
+\]
+
+The corrections to \(U^r\), \(H^r\), \(C_V^r\), and \(C_P^r\) are the same
+under either reference convention.
+
+For a **constant translation**, \(\partial C/\partial T=0\): \(U^r\),
+\(C_V^r\), and \(C_P^r\) are preserved, while \(H^r\) changes by \(-PC\).
+For a **linear temperature-dependent translation**,
+\(C=\sum_i n_i(a_i+b_iT)\): \(C_P^r\) is still preserved because
+\(\partial^2 C/\partial T^2=0\), and
+\(H^r_{\rm tr}=H^r_{\rm base}-P\sum_i n_i a_i\).
+Neither statement implies equality at the same numerical volume: the
+comparison always uses \(V\) and \(W=V+C\).
+
 ## Equilibrium and limitations
 
 For the **linear** rule \(C=\sum_i n_i c_i\), all phases at a common
