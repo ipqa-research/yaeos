@@ -145,6 +145,7 @@ contains
       type(PXEnvelMP) :: env
       type(EquilibriumState) :: cp
       integer :: n !! Number of points.
+      integer :: i !! Point index.
 
       if (present(a0)) then
          env = trace(model, T, a0)
@@ -164,6 +165,13 @@ contains
          "Px robust: last point at the recorded critical point, " // label)
       call assert(all(env%points(:n-1)%P < env%Pc(1) + 1e-3_pr), &
          "Px robust: no point above the critical pressure, " // label)
+      ! On a binary bubble line the pressure rises up to the critical point;
+      ! a corrector that falls near the trivial solution breaks this.
+      do i = max(2, n - 10), n
+         call assert(env%points(i)%P >= env%points(i-1)%P - 1e-8_pr*env%Pc(1) &
+            .and. env%alpha(i) >= env%alpha(i-1), &
+            "Px robust: monotonic approach to the critical point, " // label)
+      end do
 
       cp = critical_point(model, [0._pr, 1._pr], [1._pr, 0._pr], spec=spec_CP%T, S=log(T), &
          max_iters=1000, a0=env%alpha(n-1), P0=env%points(n-1)%P, T0=T)

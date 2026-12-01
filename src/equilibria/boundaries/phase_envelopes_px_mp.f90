@@ -302,7 +302,7 @@ contains
             ns = maxloc(abs(dXdS), dim=1)
             dS = dXdS(ns)
             dXdS = dXdS/dXdS(ns)
-            call limit_step(its_last, nc, np, X_last, dXdS, dS)
+            call limit_step(its_last, nc, np, X_last, dXdS, ns, dS)
          else
             call update_specification(its_last, nc, np, X_last, dF_last, dXdS, ns, dS)
          end if
@@ -1007,7 +1007,9 @@ contains
       !! - \(\ln P\) changes by at most 0.1 and \(\alpha\) by at most 0.05,
       !! - near a critical point no \(\ln K\) of a phase changes by more than
       !!   a quarter of its current \(\max|\ln K|\) (plus \(2 \times 10^{-3}\)),
-      !!   so the critical point is approached with converged points.
+      !!   so the critical point is approached with converged points,
+      !! - a specified \(\ln K\) that would land next to zero jumps to its
+      !!   mirrored value on the other side of the critical point.
       integer, intent(in) :: its
       !! Iterations to solve the current point.
       integer, intent(in) :: nc
@@ -1037,10 +1039,10 @@ contains
       dS = dXdS(ns) * dS
       dXdS = dXdS/dXdS(ns)
 
-      call limit_step(its, nc, np, X, dXdS, dS)
+      call limit_step(its, nc, np, X, dXdS, ns, dS)
    end subroutine update_specification
 
-   subroutine limit_step(its, nc, np, X, dXdS, dS)
+   subroutine limit_step(its, nc, np, X, dXdS, ns, dS)
       !! # limit_step
       !! Adapt and limit the continuation step.
       !!
@@ -1053,6 +1055,7 @@ contains
       integer, intent(in) :: np !! Number of main phases.
       real(pr), intent(in) :: X(:) !! Vector of variables at the last point.
       real(pr), intent(in) :: dXdS(:) !! Tangent, normalized to the specification.
+      integer, intent(in) :: ns !! Number of the specified variable.
       real(pr), intent(in out) :: dS !! Step size of the specification.
 
       real(pr), parameter :: max_dlnK = 0.1_pr !! Largest \(\ln K\) change per step.
@@ -1086,6 +1089,17 @@ contains
 
       if (abs(dXdS(iP)*dS) > max_dlnP) dS = dS * max_dlnP/abs(dXdS(iP)*dS)
       if (abs(dXdS(ia)*dS) > max_dalpha) dS = dS * max_dalpha/abs(dXdS(ia)*dS)
+
+      ! A specified lnK that would land next to zero is moved to the mirrored
+      ! value instead: there the corrector converges to near-trivial points
+      ! away from the line, while the other side of the critical point is as
+      ! well conditioned as this one.
+      if (ns <= nc*np) then
+         if (X(ns)*dS < 0 .and. abs(X(ns)) < 2*critical_floor &
+            .and. abs(X(ns) + dS) < 0.5_pr*abs(X(ns))) then
+            dS = -2*X(ns)
+         end if
+      end if
    end subroutine limit_step
 
    subroutine get_values_from_X(X, np, z0, zi, beta_w, x_l, w, betas, P, alpha)
