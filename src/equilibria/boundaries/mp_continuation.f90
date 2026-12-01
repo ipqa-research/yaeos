@@ -1,0 +1,911 @@
+module yaeos__equilibria_boundaries_mp_continuation
+   !! # Multiphase phase-boundary continuation
+   !! Shared residuals, point solver and continuation driver for the
+   !! multiphase PT, Px and Tx envelopes.
+   !!
+   !! # Description
+   !! The multiphase envelopes solve the same system of equations: for
+   !! \(np\) main phases \(\mathbf{x}^l\) and a reference (incipient) phase
+   !! \(\mathbf{w}\), with \(K_i^l = x_i^l/w_i\),
+   !!
+   !! \[
+   !! \begin{aligned}
+   !! \ln K_i^l + \ln \hat\phi_i(\mathbf{x}^l, P, T) - \ln \hat\phi_i(\mathbf{w}, P, T) &= 0 \\
+   !! \sum_i (x_i^l - w_i) &= 0 \\
+   !! \sum_l \beta^l + \beta^w - 1 &= 0
+   !! \end{aligned}
+   !! \]
+   !!
+   !! with \(w_i = z_i / (\sum_l \beta^l K_i^l + \beta^w)\), closed with one
+   !! specification. The vector of variables is
+   !! \(X = [\ln K_i^l, \beta^l, X_{n-1}, X_n]\), where the last two variables
+   !! depend on the envelope: \([\ln P, \ln T]\) (PT), \([\ln P, \alpha]\) (Px)
+   !! or \([\ln T, \alpha]\) (Tx), with \(z = \alpha z_i + (1-\alpha) z_0\).
+   !!
+   !! This module provides:
+   !!
+   !! - [[mp_residual_core]]: the residuals and their derivatives with respect
+   !!   to \(\ln K\), \(\beta\), \(\ln P\), \(\ln T\) and \(\alpha\). Each
+   !!   envelope picks the columns of its own variables.
+   !! - [[mp_solve_point]]: a damped Newton corrector for a linear
+   !!   specification \(g \cdot X = S\).
+   !! - [[mp_trace]]: the predictor-corrector continuation driver. It accepts
+   !!   a corrected point only if it converged, lies close to the prediction,
+   !!   is not the trivial solution and does not swap the phases away from a
+   !!   critical point; rejected steps are halved. Near a critical point it
+   !!   specifies \(\ln K_i^l - \ln K_j^l\) (largest minus smallest) with
+   !!   fixed steps and jumps over the region where it vanishes, falling back
+   !!   to the tangent specification when that fails (e.g. a near-critical
+   !!   neck that does not cross). Crossed critical points are interpolated
+   !!   and handed to the envelope. It reports why the line ended (see
+   !!   [[yaeos__equilibria_boundaries_status]]).
+   !!
+   !! The envelope-specific parts (residual assembly, saving points, stop
+   !! conditions, critical point refinement) are passed to the driver as
+   !! procedures, usually internal procedures of the envelope function.
+   !!
+   !! # Examples
+   !! See [[px_envelope]], [[tx_envelope]] and [[pt_envelope]].
+   use yaeos__constants, only: pr
+   use yaeos__models_ar, only: ArModel
+   use yaeos__math, only: solve_system
+   use yaeos__math_continuation, only: continuation_stopper
+   use yaeos__equilibria_boundaries_auxiliar, only: near_critical
+   use yaeos__equilibria_boundaries_status, only: &
+      envelope_running, envelope_critical, envelope_composition_limit, &
+      envelope_max_points, envelope_not_converged, envelope_step_rejected, &
+      envelope_stalled, envelope_user_stop
+   implicit none
+
+   private
+
+   public :: MPPoint
+   public :: mp_residual_core
+   public :: mp_phases_from_X
+   public :: mp_solve_point
+   public :: mp_trace
+   public :: mp_residual
+   public :: mp_save
+   public :: mp_check
+   public :: mp_critical
+
+   type :: MPPoint
+      !! # MPPoint
+      !! One converged multiphase state on a phase boundary.
+      !!
+      !! # Description
+      !! Stores the phase compositions and fractions, the state conditions
+      !! and the continuation information of a single point.
+      !!
+      !! # Examples
+      !! Accessed as an element of the `points` of the multiphase envelopes.
+      integer :: np !! Number of main phases.
+      integer :: nc !! Number of components.
+      real(pr) :: beta_w !! Fraction of the reference (incipient) phase.
+      real(pr), allocatable :: betas(:) !! Fractions of the main phases.
+      real(pr) :: P !! Pressure [bar]
+      real(pr) :: T !! Temperature [K]
+      real(pr), allocatable :: x_l(:, :) !! Mole fractions of the main phases.
+      real(pr), allocatable :: w(:) !! Mole fractions of the reference phase.
+      character(len=14), allocatable :: kinds_x(:) !! Root kinds of the main phases.
+      character(len=14) :: kind_w !! Root kind of the reference phase.
+      integer :: iters = 0 !! Newton iterations needed to converge the point.
+      integer :: ns = 0
+      !! Specified variable. Negative values `-l` mean that
+      !! \(\ln K_i^l - \ln K_j^l\) of phase `l` was specified (near critical).
+      real(pr) :: S = 0 !! Specified value.
+      real(pr) :: dS = 0 !! Step in the specification that led to this point.
+   end type MPPoint
+
+   abstract interface
+      subroutine mp_residual(X, F, dF)
+         !! Residuals of the phase equilibrium equations (without the
+         !! specification) and their Jacobian.
+         import pr
+         real(pr), intent(in) :: X(:) !! Vector of variables.
+         real(pr), intent(out) :: F(:) !! Residuals, size `size(X) - 1`.
+         real(pr), intent(out) :: dF(:, :) !! Jacobian, shape `(size(X) - 1, size(X))`.
+      end subroutine mp_residual
+
+      subroutine mp_save(X, iters, ns, S, dS)
+         !! Store an accepted point.
+         import pr
+         real(pr), intent(in) :: X(:) !! Vector of variables.
+         integer, intent(in) :: iters !! Newton iterations used.
+         integer, intent(in) :: ns !! Specified variable (`-l` near critical).
+         real(pr), intent(in) :: S !! Specified value.
+         real(pr), intent(in) :: dS !! Step that led to the point.
+      end subroutine mp_save
+
+      integer function mp_check(X_last, X)
+         !! Envelope-specific end conditions for an accepted point. Returns
+         !! `envelope_running` to continue, or the status that ends the line
+         !! (the point is then not saved).
+         import pr
+         real(pr), intent(in) :: X_last(:) !! Last saved point.
+         real(pr), intent(in) :: X(:) !! Accepted point.
+      end function mp_check
+
+      subroutine mp_critical(l, Xc, end_line)
+         !! A critical point between main phase `l` and the reference phase
+         !! was crossed. The envelope records it (refining it if it can) and
+         !! swaps the root kinds of the two phases, or ends the line.
+         import pr
+         integer, intent(in) :: l !! Main phase that crossed the critical point.
+         real(pr), intent(in) :: Xc(:) !! Interpolated critical point.
+         logical, intent(out) :: end_line !! True to end the line at the critical point.
+      end subroutine mp_critical
+   end interface
+
+contains
+
+   subroutine mp_residual_core(&
+      model, z, dzda, np, P, T, beta_w, kinds_x, kind_w, lnK, betas, &
+      F, dF_dKb, dF_dlnP, dF_dlnT, dF_dalpha, Vl, Vw &
+      )
+      !! # mp_residual_core
+      !! Multiphase equilibrium residuals and their derivatives.
+      !!
+      !! # Description
+      !! Evaluates the isofugacity, mole fraction sum and phase fraction
+      !! equations (see the module description) at given \(\ln K\), \(\beta\),
+      !! \(P\), \(T\) and feed \(z\), and their derivatives with respect to
+      !! \(\ln K\) and \(\beta\) (`dF_dKb`, in the order of \(X\)), \(\ln P\),
+      !! \(\ln T\), and the feed interpolation parameter \(\alpha\) (through
+      !! `dzda`; pass zeros for a fixed feed).
+      class(ArModel), intent(in) :: model !! Thermodynamic model.
+      real(pr), intent(in) :: z(:) !! Feed composition.
+      real(pr), intent(in) :: dzda(:) !! \(dz/d\alpha\).
+      integer, intent(in) :: np !! Number of main phases.
+      real(pr), intent(in) :: P !! Pressure [bar].
+      real(pr), intent(in) :: T !! Temperature [K].
+      real(pr), intent(in) :: beta_w !! Fraction of the reference phase.
+      character(len=14), intent(in) :: kinds_x(np) !! Root kinds of the main phases.
+      character(len=14), intent(in) :: kind_w !! Root kind of the reference phase.
+      real(pr), intent(in) :: lnK(np, size(z)) !! \(\ln K_i^l\).
+      real(pr), intent(in) :: betas(np) !! Fractions of the main phases.
+      real(pr), intent(out) :: F(size(z)*np + np + 1) !! Residuals.
+      real(pr), intent(out) :: dF_dKb(size(z)*np + np + 1, size(z)*np + np)
+      !! Derivatives with respect to \([\ln K_i^l, \beta^l]\).
+      real(pr), intent(out) :: dF_dlnP(size(z)*np + np + 1) !! Derivatives with respect to \(\ln P\).
+      real(pr), intent(out) :: dF_dlnT(size(z)*np + np + 1) !! Derivatives with respect to \(\ln T\).
+      real(pr), intent(out) :: dF_dalpha(size(z)*np + np + 1) !! Derivatives with respect to \(\alpha\).
+      real(pr), intent(out) :: Vl(np) !! Molar volumes of the main phases [L/mol].
+      real(pr), intent(out) :: Vw !! Molar volume of the reference phase [L/mol].
+
+      real(pr) :: K(np, size(z)) !! Equilibrium ratios.
+      real(pr) :: denom(size(z)) !! \(\sum_l \beta^l K_i^l + \beta^w\).
+      real(pr) :: w(size(z)) !! Reference-phase composition.
+      real(pr) :: x_l(np, size(z)) !! Main-phase compositions.
+      real(pr) :: lnphi_w(size(z)) !! Reference-phase \(\ln \hat\phi\).
+      real(pr) :: dlnphi_dp_w(size(z)) !! Reference-phase \(d\ln\hat\phi/dP\).
+      real(pr) :: dlnphi_dt_w(size(z)) !! Reference-phase \(d\ln\hat\phi/dT\).
+      real(pr) :: dlnphi_dn_w(size(z), size(z)) !! Reference-phase \(d\ln\hat\phi/dn\).
+      real(pr) :: lnphi_l(np, size(z)) !! Main-phase \(\ln \hat\phi\).
+      real(pr) :: dlnphi_dp_l(np, size(z)) !! Main-phase \(d\ln\hat\phi/dP\).
+      real(pr) :: dlnphi_dt_l(np, size(z)) !! Main-phase \(d\ln\hat\phi/dT\).
+      real(pr) :: dlnphi_dn_l(np, size(z), size(z)) !! Main-phase \(d\ln\hat\phi/dn\).
+      real(pr) :: dwdb(np, size(z)) !! \(dw_i/d\beta^l\).
+      real(pr) :: dwdlnK(np, size(z)) !! \(dw_i/d\ln K_i^l\).
+      real(pr) :: dwda(size(z)) !! \(dw_i/d\alpha\).
+      real(pr) :: dx_l_dlnK(np, np, size(z)) !! \(dx_i^{phase}/d\ln K_i^l\).
+
+      integer :: nc !! Number of components.
+      integer :: l !! Phase index of the derivative variable.
+      integer :: phase !! Phase index of the equation.
+      integer :: i !! Component index of the equation.
+      integer :: j !! Component index of the derivative variable.
+      integer :: row !! Row index.
+      integer :: col !! Column index.
+
+      nc = size(z)
+
+      K = exp(lnK)
+      denom = matmul(betas, K) + beta_w
+      w = z/denom
+
+      call model%lnphi_pt(&
+         w, P, T, V=Vw, root_type=kind_w, lnphi=lnphi_w, &
+         dlnphidp=dlnphi_dp_w, dlnphidt=dlnphi_dt_w, dlnphidn=dlnphi_dn_w &
+         )
+      do l=1,np
+         x_l(l, :) = K(l, :)*w
+         call model%lnphi_pt(&
+            x_l(l, :), P, T, V=Vl(l), root_type=kinds_x(l), lnphi=lnphi_l(l, :), &
+            dlnphidp=dlnphi_dp_l(l, :), dlnphidt=dlnphi_dt_l(l, :), &
+            dlnphidn=dlnphi_dn_l(l, :, :) &
+            )
+      end do
+
+      ! Residuals
+      do l=1,np
+         F((l-1)*nc + 1:l*nc) = lnK(l, :) + lnphi_l(l, :) - lnphi_w
+         F(nc*np + l) = sum(x_l(l, :) - w)
+      end do
+      F(nc*np + np + 1) = sum(betas) + beta_w - 1
+
+      ! Derivatives of the compositions
+      do l=1,np
+         dwdb(l, :) = -z*K(l, :)/denom**2
+         dwdlnK(l, :) = -K(l, :)*betas(l)*z/denom**2
+      end do
+      dwda = dzda/denom
+      do l=1,np
+         do phase=1,np
+            dx_l_dlnK(phase, l, :) = dwdlnK(l, :)*K(phase, :)
+            if (phase == l) dx_l_dlnK(phase, l, :) = dx_l_dlnK(phase, l, :) + w*K(l, :)
+         end do
+      end do
+
+      dF_dKb = 0
+      dF_dlnP = 0
+      dF_dlnT = 0
+      dF_dalpha = 0
+
+      do phase=1,np
+         do i=1,nc
+            row = (phase-1)*nc + i
+
+            ! Isofugacity wrt lnK
+            do l=1,np
+               do j=1,nc
+                  col = (l-1)*nc + j
+                  dF_dKb(row, col) = dlnphi_dn_l(phase, i, j)*dx_l_dlnK(phase, l, j) &
+                     - dlnphi_dn_w(i, j)*dwdlnK(l, j)
+               end do
+            end do
+            dF_dKb(row, row) = dF_dKb(row, row) + 1
+
+            ! Isofugacity wrt beta
+            do l=1,np
+               dF_dKb(row, nc*np + l) = sum(&
+                  K(phase, :)*dlnphi_dn_l(phase, i, :)*dwdb(l, :) - dlnphi_dn_w(i, :)*dwdb(l, :))
+            end do
+
+            ! Isofugacity wrt lnP, lnT and alpha
+            dF_dlnP(row) = P*(dlnphi_dp_l(phase, i) - dlnphi_dp_w(i))
+            dF_dlnT(row) = T*(dlnphi_dt_l(phase, i) - dlnphi_dt_w(i))
+            dF_dalpha(row) = sum(K(phase, :)*dwda*dlnphi_dn_l(phase, i, :) - dwda*dlnphi_dn_w(i, :))
+         end do
+
+         ! Sum of mole fractions
+         row = nc*np + phase
+         do l=1,np
+            do j=1,nc
+               col = (l-1)*nc + j
+               dF_dKb(row, col) = dx_l_dlnK(phase, l, j) - dwdlnK(l, j)
+            end do
+            dF_dKb(row, nc*np + l) = sum(K(phase, :)*dwdb(l, :) - dwdb(l, :))
+         end do
+         dF_dalpha(row) = sum(K(phase, :)*dwda - dwda)
+      end do
+
+      ! Sum of phase fractions
+      dF_dKb(nc*np + np + 1, nc*np + 1:nc*np + np) = 1
+   end subroutine mp_residual_core
+
+   subroutine mp_phases_from_X(X, np, z, beta_w, x_l, w, betas)
+      !! # mp_phases_from_X
+      !! Phase compositions and fractions from the vector of variables.
+      real(pr), intent(in) :: X(:) !! Vector of variables.
+      integer, intent(in) :: np !! Number of main phases.
+      real(pr), intent(in) :: z(:) !! Feed composition.
+      real(pr), intent(in) :: beta_w !! Fraction of the reference phase.
+      real(pr), intent(out) :: x_l(np, size(z)) !! Main-phase compositions.
+      real(pr), intent(out) :: w(size(z)) !! Reference-phase composition.
+      real(pr), intent(out) :: betas(np) !! Fractions of the main phases.
+
+      real(pr) :: K(np, size(z)) !! Equilibrium ratios.
+      integer :: nc !! Number of components.
+      integer :: l !! Phase index.
+
+      nc = size(z)
+      do l=1,np
+         K(l, :) = exp(X((l-1)*nc + 1:l*nc))
+      end do
+      betas = X(nc*np + 1:nc*np + np)
+      w = z/(matmul(betas, K) + beta_w)
+      do l=1,np
+         x_l(l, :) = K(l, :)*w
+      end do
+   end subroutine mp_phases_from_X
+
+   subroutine mp_solve_point(&
+      residual, np, g, S, X, max_iterations, log_vars, lower, upper, &
+      F, dF, iters, converged &
+      )
+      !! # mp_solve_point
+      !! Damped Newton corrector for a multiphase point.
+      !!
+      !! # Description
+      !! Solves the residuals of `residual` together with the linear
+      !! specification \(g \cdot X = S\). Each Newton step is damped so that no
+      !! \(\ln K\) changes by more than 1, a logarithmic last variable by more
+      !! than 0.1, a phase fraction (larger than \(10^{-3}\)) by more than half
+      !! its value, and no variable leaves its bounds.
+      procedure(mp_residual) :: residual !! Residuals without the specification.
+      integer, intent(in) :: np !! Number of main phases.
+      real(pr), intent(in) :: g(:) !! Specification gradient.
+      real(pr), intent(in) :: S !! Specified value.
+      real(pr), intent(in out) :: X(:) !! Vector of variables.
+      integer, intent(in) :: max_iterations !! Maximum Newton iterations.
+      logical, intent(in) :: log_vars(2) !! Whether the last two variables are logarithmic.
+      real(pr), intent(in) :: lower(:) !! Lower bounds of the variables.
+      real(pr), intent(in) :: upper(:) !! Upper bounds of the variables.
+      real(pr), intent(out) :: F(size(X)) !! Residuals at the last iterate.
+      real(pr), intent(out) :: dF(size(X), size(X)) !! Jacobian at the last iterate.
+      integer, intent(out) :: iters !! Newton iterations used.
+      logical, intent(out) :: converged !! True if the residuals are below the tolerance.
+
+      real(pr), parameter :: tol = 1e-9_pr !! Residual tolerance.
+
+      real(pr) :: dX(size(X)) !! Newton step.
+      real(pr) :: damping !! Step reduction factor.
+      integer :: nX !! Number of variables.
+      integer :: nK !! Number of \(\ln K\) variables.
+      integer :: k !! Variable index.
+
+      nX = size(X)
+      nK = nX - np - 2
+
+      dX = 0
+      converged = .false.
+
+      do iters=1,max_iterations
+         call residual(X, F(:nX-1), dF(:nX-1, :))
+         F(nX) = dot_product(g, X) - S
+         dF(nX, :) = g
+
+         if (any(isnan(F))) then
+            X = X - 0.9_pr*dX
+            dX = 0.1_pr*dX
+            cycle
+         end if
+
+         if (maxval(abs(F)) < tol) then
+            converged = .true.
+            exit
+         end if
+
+         dX = solve_system(dF, -F)
+         if (any(isnan(dX))) exit
+
+         damping = 1
+         if (maxval(abs(dX(:nK))) > 1) damping = 1/maxval(abs(dX(:nK)))
+         do k=nK+1,nK+np
+            if (abs(X(k)) > 1e-3_pr .and. abs(dX(k)) > 0.5_pr*abs(X(k))) &
+               damping = min(damping, 0.5_pr*abs(X(k))/abs(dX(k)))
+         end do
+         do k=1,2
+            if (log_vars(k) .and. abs(dX(nX-2+k)) > 0.1_pr) &
+               damping = min(damping, 0.1_pr/abs(dX(nX-2+k)))
+         end do
+         dX = damping*dX
+
+         do k=1,nX
+            if (X(k) + dX(k) > upper(k) .and. dX(k) > 0) then
+               dX = dX*max(0._pr, upper(k) - X(k))/dX(k)
+            else if (X(k) + dX(k) < lower(k) .and. dX(k) < 0) then
+               dX = dX*max(0._pr, lower(k) - X(k))/dX(k)
+            end if
+         end do
+
+         X = X + dX
+      end do
+
+      iters = min(iters, max_iterations)
+   end subroutine mp_solve_point
+
+   subroutine mp_trace(&
+      nc, np, X, ns0, dS0, log_vars, residual, save_point, check_point, &
+      on_critical, max_points, max_iterations, status, lower, upper, &
+      stop_conditions &
+      )
+      !! # mp_trace
+      !! Trace a multiphase phase boundary by continuation.
+      !!
+      !! # Description
+      !! Predictor-corrector continuation of the system defined by
+      !! `residual` plus one specification. From the last accepted point
+      !! \(X_a\) the next one is predicted with the tangent,
+      !! \(X_p = X_a + \frac{dX}{dS}\Delta S\), and corrected with
+      !! [[mp_solve_point]]. The corrected point \(X\) is accepted if
+      !!
+      !! - the corrector converged,
+      !! - \(\|X - X_p\|_\infty \le \|X_p - X_a\|_\infty\) (the corrector did not
+      !!   jump to another solution),
+      !! - it is not the trivial solution (all \(\ln K^l\) of a phase zero),
+      !! - all \(\ln K^l\) of a phase change sign only when both points are
+      !!   near a critical point (otherwise it is the mirrored solution).
+      !!
+      !! Otherwise the step is halved and retried from \(X_a\).
+      !!
+      !! **Specification and step.** Away from critical points the variable
+      !! with the largest tangent component is specified. The step adapts to
+      !! the Newton iterations (aiming at four) and is limited in \(\ln K\) and
+      !! in the last two variables.
+      !!
+      !! **Near a critical point** (some phase with
+      !! \(\max \ln K - \min \ln K < 0.5\) and \(\max|\ln K| < 0.1\)) the
+      !! difference \(S = \ln K_i^l - \ln K_j^l\) between the largest and the
+      !! smallest \(\ln K\) at entry is specified and changed in fixed steps of
+      !! 0.01; a step that would end with \(|S| < 0.01\) goes directly to
+      !! \(S = \mp 0.025\), on the other side of the critical point. If such a
+      !! step is rejected (e.g. a near-critical neck where \(S\) has a minimum
+      !! without crossing zero) the tangent specification is used until the
+      !! line leaves the near-critical region, with the secant through the
+      !! last two points as predictor (the trivial solution branch makes the
+      !! tangent unreliable there) and steps limited relative to
+      !! \(\max|\ln K|\).
+      !!
+      !! **Critical points.** When all \(\ln K^l\) of a phase change sign, the
+      !! crossing is interpolated with a cubic Hermite polynomial in the
+      !! specification and passed to `on_critical`, which records it, swaps
+      !! the phase kinds, or ends the line. After a swap the point is corrected
+      !! again with the new kinds.
+      !!
+      !! **Bounds.** A step that would take a variable outside `lower`/`upper`
+      !! is shortened to end exactly at the bound, and the line ends there
+      !! (`envelope_composition_limit`).
+      procedure(mp_residual) :: residual !! Residuals without the specification.
+      integer, intent(in) :: nc !! Number of components.
+      integer, intent(in) :: np !! Number of main phases.
+      real(pr), intent(in out) :: X(:) !! Initial guess in, last accepted point out.
+      integer, intent(in) :: ns0 !! First specified variable.
+      real(pr), intent(in) :: dS0 !! First step, in units of the variable `ns0`.
+      logical, intent(in) :: log_vars(2) !! Whether the last two variables are logarithmic.
+      procedure(mp_save) :: save_point !! Stores each accepted point.
+      procedure(mp_check) :: check_point !! Envelope-specific end conditions.
+      procedure(mp_critical) :: on_critical !! Handles crossed critical points.
+      integer, intent(in) :: max_points !! Maximum number of points.
+      integer, intent(in) :: max_iterations !! Newton iterations per point.
+      integer, intent(out) :: status !! Why the line ended.
+      real(pr), optional, intent(in) :: lower(:) !! Lower bounds of the variables.
+      real(pr), optional, intent(in) :: upper(:) !! Upper bounds of the variables.
+      procedure(continuation_stopper), optional :: stop_conditions
+      !! User function evaluated before each step; true ends the line.
+
+      integer, parameter :: max_halvings = 15 !! Step halvings before giving up.
+      integer, parameter :: near_critical_iterations = 50
+      !! Minimum Newton iterations allowed near critical points.
+      real(pr), parameter :: dS_min = 1e-10_pr !! Smallest step.
+      real(pr), parameter :: crossing_lnK = 0.1_pr
+      !! Largest \(\max|\ln K|\) at both sides of a critical crossing.
+      real(pr), parameter :: secant_lnK = 0.05_pr
+      !! Below this \(\max|\ln K|\) the secant predictor replaces the tangent.
+      real(pr), parameter :: combo_step = 0.01_pr
+      !! Step in \(\ln K_i - \ln K_j\) near critical points.
+      real(pr), parameter :: combo_jump = 0.025_pr
+      !! Value of \(|\ln K_i - \ln K_j|\) after jumping over a critical point.
+
+      integer :: nX !! Number of variables.
+      real(pr) :: lo(size(X)) !! Lower bounds.
+      real(pr) :: hi(size(X)) !! Upper bounds.
+      real(pr) :: F(size(X)) !! Residuals.
+      real(pr) :: dF(size(X), size(X)) !! Jacobian at the corrected point.
+      real(pr) :: dF_last(size(X), size(X)) !! Jacobian at the last point.
+      real(pr) :: X_last(size(X)) !! Last accepted point.
+      real(pr) :: X_prev(size(X)) !! Point accepted before `X_last`.
+      real(pr) :: X_pred(size(X)) !! Predicted point.
+      real(pr) :: dXdS(size(X)) !! Tangent wrt the specification.
+      real(pr) :: g(size(X)) !! Specification gradient.
+      real(pr) :: g_std(size(X)) !! Gradient of the standard specification.
+      real(pr) :: dXdS_std(size(X)) !! Tangent of the standard specification.
+      real(pr) :: Xc(size(X)) !! Interpolated critical point.
+      real(pr) :: Xs(size(X)) !! Copy for the user stop function.
+      real(pr) :: dXdS_s(size(X)) !! Copy for the user stop function.
+
+      real(pr) :: S !! Specified value.
+      real(pr) :: dS !! Step in the specification.
+      real(pr) :: dS_std !! Step of the standard specification.
+      real(pr) :: S_s !! Copy for the user stop function.
+      real(pr) :: dS_s !! Copy for the user stop function.
+      real(pr) :: bound !! Bound targeted by the current step.
+
+      integer :: ns !! Specified variable (`-l` near critical).
+      integer :: ns_std !! Standard specified variable.
+      integer :: ns_s !! Copy for the user stop function.
+      integer :: its !! Newton iterations of the corrected point.
+      integer :: its_last !! Newton iterations of the last point.
+      integer :: point !! Point counter.
+      integer :: attempt !! Halving counter.
+      integer :: crossed !! Phase that crossed a critical point (0: none).
+      integer :: k !! Variable index.
+      integer :: l_nc !! Near-critical phase.
+      integer :: i_nc !! Component with the largest \(\ln K\) at entry.
+      integer :: j_nc !! Component with the smallest \(\ln K\) at entry.
+      integer :: iters_max !! Newton iterations for the current step.
+      integer :: l_entry !! Near-critical phase at the last point.
+      integer :: i_entry !! Component with the largest \(\ln K\) at the last point.
+      integer :: j_entry !! Component with the smallest \(\ln K\) at the last point.
+
+      logical :: converged !! The corrector converged.
+      logical :: accepted !! The corrected point was accepted.
+      logical :: to_bound !! The step ends at a bound.
+      logical :: combo !! The current step specifies \(\ln K_i - \ln K_j\).
+      logical :: in_region !! The last point is near a critical point.
+      logical :: combo_failed !! The \(\ln K_i - \ln K_j\) specification failed in this region.
+      logical :: end_line !! The critical point ends the line.
+      logical :: pair_set !! The near-critical pair of components is fixed.
+
+      nX = size(X)
+      lo = -huge(1._pr)
+      hi = huge(1._pr)
+      if (present(lower)) lo = lower
+      if (present(upper)) hi = upper
+
+      status = envelope_running
+      in_region = .false.
+      combo_failed = .false.
+      pair_set = .false.
+      iters_max = max_iterations
+
+      ! ========================================================================
+      ! First point
+      ! ------------------------------------------------------------------------
+      ns = ns0
+      g = 0
+      g(ns) = 1
+      S = X(ns)
+      call mp_solve_point(&
+         residual, np, g, S, X, max(max_iterations, 1000), log_vars, lo, hi, &
+         F, dF, its, converged)
+      if (.not. converged .or. trivial(X)) then
+         status = envelope_not_converged
+         return
+      end if
+      status = check_point(X, X)
+      if (status /= envelope_running) return
+
+      call save_point(X, its, ns, S, 0._pr)
+      X_last = X
+      X_prev = X
+      dF_last = dF
+      its_last = its
+      dS = dS0
+
+      ! ========================================================================
+      ! Continuation
+      ! ------------------------------------------------------------------------
+      do point=2,max_points
+         ! Standard specification: largest tangent component
+         dXdS_std = solve_system(dF_last, unit_last())
+         ns_std = maxloc(abs(dXdS_std), dim=1)
+         dS_std = dXdS_std(ns_std)*dS
+         dXdS_std = dXdS_std/dXdS_std(ns_std)
+         g_std = 0
+         g_std(ns_std) = 1
+
+         ! Near-critical region bookkeeping: the phase and the pair of
+         ! components are fixed when entering the region.
+         call near_critical(nc, np, X_last, in_region, l_entry, i_entry, j_entry)
+         if (.not. in_region) then
+            combo_failed = .false.
+            pair_set = .false.
+         else if (.not. pair_set) then
+            l_nc = l_entry
+            i_nc = i_entry
+            j_nc = j_entry
+            pair_set = .true.
+         end if
+
+         combo = in_region .and. .not. combo_failed
+         if (combo) then
+            ns = -l_nc
+            call plan_combo()
+         else
+            call plan_standard()
+         end if
+
+         call plan_bounds()
+
+         if (present(stop_conditions)) then
+            Xs = X_last
+            ns_s = ns
+            S_s = dot_product(g, X_last)
+            dS_s = dS
+            dXdS_s = dXdS
+            if (stop_conditions(Xs, ns_s, S_s, dS_s, dXdS_s, its_last)) then
+               status = envelope_user_stop
+               exit
+            end if
+         end if
+
+         ! Predict, correct, accept or retry with half the step
+         accepted = .false.
+         attempt = 0
+         do while (attempt <= max_halvings)
+            if (abs(dS) < dS_min) exit
+            X_pred = X_last + dXdS*dS
+            X = X_pred
+            S = dot_product(g, X_pred)
+            iters_max = max_iterations
+            if (in_region) iters_max = max(max_iterations, near_critical_iterations)
+            call mp_solve_point(&
+               residual, np, g, S, X, iters_max, log_vars, lo, hi, F, dF, its, converged)
+            if (converged) accepted = acceptable(X_last, X_pred, X, crossed)
+            if (accepted) exit
+
+            if (combo) then
+               ! The fixed lnK_i - lnK_j specification failed here (e.g. a
+               ! near-critical neck): use the tangent specification instead.
+               combo = .false.
+               combo_failed = .true.
+               call plan_standard()
+               call plan_bounds()
+               attempt = 0
+               cycle
+            end if
+            dS = dS/2
+            to_bound = .false.
+            attempt = attempt + 1
+         end do
+
+         if (.not. accepted) then
+            if (abs(dS) < dS_min) then
+               status = envelope_stalled
+            else
+               status = envelope_step_rejected
+            end if
+            exit
+         end if
+
+         if (crossed > 0) then
+            Xc = interpolate_critical(X_last, X, crossed)
+            call on_critical(crossed, Xc, end_line)
+            if (end_line) then
+               status = envelope_critical
+               exit
+            end if
+
+            ! The kinds were swapped: correct the point with them.
+            X_pred = X
+            call mp_solve_point(&
+               residual, np, g, S, X, iters_max, log_vars, lo, hi, F, dF, its, converged)
+            if (.not. converged .or. &
+               maxval(abs(X - X_pred)) > max(maxval(abs(X_pred - X_last)), 1e-8_pr)) then
+               status = envelope_step_rejected
+               exit
+            end if
+         end if
+
+         status = check_point(X_last, X)
+         if (status /= envelope_running) exit
+
+         call save_point(X, its, ns, S, dS)
+         X_prev = X_last
+         X_last = X
+         dF_last = dF
+         its_last = its
+
+         if (to_bound) then
+            status = envelope_composition_limit
+            exit
+         end if
+      end do
+
+      if (status == envelope_running) status = envelope_max_points
+      if (status /= envelope_not_converged) X = X_last
+
+   contains
+
+      function unit_last() result(e)
+         !! Derivative of the residuals wrt the specification, with sign
+         !! changed: the last unit vector.
+         real(pr) :: e(nX) !! Right-hand side of the tangent system.
+         e = 0
+         e(nX) = 1
+      end function unit_last
+
+      subroutine plan_standard()
+         !! Tangent (or secant, near critical points) specification and step.
+         ns = ns_std
+         g = g_std
+         dS = dS_std
+         if (point > 2 .and. max_lnK_phase(X_last) < secant_lnK) then
+            dXdS = X_last - X_prev
+            ns = maxloc(abs(dXdS), dim=1)
+            dS = dXdS(ns)
+            dXdS = dXdS/dXdS(ns)
+            g = 0
+            g(ns) = 1
+         else
+            dXdS = dXdS_std
+         end if
+         call limit_step()
+      end subroutine plan_standard
+
+      subroutine plan_combo()
+         !! Specification \(\ln K_i^l - \ln K_j^l\) with a fixed step, jumping
+         !! over the region where it vanishes.
+         real(pr) :: J(nX, nX) !! Jacobian with the new specification row.
+         real(pr) :: S_last !! Specified value at the last point.
+         real(pr) :: rate !! Change of the specification along the line.
+         integer :: lb !! First index of the phase.
+
+         lb = (l_nc - 1)*nc
+         g = 0
+         g(lb + i_nc) = 1
+         g(lb + j_nc) = -1
+         S_last = dot_product(g, X_last)
+
+         J = dF_last
+         J(nX, :) = g
+         dXdS = solve_system(J, unit_last())
+
+         ! Keep moving in the direction of the line
+         rate = dot_product(g, dXdS_std)*dS_std
+         if (point > 2 .and. abs(dot_product(g, X_last - X_prev)) > 0) &
+            rate = dot_product(g, X_last - X_prev)
+         dS = sign(combo_step, rate)
+         if (S_last*dS < 0 .and. abs(S_last + dS) < combo_step) then
+            dS = -sign(combo_jump, S_last) - S_last
+         end if
+      end subroutine plan_combo
+
+      subroutine plan_bounds()
+         !! Shorten a step that leaves the bounds so it ends at the bound.
+         real(pr) :: X_next(nX) !! Predicted point.
+         to_bound = .false.
+         X_next = X_last + dXdS*dS
+         do k=1,nX
+            if (X_next(k) > hi(k) .or. X_next(k) < lo(k)) then
+               if (X_next(k) > hi(k)) then
+                  bound = hi(k)
+               else
+                  bound = lo(k)
+               end if
+               if (abs(dXdS(k)) < epsilon(1._pr)) cycle
+               dXdS = dXdS/dXdS(k)
+               g = 0
+               g(k) = 1
+               ns = k
+               dS = bound - X_last(k)
+               to_bound = .true.
+               X_next = X_last + dXdS*dS
+            end if
+         end do
+      end subroutine plan_bounds
+
+      subroutine limit_step()
+         !! Adapt the step to the iterations and limit it (see [[mp_trace]]).
+         real(pr), parameter :: max_dlnK = 0.1_pr !! Largest \(\ln K\) change.
+         real(pr), parameter :: critical_fraction = 0.25_pr
+         !! Largest \(\ln K\) change relative to \(\max|\ln K|\).
+         real(pr), parameter :: critical_floor = 2e-3_pr
+         !! Smallest allowed \(\ln K\) change near critical points.
+         real(pr) :: limit !! Largest allowed \(\ln K\) change of a phase.
+         real(pr) :: change !! Predicted \(\ln K\) change of a phase.
+         real(pr) :: max_last !! Largest change allowed for a last variable.
+         integer :: l !! Phase index.
+         integer :: lb !! First index of the phase.
+
+         dS = dS*min(2._pr, max(0.5_pr, 4._pr/real(max(its_last, 1), pr)))
+
+         do l=1,np
+            lb = (l-1)*nc
+            change = maxval(abs(dXdS(lb+1:lb+nc)*dS))
+            limit = min(max_dlnK, critical_fraction*maxval(abs(X_last(lb+1:lb+nc))) + critical_floor)
+            if (change > limit) dS = dS*limit/change
+         end do
+
+         do k=1,2
+            max_last = merge(0.1_pr, 0.05_pr, log_vars(k))
+            if (abs(dXdS(nX-2+k)*dS) > max_last) dS = dS*max_last/abs(dXdS(nX-2+k)*dS)
+         end do
+
+         ! A specified lnK that would land next to zero moves to the mirrored
+         ! value: there the corrector converges to near-trivial points away
+         ! from the line.
+         if (ns <= nc*np) then
+            if (X_last(ns)*dS < 0 .and. abs(X_last(ns)) < 2*critical_floor &
+               .and. abs(X_last(ns) + dS) < 0.5_pr*abs(X_last(ns))) dS = -2*X_last(ns)
+         end if
+      end subroutine limit_step
+
+      real(pr) function max_lnK_phase(Xt)
+         !! Smallest over the phases of \(\max|\ln K^l|\).
+         real(pr), intent(in) :: Xt(:) !! Vector of variables.
+         integer :: l !! Phase index.
+         max_lnK_phase = huge(1._pr)
+         do l=1,np
+            max_lnK_phase = min(max_lnK_phase, maxval(abs(Xt((l-1)*nc + 1:l*nc))))
+         end do
+      end function max_lnK_phase
+
+      logical function trivial(Xt)
+         !! True if all \(\ln K\) of some phase are (numerically) zero.
+         real(pr), intent(in) :: Xt(:) !! Vector of variables.
+         trivial = max_lnK_phase(Xt) < 1e-6_pr
+      end function trivial
+
+      logical function acceptable(Xa, Xp, Xb, cross) result(ok)
+         !! Acceptance test of a corrected point (see [[mp_trace]]).
+         real(pr), intent(in) :: Xa(:) !! Last accepted point.
+         real(pr), intent(in) :: Xp(:) !! Predicted point.
+         real(pr), intent(in) :: Xb(:) !! Corrected point.
+         integer, intent(out) :: cross !! Phase that crossed a critical point (0: none).
+         integer :: l !! Phase index.
+         integer :: lb !! First index of the phase.
+
+         cross = 0
+         ok = .false.
+         if (trivial(Xb)) return
+         if (maxval(abs(Xb - Xp)) > max(maxval(abs(Xp - Xa)), 1e-8_pr)) return
+         do l=1,np
+            lb = (l-1)*nc
+            if (all(Xa(lb+1:lb+nc)*Xb(lb+1:lb+nc) < 0)) then
+               if (maxval(abs(Xa(lb+1:lb+nc))) > crossing_lnK) return
+               if (maxval(abs(Xb(lb+1:lb+nc))) > crossing_lnK) return
+               cross = l
+            end if
+         end do
+         ok = .true.
+      end function acceptable
+
+      function interpolate_critical(Xa, Xb, l) result(Xi)
+         !! Point where the \(\ln K\) of phase `l` vanish between two accepted
+         !! points, from the cubic Hermite interpolant in the specification
+         !! (bisection on the \(\ln K\) that changed the most), or linear if
+         !! the cubic leaves the segment.
+         real(pr), intent(in) :: Xa(:) !! Point before the crossing.
+         real(pr), intent(in) :: Xb(:) !! Point after the crossing.
+         integer, intent(in) :: l !! Phase that crossed.
+         real(pr) :: Xi(size(Xa)) !! Interpolated critical point.
+
+         real(pr) :: ta(size(Xa)) !! Tangent at `Xa` times the step.
+         real(pr) :: tb(size(Xa)) !! Tangent at `Xb` times the step.
+         real(pr) :: J(size(Xa), size(Xa)) !! Jacobian at `Xb` with the specification row.
+         real(pr) :: h !! Step in the specification.
+         real(pr) :: t_lo !! Lower bisection bound.
+         real(pr) :: t_hi !! Upper bisection bound.
+         real(pr) :: t !! Interpolation parameter.
+         real(pr) :: f_lo !! Value at `t_lo`.
+         integer :: kk !! Variable used to locate the crossing.
+         integer :: it !! Bisection iteration.
+         integer :: lb !! First index of the phase.
+
+         lb = (l-1)*nc
+         kk = lb + maxloc(abs(Xb(lb+1:lb+nc) - Xa(lb+1:lb+nc)), dim=1)
+
+         h = dot_product(g, Xb - Xa)
+         ta = dXdS*h
+         J = dF
+         J(nX, :) = g
+         tb = solve_system(J, unit_last())*h
+
+         t_lo = 0
+         t_hi = 1
+         f_lo = Xa(kk)
+         do it=1,60
+            t = 0.5_pr*(t_lo + t_hi)
+            Xi = hermite(t, Xa, ta, Xb, tb)
+            if (Xi(kk)*f_lo > 0) then
+               t_lo = t
+               f_lo = Xi(kk)
+            else
+               t_hi = t
+            end if
+         end do
+         Xi = hermite(0.5_pr*(t_lo + t_hi), Xa, ta, Xb, tb)
+
+         if (any(isnan(Xi)) .or. any(Xi < min(Xa, Xb) - abs(Xb - Xa)) &
+            .or. any(Xi > max(Xa, Xb) + abs(Xb - Xa))) then
+            t = Xa(kk)/(Xa(kk) - Xb(kk))
+            Xi = Xa + t*(Xb - Xa)
+         end if
+      end function interpolate_critical
+   end subroutine mp_trace
+
+   pure function hermite(s, Xa, ta, Xb, tb) result(Xh)
+      !! Cubic Hermite interpolant at `s` in [0, 1].
+      real(pr), intent(in) :: s !! Interpolation parameter.
+      real(pr), intent(in) :: Xa(:) !! Value at `s = 0`.
+      real(pr), intent(in) :: ta(:) !! Derivative wrt `s` at `s = 0`.
+      real(pr), intent(in) :: Xb(:) !! Value at `s = 1`.
+      real(pr), intent(in) :: tb(:) !! Derivative wrt `s` at `s = 1`.
+      real(pr) :: Xh(size(Xa)) !! Interpolated vector.
+      Xh = (2*s**3 - 3*s**2 + 1)*Xa + (s**3 - 2*s**2 + s)*ta &
+         + (-2*s**3 + 3*s**2)*Xb + (s**3 - s**2)*tb
+   end function hermite
+end module yaeos__equilibria_boundaries_mp_continuation

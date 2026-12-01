@@ -248,7 +248,10 @@ contains
 
          X2 = to_2ph(X)
          dX2 = to_2ph(X + dXdS*dS) - X2
-         if (ns_mp > nc) then
+         if (ns_mp < 1) then
+            ! Near critical points lnK_i - lnK_j is specified: report alpha.
+            ns2 = nc + 2
+         else if (ns_mp > nc) then
             ns2 = ns_mp - 1
          else
             ns2 = ns_mp

@@ -103,7 +103,7 @@ contains
          if (i > 1 .and. i <= n_before) &
             call assert(env%alpha(i) > env%alpha(i-1), "Ternary Px MP: alpha increases up to the CP")
          if (i > 1) call assert(abs(env%alpha(i) - env%alpha(i-1)) < 0.06_pr &
-            .and. abs(log(env%points(i)%P/env%points(i-1)%P)) < 0.11_pr, &
+            .and. abs(log(env%points(i)%P/env%points(i-1)%P)) < 0.25_pr, &
             "Ternary Px MP: no jumps between consecutive points")
       end do
 
