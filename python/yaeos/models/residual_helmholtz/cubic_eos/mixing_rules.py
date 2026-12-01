@@ -991,7 +991,9 @@ class CMRTD(CubicMixRule):
         fcode += f3dmatrix_as_str(self.kijk_inf, "kijk_inf") + "\n"
         fcode += f3dmatrix_as_str(self.t_ref, "t_ref") + "\n"
         fcode += f3dmatrix_as_str(self.lijk, "lijk") + "\n"
-        fcode += "mixrule = CMRTD(k=kijk_inf, k0=kijk_0, Tref=t_ref, l=lijk)\n\n"
+        fcode += (
+            "mixrule = CMRTD(k=kijk_inf, k0=kijk_0, Tref=t_ref, l=lijk)\n\n"
+        )
         return fcode
 
     def _model_params_declaration_as_str(self) -> str:
