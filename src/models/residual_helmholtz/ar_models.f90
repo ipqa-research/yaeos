@@ -448,8 +448,11 @@ contains
 
       if ((present(lnPhi) .or. present(lnPhiP)) .and. .not. (&
          present(dlnPhidn) &
-         .or. present(dlnPhidP) &
-         .or. present(dlnPhidT) &
+          .or. present(dlnPhidP) &
+          .or. present(dlnPhidT) &
+          .or. present(dPdV) &
+          .or. present(dPdT) &
+          .or. present(dPdn) &
          )) then
          call eos%residual_helmholtz(n, v, t, Arn=Arn, ArV=ArV)
 
@@ -586,8 +589,11 @@ contains
 
       if (present(lnf) .and. .not. (&
          present(dlnfdn) &
-         .or. present(dlnfdV) &
-         .or. present(dlnfdT) &
+          .or. present(dlnfdV) &
+          .or. present(dlnfdT) &
+          .or. present(dPdV) &
+          .or. present(dPdT) &
+          .or. present(dPdn) &
          )) then
          call eos%residual_helmholtz(n, v, t, Arn=Arn, ArV=ArV)
 

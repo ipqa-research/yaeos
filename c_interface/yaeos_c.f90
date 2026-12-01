@@ -39,6 +39,10 @@ module yaeos_c
    ! SAFT equations
    public :: pcsaft, pcsaft_set_kij
 
+   ! Volume Translations
+   public :: constant_volume_translation, linear_volume_translation
+   public :: ji_lempe_volume_translation
+
    ! __del__
    public :: make_available_ar_models_list
    public :: make_available_ge_models_list
@@ -836,6 +840,51 @@ contains
          end select
       end associate
    end subroutine pcsaft_set_kij
+
+   ! ==========================================================================
+   !  Volume Translations
+   ! --------------------------------------------------------------------------
+   subroutine constant_volume_translation(base_id, c, id)
+      !! Create a translated copy of the registered base model.
+      use yaeos, only: ConstantVolumeTranslation
+      integer(c_int), intent(in) :: base_id !! Handle of the original EOS.
+      real(c_double), intent(in) :: c(:) !! Constant molar shifts [L/mol].
+      integer(c_int), intent(out) :: id !! Handle of the translated EOS.
+
+      ar_model = ConstantVolumeTranslation(ar_models(base_id)%model, c)
+      call extend_ar_models_list(id)
+   end subroutine constant_volume_translation
+
+   subroutine linear_volume_translation(base_id, a, b, id)
+      !! Create a translated copy with linear temperature-dependent shifts.
+      use yaeos, only: LinearVolumeTranslation
+      integer(c_int), intent(in) :: base_id !! Handle of the original EOS.
+      real(c_double), intent(in) :: a(:) !! Component intercepts [L/mol].
+      real(c_double), intent(in) :: b(:) !! Component slopes [L/(mol K)].
+      integer(c_int), intent(out) :: id !! Handle of the translated EOS.
+
+      ar_model = LinearVolumeTranslation(ar_models(base_id)%model, a, b)
+      call extend_ar_models_list(id)
+   end subroutine linear_volume_translation
+
+   subroutine ji_lempe_volume_translation(base_id, vc, eta, gamma, id)
+      !! Copy a cubic EOS with Ji-Lempe component volume shifts.
+      use yaeos, only: CubicEoS, JiLempeVolumeTranslation
+      integer(c_int), intent(in) :: base_id !! Handle of the original cubic EOS.
+      real(c_double), intent(in) :: vc(:) !! Critical molar volumes [L/mol].
+      real(c_double), intent(in) :: eta(:) !! Ji-Lempe parameters.
+      real(c_double), intent(in) :: gamma(:) !! Ji-Lempe exponents.
+      integer(c_int), intent(out) :: id !! Model handle; zero if the base is not cubic.
+
+      id = 0
+      associate (base => ar_models(base_id)%model)
+         select type (base)
+          class is (CubicEoS)
+            ar_model = JiLempeVolumeTranslation(base, vc, eta, gamma)
+            call extend_ar_models_list(id)
+         end select
+      end associate
+   end subroutine ji_lempe_volume_translation
 
    ! ==========================================================================
    !  Thermodynamic properties

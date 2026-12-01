@@ -40,14 +40,14 @@ from yaeos.models.residual_helmholtz.cubic_eos.mixing_rules import (
     QMRTD,
     sDDLC,
     CMR,
-    CMRTD
+    CMRTD,
 )
 
 from yaeos.models.residual_helmholtz.cubic_eos.alphas import (
     CubicAlphaFunction,
     AlphaSoave,
     AlphaRKPR,
-    AlphaMathiasCopeman
+    AlphaMathiasCopeman,
 )
 
 __all__ = [
@@ -69,5 +69,5 @@ __all__ = [
     "HVNRTL",
     "sDDLC",
     "CMR",
-    "CMRTD"
+    "CMRTD",
 ]
