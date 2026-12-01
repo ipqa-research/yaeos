@@ -14,7 +14,7 @@ program test_envelope_2ph_ternary_xy
    !! - A `"liquid-liquid"` first point (stable roots) traces the same line.
    use yaeos, only: pr, CubicEoS, PengRobinson76, EquilibriumState, &
       saturation_pressure, saturation_temperature, critical_point, spec_CP, &
-      PXEnvel2, px_envelope_2ph, TXEnvel2, tx_envelope_2ph
+      PXEnvel2, px_envelope_2ph, TXEnvel2, tx_envelope_2ph, envelope_user_stop
    use testing_aux, only: assert, test_title
    implicit none
 
@@ -76,6 +76,7 @@ contains
       integer :: i
       integer :: n
       integer :: i_bub
+      integer :: i_dew !! Index of the dew point checked against saturation_pressure.
       integer :: n_dew
       integer :: n_bubble
       logical :: kinds_ok
@@ -90,6 +91,7 @@ contains
       n = size(env%points)
 
       call assert(n > 10 .and. n < 200, "Px: line traced and stopped by stop_conditions")
+      call assert(env%status == envelope_user_stop, "Px: status is user_stop")
       call assert(abs(env%points(1)%P - sat%P) < 1e-4_pr*sat%P, "Px: first point is the seeding dew point")
       call assert(abs(env%alpha(1) - a) < 1e-12_pr, "Px: first point at the seeding alpha")
       call assert(env%alpha(n) >= 0.0_pr .and. env%alpha(n) < 0.15_pr, &
@@ -125,10 +127,18 @@ contains
       check = saturation_pressure(model, env%points(i_bub)%x, T=T, kind="bubble", P0=env%points(i_bub)%P)
       call assert(abs(check%P - env%points(i_bub)%P) < 1e-3_pr*check%P, &
          "Px: bubble point on the line matches saturation_pressure")
-      ! A dew point (incipient phase x, main phase y = z)
-      check = saturation_pressure(model, env%points(2)%y, T=T, kind="dew", P0=env%points(2)%P)
-      call assert(abs(check%P - env%points(2)%P) < 1e-3_pr*check%P, &
-         "Px: dew point on the line matches saturation_pressure")
+      ! Dew points (incipient phase x, main phase y = z). A dew point of y
+      ! with incipient x is the bubble point of x with incipient y at the
+      ! same pressure, which is checked with saturation_pressure seeded with
+      ! the line phases (the dew branch starts near its turning point in
+      ! alpha, where two dew pressures are close).
+      do i_dew = 2, n_dew, max(1, n_dew/4)
+         check = saturation_pressure(model, env%points(i_dew)%x, T=T, kind="bubble", &
+            P0=env%points(i_dew)%P, y0=env%points(i_dew)%y)
+         call assert(abs(check%P - env%points(i_dew)%P) < 1e-3_pr*check%P &
+            .and. maxval(abs(check%y - env%points(i_dew)%y)) < 1e-4_pr, &
+            "Px: dew point on the line matches saturation_pressure")
+      end do
    end subroutine test_px
 
    logical function stop_tx(X, ns, S, dS, dXdS, iterations)

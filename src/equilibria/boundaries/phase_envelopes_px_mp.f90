@@ -45,7 +45,7 @@ module yaeos__equilibria_boundaries_phase_envelopes_mp_px
       real(pr), allocatable :: zi(:) !! Other mixture mole fractions
       real(pr), allocatable :: Pc(:) !! Critical pressure [bar]
       real(pr), allocatable :: ac(:) !! Critical alphas.
-      integer :: status = envelope_running
+      integer :: status
       !! Why the line ended, see [[yaeos__equilibria_boundaries_status]].
    contains
       procedure :: write => write_envelope_Px_MP
