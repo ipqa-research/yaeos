@@ -232,6 +232,14 @@ phase changes along the path.
 - Near a critical point the two phases become nearly identical and the solver
   reduces its step size and jumps over the region. Points close to the critical
   point are the least reliable ones in the set; treat them as indicative.
+- P-x lines ([[px_envelope_2ph]] and the multiphase [[px_envelope(function)]])
+  accept a point only if it converged, lies close to the predicted point and
+  is not the trivial solution (equal phases); otherwise the step is halved
+  and retried. Binary P-x lines end exactly at the critical point, which is
+  the last point (equal phase compositions). Their `status` component tells
+  why the line ended (critical point, composition limit, pressure limit,
+  maximum points, or a numerical failure), see
+  [[yaeos__equilibria_boundaries_status]].
 - The trace stops when the internal 2000 bar limit is reached, when the step size
   collapses, when a point fails to converge, or when the requested number of
   points is reached. A short envelope is not necessarily a wrong one.
