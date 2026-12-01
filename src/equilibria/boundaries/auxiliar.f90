@@ -56,6 +56,32 @@ contains
       if (present(dzda)) dzda = z_inj - z_0
    end subroutine get_z
 
+   subroutine composition_range(z0, zi, alpha_min, alpha_max)
+      !! # composition_range
+      !! Range of \(\alpha\) that keeps \(z = \alpha z_i + (1-\alpha) z_0\)
+      !! within \([0, 1]\) for every component.
+      real(pr), intent(in) :: z0(:) !! First mixture composition.
+      real(pr), intent(in) :: zi(:) !! Second mixture composition.
+      real(pr), intent(out) :: alpha_min !! Lowest feasible \(\alpha\).
+      real(pr), intent(out) :: alpha_max !! Highest feasible \(\alpha\).
+
+      real(pr) :: d !! \(z_{i,j} - z_{0,j}\).
+      real(pr) :: a_zero !! \(\alpha\) where \(z_j = 0\).
+      real(pr) :: a_one !! \(\alpha\) where \(z_j = 1\).
+      integer :: j !! Component index.
+
+      alpha_min = -huge(1._pr)
+      alpha_max = huge(1._pr)
+      do j=1,size(z0)
+         d = zi(j) - z0(j)
+         if (abs(d) < epsilon(1._pr)) cycle
+         a_zero = -z0(j)/d
+         a_one = (1 - z0(j))/d
+         alpha_min = max(alpha_min, min(a_zero, a_one))
+         alpha_max = min(alpha_max, max(a_zero, a_one))
+      end do
+   end subroutine composition_range
+
    subroutine detect_critical(&
       nc, np, point, kinds_x, kind_w, binary_stop, Xold, &
       X, dXdS, ns, dS, S, found_critical, Xc&

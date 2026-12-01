@@ -17,7 +17,7 @@ module yaeos__equilibria_boundaries_phase_envelopes_mp_px
    use yaeos__constants, only: pr
    use yaeos__equilibria_equilibrium_state, only: EquilibriumState
    use yaeos__models_ar, only: ArModel
-   use yaeos__equilibria_boundaries_auxiliar, only: get_z
+   use yaeos__equilibria_boundaries_auxiliar, only: get_z, composition_range
    use yaeos__equilibria_boundaries_status, only: envelope_running, envelope_max_pressure
    use yaeos__equilibria_boundaries_mp_continuation, only: &
       MPPoint, mp_residual_core, mp_phases_from_X, mp_solve_point, mp_trace
@@ -426,32 +426,6 @@ contains
          call px_residual(model, z0, zi, np, T, beta_w, x_kinds, w_kind, Xr, Fr, dFr)
       end subroutine residual
    end subroutine solve_point
-
-   subroutine composition_range(z0, zi, alpha_min, alpha_max)
-      !! # composition_range
-      !! Range of \(\alpha\) that keeps \(z = \alpha z_i + (1-\alpha) z_0\)
-      !! within \([0, 1]\) for every component.
-      real(pr), intent(in) :: z0(:) !! First mixture composition.
-      real(pr), intent(in) :: zi(:) !! Second mixture composition.
-      real(pr), intent(out) :: alpha_min !! Lowest feasible \(\alpha\).
-      real(pr), intent(out) :: alpha_max !! Highest feasible \(\alpha\).
-
-      real(pr) :: d !! \(z_{i,j} - z_{0,j}\).
-      real(pr) :: a_zero !! \(\alpha\) where \(z_j = 0\).
-      real(pr) :: a_one !! \(\alpha\) where \(z_j = 1\).
-      integer :: j !! Component index.
-
-      alpha_min = -huge(1._pr)
-      alpha_max = huge(1._pr)
-      do j=1,size(z0)
-         d = zi(j) - z0(j)
-         if (abs(d) < epsilon(1._pr)) cycle
-         a_zero = -z0(j)/d
-         a_one = (1 - z0(j))/d
-         alpha_min = max(alpha_min, min(a_zero, a_one))
-         alpha_max = min(alpha_max, max(a_zero, a_one))
-      end do
-   end subroutine composition_range
 
    subroutine get_values_from_X(X, np, z0, zi, beta_w, x_l, w, betas, P, alpha)
       !! # get_values_from_X
