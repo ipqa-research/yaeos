@@ -125,7 +125,7 @@ for i, mixrule in enumerate(mixrules):
         model_names.append(f"{cla.name} with {mixrule.name} mixrule")
 
 # =============================================================================
-# Multifluid EoS
+# Volume translations
 # -----------------------------------------------------------------------------
 model = yaeos.ConstantVolumeTranslation(
     yaeos.PengRobinson76(tcs, pcs, ws), [0.01, 0.02, 0.03]
@@ -140,6 +140,27 @@ model = yaeos.LinearVolumeTranslation(
 )
 models_list.append(model)
 model_names.append("PR76 with linear volume translation")
+
+model = yaeos.JiLempeVolumeTranslation(
+    yaeos.PengRobinson76(tcs, pcs, ws),
+    [0.10, 0.15, 0.20],
+    [5.5, 3.8, 3.3],
+    [1.95, 1.47, 1.25],
+)
+models_list.append(model)
+model_names.append("PR76 with Ji-Lempe volume translation")
+
+base = yaeos.PengRobinson76(tcs, pcs, ws)
+base.set_alpha(yaeos.AlphaSoave([0.7, 0.8, 0.9]))
+model = yaeos.JiLempeVolumeTranslation(
+    base, [0.10, 0.15, 0.20], [5.5, 3.8, 3.3], [1.95, 1.47, 1.25]
+)
+models_list.append(model)
+model_names.append("PR76 with Ji-Lempe and custom alpha")
+
+# =============================================================================
+# Multifluid EoS
+# -----------------------------------------------------------------------------
 
 model = yaeos.GERG2008(["n-hexane", "decane", "isobutane"])
 models_list.append(model)

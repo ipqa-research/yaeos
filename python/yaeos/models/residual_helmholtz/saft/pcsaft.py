@@ -73,12 +73,12 @@ class PCSAFT(ArModel):
         """
 
         nc = self.size()
-        if (i < 0):
+        if i < 0:
             i = nc + i
-        if (j < 0):
+        if j < 0:
             j = nc + j
 
-        yaeos_c.pcsaft_set_kij(self.id, i+1, j+1, kij)
+        yaeos_c.pcsaft_set_kij(self.id, i + 1, j + 1, kij)
 
     def size(self) -> int:
         """Return the number of components in the model."""

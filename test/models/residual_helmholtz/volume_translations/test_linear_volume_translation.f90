@@ -391,6 +391,7 @@ contains
             - 2*T*(ArTW_base - nt*R/W)*dCdT &
             - T*(ArWW_base + nt*R*T/W**2)*dCdT**2 &
             + T*P*d2CdT2
+
          call assert(abs(Cv - expected) < tol, "Linear VT: Cv correction from Helmholtz derivatives")
 
          expected = Cv_base + 2*T*dPdT_base*dCdT + T*dPdW_base*dCdT**2 + T*P*d2CdT2

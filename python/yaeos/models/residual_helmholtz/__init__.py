@@ -27,6 +27,7 @@ from yaeos.models.residual_helmholtz import saft
 from yaeos.models.residual_helmholtz.volume_translation import (
     ConstantVolumeTranslation,
     LinearVolumeTranslation,
+    JiLempeVolumeTranslation,
 )
 
 __all__ = [
@@ -35,4 +36,5 @@ __all__ = [
     "saft",
     "ConstantVolumeTranslation",
     "LinearVolumeTranslation",
+    "JiLempeVolumeTranslation",
 ]

@@ -48,6 +48,7 @@ module yaeos__models
    use yaeos__models_ar_volume_translated, only: VolumeTranslatedModel
    use yaeos__models_ar_volume_translations_constant, only: ConstantVolumeTranslation
    use yaeos__models_ar_volume_translations_linear, only: LinearVolumeTranslation
+   use yaeos__models_ar_volume_translations_ji_lempe, only: JiLempeVolumeTranslation
 
    ! GERG2008
    use yaeos__models_ar_gerg2008, only: &

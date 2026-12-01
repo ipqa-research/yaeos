@@ -40,6 +40,7 @@ from yaeos.models.residual_helmholtz.saft import PCSAFT
 from yaeos.models.residual_helmholtz.volume_translation import (
     ConstantVolumeTranslation,
     LinearVolumeTranslation,
+    JiLempeVolumeTranslation,
 )
 
 __all__ = [
@@ -54,6 +55,7 @@ __all__ = [
     "PCSAFT",
     "ConstantVolumeTranslation",
     "LinearVolumeTranslation",
+    "JiLempeVolumeTranslation",
     "PSRK",
     "QMR",
     "QMRTD",

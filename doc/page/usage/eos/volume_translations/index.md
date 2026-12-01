@@ -2,6 +2,7 @@
 title: Volume translations
 ordered_subpage: constant.md
                  linear.md
+                 ji_lempe.md
 ---
 
 [TOC]
@@ -15,8 +16,9 @@ volumetric predictions. The method is not limited to cubic equations; the
 transformation below applies to a residual Helmholtz model that is valid at the
 corresponding base-model volume [1].
 
-Available translations include [constant](constant.html) and
-[linear temperature-dependent](linear.html) component shifts. The Helmholtz
+Available translations include [constant](constant.html),
+[linear temperature-dependent](linear.html), and [Ji–Lempe](ji_lempe.html)
+component shifts. The Helmholtz
 transformation below follows Hammer's SINTEF memo [1].
 
 ## Volumes, amounts and sign convention
@@ -360,10 +362,15 @@ constant-pressure derivatives exist.
 ### Ideal-gas reference at the common pressure
 
 The `_pt` convention uses the same ideal-gas reference for both models.
-At corresponding states, \(Z_{\rm tr}/Z_{\rm base}=V/W\). Applying
-\(A^r_{PT}=A^r_{VT}-NRT\ln Z\),
-\(G^r_{PT}=G^r_{VT}-NRT\ln Z\), and
-\(S^r_{PT}=S^r_{VT}+NR\ln Z\) cancels the logarithmic terms:
+At corresponding states, \(Z_{\rm tr}/Z_{\rm base}=V/W\). Applying:
+
+\[A^r_{PT}=A^r_{VT}-NRT\ln Z\]
+
+\[G^r_{PT}=G^r_{VT}-NRT\ln Z\]
+
+\[S^r_{PT}=S^r_{VT}+NR\ln Z\]
+
+cancels the logarithmic terms:
 
 \[
 \boxed{
@@ -387,6 +394,7 @@ For a **linear temperature-dependent translation**,
 \(H^r_{\rm tr}=H^r_{\rm base}-P\sum_i n_i a_i\).
 Neither statement implies equality at the same numerical volume: the
 comparison always uses \(V\) and \(W=V+C\).
+
 
 ## Equilibrium and limitations
 
@@ -413,9 +421,10 @@ parameterizations and conditions [4].
 2. A. Péneloux, E. Rauzy, R. Fréze, “A consistent correction for
    Redlich-Kwong-Soave volumes,” *Fluid Phase Equilibria* 8 (1982), 7–23.
    [doi:10.1016/0378-3812(82)80002-2](https://doi.org/10.1016/0378-3812(82)80002-2).
-3. R. Privat, J.-N. Jaubert, Y. Le Guennec, “Incorporation of a volume
-   translation in an equation of state for fluid mixtures,” *Fluid Phase
-   Equilibria* 427 (2016), 414–420.
+3. R. Privat, J.-N. Jaubert, Y. Le Guennec, “ncorporation of a volume
+   translation in an equation of state for fluid mixtures: which combining
+   rule? which effect on properties of mixing?” *Fluid Phase Equilibria* 427
+   (2016), 414–420.
    [doi:10.1016/j.fluid.2016.07.035](https://doi.org/10.1016/j.fluid.2016.07.035).
 4. J. Ahlers, J. Gmehling, “Development of an universal group contribution
    equation of state I,” *Fluid Phase Equilibria* 191 (2001), 177–188,

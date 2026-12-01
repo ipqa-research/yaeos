@@ -22,6 +22,7 @@ initial guesses and on the model's suitability for the mixture.
 
    bulk_properties.ipynb
    cubic_eos/cubic_eos.rst
+   volume_translations.ipynb
    multifluid_eos/multifluid_eos.rst
    saft_eos/saft_eos.rst
    phase_equilibrium/phase_equilibrium.rst
