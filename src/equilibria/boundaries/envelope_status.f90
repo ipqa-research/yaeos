@@ -32,6 +32,9 @@ module yaeos__equilibria_boundaries_status
    public :: envelope_step_rejected
    public :: envelope_stalled
    public :: envelope_user_stop
+   public :: envelope_min_pressure
+   public :: envelope_min_temperature
+   public :: envelope_phase_fraction_limit
    public :: envelope_status_name
 
    enum, bind(c)
@@ -56,6 +59,12 @@ module yaeos__equilibria_boundaries_status
       !! The continuation step vanished.
       enumerator :: envelope_user_stop = 8
       !! A user-provided stop condition ended the line.
+      enumerator :: envelope_min_pressure = 9
+      !! The pressure fell below the lower limit.
+      enumerator :: envelope_min_temperature = 10
+      !! The line went to low temperatures with decreasing pressure.
+      enumerator :: envelope_phase_fraction_limit = 11
+      !! A phase fraction left the \([0, 1]\) range.
    end enum
 
 contains
@@ -94,6 +103,12 @@ contains
          name = "stalled"
        case(envelope_user_stop)
          name = "user_stop"
+       case(envelope_min_pressure)
+         name = "min_pressure"
+       case(envelope_min_temperature)
+         name = "min_temperature"
+       case(envelope_phase_fraction_limit)
+         name = "phase_fraction_limit"
        case default
          name = "unknown"
       end select
