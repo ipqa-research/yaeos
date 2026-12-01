@@ -3884,25 +3884,36 @@ class ArModel(ABC):
             number_of_phases=number_of_phases, kinds_x=kinds_x, kind_w=kind_w
         )
 
-        x_ls, ws, betas, ps, ts, iters, ns, x_kinds, w_kinds, pcs, tcs = (
-            yaeos_c.pt_mp_phase_envelope(
-                id=self.id,
-                np=number_of_phases,
-                z=z,
-                x_l0=x_l0,
-                w0=w0,
-                betas0=betas0,
-                t0=t0,
-                p0=p0,
-                ns0=ns0,
-                ds0=ds0,
-                beta_w=beta_w,
-                kinds_x=kinds_x,
-                kind_w=kind_w,
-                max_points=max_points,
-                stop_pressure=stop_pressure,
-                allow_negative_betas=allow_negative_betas,
-            )
+        (
+            x_ls,
+            ws,
+            betas,
+            ps,
+            ts,
+            iters,
+            ns,
+            x_kinds,
+            w_kinds,
+            pcs,
+            tcs,
+            status,
+        ) = yaeos_c.pt_mp_phase_envelope(
+            id=self.id,
+            np=number_of_phases,
+            z=z,
+            x_l0=x_l0,
+            w0=w0,
+            betas0=betas0,
+            t0=t0,
+            p0=p0,
+            ns0=ns0,
+            ds0=ds0,
+            beta_w=beta_w,
+            kinds_x=kinds_x,
+            kind_w=kind_w,
+            max_points=max_points,
+            stop_pressure=stop_pressure,
+            allow_negative_betas=allow_negative_betas,
         )
 
         x_kinds = x_kinds.astype(str)
@@ -3923,6 +3934,7 @@ class ArModel(ABC):
             specified_variable=ns,
             critical_pressures=pcs,
             critical_temperatures=tcs,
+            end_status=status,
         )
 
         return envelope
@@ -4141,6 +4153,7 @@ class ArModel(ABC):
             ref_kinds,
             tcs,
             acs,
+            status,
         ) = yaeos_c.tx_mp_phase_envelope(
             id=self.id,
             np=number_of_phases,
@@ -4173,6 +4186,7 @@ class ArModel(ABC):
             specified_variable=ns,
             critical_temperatures=tcs,
             critical_alphas=acs,
+            end_status=status,
             main_phases_kinds=main_kinds,
             reference_phase_kinds=ref_kinds,
         )

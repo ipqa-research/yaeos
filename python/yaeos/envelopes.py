@@ -44,6 +44,12 @@ class EnvelopeStatus(IntEnum):
         The continuation step vanished.
     USER_STOP : int
         A user-provided stop condition ended the line.
+    MIN_PRESSURE : int
+        The pressure fell below the lower limit.
+    MIN_TEMPERATURE : int
+        The line went to low temperatures with decreasing pressure.
+    PHASE_FRACTION_LIMIT : int
+        A phase fraction left the [0, 1] range.
     """
 
     RUNNING = 0
@@ -55,6 +61,9 @@ class EnvelopeStatus(IntEnum):
     STEP_REJECTED = 6
     STALLED = 7
     USER_STOP = 8
+    MIN_PRESSURE = 9
+    MIN_TEMPERATURE = 10
+    PHASE_FRACTION_LIMIT = 11
 
 
 class PTEnvelope:
@@ -89,6 +98,8 @@ class PTEnvelope:
         The critical pressures of the envelope.
     critical_temperatures : np.ndarray
         The critical temperatures of the envelope.
+    end_status : EnvelopeStatus or None
+        Why the continuation ended, None when it is not known.
     reference_phase_kinds : np.ndarray
         The kinds of the reference phase at each point.
         Shape is (n_points,).
@@ -123,10 +134,14 @@ class PTEnvelope:
         specified_variable,
         critical_pressures,
         critical_temperatures,
+        end_status=None,
     ):
 
         msk = ~np.isnan(pressures)
         msk_cp = ~np.isnan(critical_pressures)
+        self.end_status = (
+            None if end_status is None else EnvelopeStatus(int(end_status))
+        )
         self.number_of_components = len(global_composition)
         self.number_of_phases = main_phases_compositions.shape[1]
         self.global_composition = global_composition
@@ -229,6 +244,7 @@ class PTEnvelope:
                 specified_variable=self.specified_variable[key],
                 critical_pressures=self.critical_pressures,
                 critical_temperatures=self.critical_temperatures,
+                end_status=self.end_status,
             )
         elif isinstance(key, np.ndarray) or isinstance(key, list):
             return PTEnvelope(
@@ -248,6 +264,7 @@ class PTEnvelope:
                 specified_variable=self.specified_variable[key],
                 critical_pressures=self.critical_pressures,
                 critical_temperatures=self.critical_temperatures,
+                end_status=self.end_status,
             )
         elif key == "T":
             return self.temperatures
@@ -551,6 +568,8 @@ class TXEnvelope:
     critical_alphas : np.ndarray
         The molar fractions of the `global_composition_i` at the critical
         points, :math:`\alpha`.  Shape is (n_critical_points,).
+    end_status : EnvelopeStatus or None
+        Why the continuation ended, None when it is not known.
     df : pd.DataFrame
         A DataFrame containing the data of the envelope. The columns are:
 
@@ -580,12 +599,17 @@ class TXEnvelope:
         critical_alphas,
         main_phases_kinds,
         reference_phase_kinds,
+        end_status=None,
     ):
 
         msk = ~np.isnan(temperatures)
+        self.end_status = (
+            None if end_status is None else EnvelopeStatus(int(end_status))
+        )
         msk_cp = ~np.isnan(critical_temperatures)
 
-        self.temperature = pressure
+        self.pressure = pressure
+        self.temperature = pressure  # kept for compatibility
         self.number_of_components = len(global_composition_0)
         self.number_of_phases = main_phases_compositions.shape[1]
         self.global_composition_0 = global_composition_0
@@ -690,6 +714,9 @@ class TXEnvelope:
                 specified_variable=self.specified_variable[key],
                 critical_temperatures=self.critical_temperatures,
                 critical_alphas=self.critical_alphas,
+                main_phases_kinds=self.main_phases_kinds[key],
+                reference_phase_kinds=self.reference_phase_kinds[key],
+                end_status=self.end_status,
             )
         elif key == "alpha" or key == "a":
             return self.alphas

@@ -39,7 +39,7 @@ def bubble_line(model, temperature, **kwargs):
 
 def test_status_enum_values():
     """The Python enumeration mirrors the Fortran codes."""
-    assert [s.value for s in EnvelopeStatus] == list(range(9))
+    assert [s.value for s in EnvelopeStatus] == list(range(12))
     assert EnvelopeStatus(1) is EnvelopeStatus.CRITICAL
 
 
@@ -93,13 +93,13 @@ def test_first_point_near_the_heavy_critical_temperature(p0):
 
 
 def test_trivial_start_is_reported():
-    """A first point with equal phases gives an empty NOT_CONVERGED line."""
+    """Without a two-phase region a trivial start is NOT_CONVERGED."""
     model = co2_model(723.0, 14.0, 0.717404, 0.05)
     z = np.array([0.01, 0.99])
     env = model.phase_envelope_px_mp(
         [0, 1],
         [1, 0],
-        313.2,
+        1000.0,
         x_l0=[z],
         w0=z,
         betas0=[1],
@@ -112,3 +112,53 @@ def test_trivial_start_is_reported():
     )
     assert env.end_status is EnvelopeStatus.NOT_CONVERGED
     assert len(env.pressures) == 0
+
+
+def test_pt_and_tx_envelopes_report_status():
+    """PT and Tx multiphase envelopes also report why they ended."""
+    model = co2_model(723.0, 14.0, 0.717404, 0.05)
+
+    z = np.array([0.5, 0.5])
+    dew = model.saturation_temperature(z, pressure=1.0, kind="dew", t0=500.0)
+    pt = model.phase_envelope_pt_mp(
+        z=z,
+        x_l0=[z],
+        w0=dew["x"],
+        betas0=[1],
+        p0=dew["P"],
+        t0=dew["T"],
+        ns0=len(z) + 2,
+        ds0=0.01,
+        kinds_x=["vapor"],
+        kind_w="liquid",
+    )
+    assert isinstance(pt.end_status, EnvelopeStatus)
+    assert pt.end_status is not EnvelopeStatus.NOT_CONVERGED
+    assert len(pt.temperatures) > 10
+
+    z0 = np.array([0.0, 1.0])
+    zi = np.array([1.0, 0.0])
+    a0 = 0.01
+    z = a0 * zi + (1 - a0) * z0
+    bub = model.saturation_temperature(
+        z, pressure=5.0, kind="bubble", t0=600.0
+    )
+    tx = model.phase_envelope_tx_mp(
+        z0,
+        zi,
+        5.0,
+        x_l0=[z],
+        w0=bub["y"],
+        betas0=[1],
+        t0=bub["T"],
+        alpha0=a0,
+        ns0=len(z0) + 3,
+        ds0=1e-3,
+        kinds_x=["liquid"],
+        kind_w="vapor",
+    )
+    # Bubble line from n-C16 to pure CO2 at 5 bar
+    assert tx.end_status is EnvelopeStatus.COMPOSITION_LIMIT
+    assert tx.alphas[-1] == pytest.approx(1.0)
+    assert len(tx.temperatures) > 10
+    assert tx[[0, 1, 2]].end_status is tx.end_status
