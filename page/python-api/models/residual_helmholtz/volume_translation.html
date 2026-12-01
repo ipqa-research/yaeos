@@ -1,0 +1,487 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Volume translations &mdash; yaeos 4.5.5 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=06fc0226"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../_static/copybutton.js?v=f281be69"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+      <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="Excess Gibbs Models" href="../excess_gibbs/init.html" />
+    <link rel="prev" title="PC-SAFT" href="saft/pcsaft.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            yaeos
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Tutorial</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorial/tutorial_tree.html">Tutorial</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API documentation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../core.html">Core Module</a></li>
+</ul>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../init.html">Models</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../init.html#choose-the-model-before-the-solver">Choose the model before the solver</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="init.html">Residual Helmholtz Models</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="cubic_eos/init.html">Cubic Equations of State</a></li>
+<li class="toctree-l4"><a class="reference internal" href="multifluid/init.html">Multifluid Equations of State</a></li>
+<li class="toctree-l4"><a class="reference internal" href="saft/init.html">SAFT Equations of State</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">Volume translations</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../excess_gibbs/init.html">Excess Gibbs Models</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../groups.html">Groups module</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../gpec.html">GPEC module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../envelopes.html">Envelopes Module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../fitting/init.html">EoS Fitting Module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tools/init.html">Tools</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">yaeos</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../init.html">Models</a></li>
+          <li class="breadcrumb-item"><a href="init.html">Residual Helmholtz Models</a></li>
+      <li class="breadcrumb-item active">Volume translations</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../_sources/models/residual_helmholtz/volume_translation.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="volume-translations">
+<h1>Volume translations<a class="headerlink" href="#volume-translations" title="Link to this heading"></a></h1>
+<p>For a worked comparison of the models and correlations, see the
+<a class="reference internal" href="../../tutorial/equations_of_state/volume_translations.html"><span class="doc">volume-translation notebook</span></a>.</p>
+<section id="constant-translation">
+<h2>Constant translation<a class="headerlink" href="#constant-translation" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ConstantVolumeTranslation</span></code> wraps an existing residual Helmholtz model.
+Provide one constant molar shift per component, in the same order as the base
+model. The model copies the configured base EOS when constructed.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">yaeos</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConstantVolumeTranslation</span><span class="p">,</span> <span class="n">PengRobinson76</span>
+
+<span class="n">base</span> <span class="o">=</span> <span class="n">PengRobinson76</span><span class="p">([</span><span class="mf">190.564</span><span class="p">,</span> <span class="mf">305.32</span><span class="p">],</span> <span class="p">[</span><span class="mf">45.99</span><span class="p">,</span> <span class="mf">48.72</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.01142</span><span class="p">,</span> <span class="mf">0.0995</span><span class="p">])</span>
+<span class="c1"># Illustrative shifts [L/mol], not fitted parameters.</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">ConstantVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.02</span><span class="p">])</span>
+<span class="n">volume</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">volume</span><span class="p">([</span><span class="mf">0.8</span><span class="p">,</span> <span class="mf">1.2</span><span class="p">],</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">300.0</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="s2">&quot;vapor&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Alternatively, calculate shifts without constructing a model using
+<code class="docutils literal notranslate"><span class="pre">ConstantVolumeTranslation.psrk_correlation</span></code> for SRK or
+<code class="docutils literal notranslate"><span class="pre">ConstantVolumeTranslation.vtpr_correlation</span></code> for PR76. Both accept
+critical temperatures [K], critical pressures [bar], and experimental
+critical molar volumes [L/mol], in component order:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tc</span> <span class="o">=</span> <span class="p">[</span><span class="mf">190.564</span><span class="p">,</span> <span class="mf">305.32</span><span class="p">]</span>  <span class="c1"># K</span>
+<span class="n">pc</span> <span class="o">=</span> <span class="p">[</span><span class="mf">45.99</span><span class="p">,</span> <span class="mf">48.72</span><span class="p">]</span>    <span class="c1"># bar</span>
+<span class="n">vc</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.0986</span><span class="p">,</span> <span class="mf">0.1455</span><span class="p">]</span>  <span class="c1"># L/mol</span>
+<span class="n">shifts</span> <span class="o">=</span> <span class="n">ConstantVolumeTranslation</span><span class="o">.</span><span class="n">psrk_correlation</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The caller chooses whether and how to apply the returned shifts. The PR76
+correlation alone does not construct the full VTPR model.</p>
+<p>For <span class="math notranslate nohighlight">\(C=\sum_i n_i c_i\)</span>, the physical volume at fixed pressure and
+temperature is the corresponding base volume minus <span class="math notranslate nohighlight">\(C\)</span>. Inherited
+property methods include the consistent residual Helmholtz correction.</p>
+</section>
+<section id="linear-temperature-dependent-translation">
+<h2>Linear temperature-dependent translation<a class="headerlink" href="#linear-temperature-dependent-translation" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">LinearVolumeTranslation</span></code> uses one intercept and temperature slope per
+component: <span class="math notranslate nohighlight">\(c_i(T)=a_i+b_iT\)</span>. Supply <code class="docutils literal notranslate"><span class="pre">a</span></code> in L/mol and <code class="docutils literal notranslate"><span class="pre">b</span></code> in
+L/(mol K), in the base model’s component order. The model copies the base EOS.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">yaeos</span><span class="w"> </span><span class="kn">import</span> <span class="n">LinearVolumeTranslation</span><span class="p">,</span> <span class="n">PengRobinson76</span>
+
+<span class="n">base</span> <span class="o">=</span> <span class="n">PengRobinson76</span><span class="p">([</span><span class="mf">190.564</span><span class="p">,</span> <span class="mf">305.32</span><span class="p">],</span> <span class="p">[</span><span class="mf">45.99</span><span class="p">,</span> <span class="mf">48.72</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.01142</span><span class="p">,</span> <span class="mf">0.0995</span><span class="p">])</span>
+<span class="c1"># Illustrative parameters, not fitted.</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">LinearVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.02</span><span class="p">],</span> <span class="p">[</span><span class="o">-</span><span class="mf">1e-5</span><span class="p">,</span> <span class="o">-</span><span class="mf">2e-5</span><span class="p">])</span>
+<span class="n">volume</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">volume</span><span class="p">([</span><span class="mf">0.8</span><span class="p">,</span> <span class="mf">1.2</span><span class="p">],</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">300.0</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="s2">&quot;vapor&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Slopes of either sign are accepted. Parameter choice matters: temperature
+dependent shifts can introduce crossing isotherms. For a pure-fluid cubic EOS
+with positive base thermal expansion, nonpositive slopes are sufficient to
+avoid that crossover; positive slopes must be checked over the range of
+interest. See Shi and Li (2016), doi:10.1016/j.fluid.2016.09.017.</p>
+</section>
+<section id="jilempe-translation">
+<h2>Ji–Lempe translation<a class="headerlink" href="#jilempe-translation" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">JiLempeVolumeTranslation</span></code> copies a cubic EOS and uses its configured
+alpha function. Supply critical molar volumes <code class="docutils literal notranslate"><span class="pre">vc</span></code> in L/mol, and one
+dimensionless <code class="docutils literal notranslate"><span class="pre">eta</span></code> and <code class="docutils literal notranslate"><span class="pre">gamma</span></code> per component, in base-model order:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">yaeos</span><span class="w"> </span><span class="kn">import</span> <span class="n">JiLempeVolumeTranslation</span><span class="p">,</span> <span class="n">SoaveRedlichKwong</span>
+
+<span class="n">base</span> <span class="o">=</span> <span class="n">SoaveRedlichKwong</span><span class="p">([</span><span class="mf">190.564</span><span class="p">],</span> <span class="p">[</span><span class="mf">45.99</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0115</span><span class="p">])</span>
+<span class="c1"># Illustrative parameters, not a fitted correlation.</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.099</span><span class="p">],</span> <span class="p">[</span><span class="mf">5.5</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.95</span><span class="p">])</span>
+<span class="n">volume</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">volume</span><span class="p">([</span><span class="mf">1.0</span><span class="p">],</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">300.0</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="s2">&quot;vapor&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The critical shift uses the base volume evaluated at each component’s
+stored critical temperature and pressure. The original correlation was
+fitted to SRK; using another cubic uses its alpha function and is not the
+original SRK fit.</p>
+<p>To estimate <code class="docutils literal notranslate"><span class="pre">eta</span></code> and <code class="docutils literal notranslate"><span class="pre">gamma</span></code> from experimental critical properties,
+use <code class="docutils literal notranslate"><span class="pre">srk_correlation</span></code> for an SRK base or <code class="docutils literal notranslate"><span class="pre">vtpr_correlation</span></code> for a PR76
+base. Both return <strong>two</strong> arrays, not the critical shifts:</p>
+<p>The SRK correlation is from Ji and Lempe (1997), <em>Fluid Phase Equilibria</em>
+130, 49–63. The PR76-oriented correlation is from Ahlers and Gmehling (2001),
+<em>Fluid Phase Equilibria</em> 191, 177–188.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tc</span> <span class="o">=</span> <span class="p">[</span><span class="mf">190.564</span><span class="p">]</span>  <span class="c1"># K</span>
+<span class="n">pc</span> <span class="o">=</span> <span class="p">[</span><span class="mf">45.99</span><span class="p">]</span>    <span class="c1"># bar</span>
+<span class="n">vc</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.099</span><span class="p">]</span>    <span class="c1"># L/mol, critical molar volume</span>
+
+<span class="n">eta</span><span class="p">,</span> <span class="n">gamma</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="o">.</span><span class="n">srk_correlation</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span><span class="p">)</span>
+<span class="n">base</span> <span class="o">=</span> <span class="n">SoaveRedlichKwong</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.0115</span><span class="p">])</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">vc</span><span class="p">,</span> <span class="n">eta</span><span class="p">,</span> <span class="n">gamma</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Both methods require positive finite critical properties in equally sized
+one-dimensional arrays. <code class="docutils literal notranslate"><span class="pre">vtpr_correlation</span></code> evaluates its equations without
+enforcing bounds on the resulting parameters. Check the returned values:
+constructing the model requires nonnegative <code class="docutils literal notranslate"><span class="pre">eta</span></code> and positive <code class="docutils literal notranslate"><span class="pre">gamma</span></code>.
+Despite its name, this method returns Ji–Lempe parameters; it neither returns
+the constant VTPR shifts nor constructs a complete VTPR model.</p>
+<p>The absolute value can make temperature derivatives undefined at a zero of
+<span class="math notranslate nohighlight">\(\alpha_i(T/T_{c,i})-T/T_{c,i}\)</span>, including the critical temperature.
+The implementation does not smooth or replace the formula at such points.
+Temperature-dependent translations can also cause isotherm crossings; check
+physical behavior over the range of interest.</p>
+<p id="module-yaeos.models.residual_helmholtz.volume_translation">Volume translations for residual Helmholtz models.</p>
+<dl class="py class">
+<dt class="sig sig-object py" id="yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ConstantVolumeTranslation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../core.html#yaeos.core.ArModel" title="yaeos.core.ArModel"><span class="pre">ArModel</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">c</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/yaeos/models/residual_helmholtz/volume_translation.html#ConstantVolumeTranslation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference internal" href="../../core.html#yaeos.core.ArModel" title="yaeos.core.ArModel"><code class="xref py py-class docutils literal notranslate"><span class="pre">ArModel</span></code></a></p>
+<p>Apply constant component volume shifts to a residual Helmholtz model.</p>
+<p>The extensive shift is <span class="math notranslate nohighlight">\(C=\sum_i n_i c_i\)</span>. The base EOS is
+evaluated at <span class="math notranslate nohighlight">\(W=V+C\)</span>, where <code class="docutils literal notranslate"><span class="pre">V</span></code> is the physical total volume.
+Positive shifts therefore reduce the volume at fixed pressure and
+temperature. The base EOS is copied when this model is constructed;
+subsequent changes to the original model do not change the copy.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>base</strong> (<a class="reference internal" href="../../core.html#yaeos.core.ArModel" title="yaeos.core.ArModel"><em>ArModel</em></a>) – Initialized residual Helmholtz model to translate.</p></li>
+<li><p><strong>c</strong> (<em>array_like</em>) – One constant molar shift per component, in base-model order [L/mol].</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">yaeos</span><span class="w"> </span><span class="kn">import</span> <span class="n">PengRobinson76</span><span class="p">,</span> <span class="n">ConstantVolumeTranslation</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">base</span> <span class="o">=</span> <span class="n">PengRobinson76</span><span class="p">([</span><span class="mf">190.564</span><span class="p">],</span> <span class="p">[</span><span class="mf">45.99</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.01142</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">ConstantVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.01</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">volume</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">volume</span><span class="p">([</span><span class="mf">1.0</span><span class="p">],</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">300.0</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="s2">&quot;vapor&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation.size">
+<span class="sig-name descname"><span class="pre">size</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference internal" href="../../_modules/yaeos/models/residual_helmholtz/volume_translation.html#ConstantVolumeTranslation.size"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation.size" title="Link to this definition"></a></dt>
+<dd><p>Return the number of components.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation.psrk_correlation">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">psrk_correlation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">critical_temperatures</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">critical_pressures</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">critical_volumes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/yaeos/models/residual_helmholtz/volume_translation.html#ConstantVolumeTranslation.psrk_correlation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation.psrk_correlation" title="Link to this definition"></a></dt>
+<dd><p>Calculate SRK shifts using the PSRK correlation.</p>
+<p>The obtained parameters are intended for use with the
+Soave-Redlich-Kwong EOS.</p>
+<p>Horstmann et al. (2005), Fluid Phase Equilibria 227, 157–164,
+equations 8–9. The experimental critical compressibility is
+<span class="math notranslate nohighlight">\(Z_c=P_c v_c/(RT_c)\)</span>, and
+<span class="math notranslate nohighlight">\(c=0.40768(RT_c/P_c)(0.29441-Z_c)\)</span>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>critical_temperatures</strong> (<em>array_like</em>) – Pure-component critical temperatures [K].</p></li>
+<li><p><strong>critical_pressures</strong> (<em>array_like</em>) – Pure-component critical pressures [bar].</p></li>
+<li><p><strong>critical_volumes</strong> (<em>array_like</em>) – Experimental critical molar volumes [L/mol].</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Component shifts [L/mol], in input order.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>numpy.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation.vtpr_correlation">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">vtpr_correlation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">critical_temperatures</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">critical_pressures</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">critical_volumes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/yaeos/models/residual_helmholtz/volume_translation.html#ConstantVolumeTranslation.vtpr_correlation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation.vtpr_correlation" title="Link to this definition"></a></dt>
+<dd><p>Calculate PR76 shifts using the Ahlers–Gmehling VTPR correlation.</p>
+<p>The obtained parameters are intended for use with the PengRobinson76
+EOS.</p>
+<p>Ahlers and Gmehling (2001), Fluid Phase Equilibria 191, 177–188,
+equations 4 and 12–13. The experimental critical compressibility is
+<span class="math notranslate nohighlight">\(Z_c=P_c v_c/(RT_c)\)</span>, and
+<span class="math notranslate nohighlight">\(c=0.252(RT_c/P_c)(1.5448Z_c-0.4024)\)</span>. These shifts alone do not
+construct a VTPR model.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>critical_temperatures</strong> (<em>array_like</em>) – Pure-component critical temperatures [K].</p></li>
+<li><p><strong>critical_pressures</strong> (<em>array_like</em>) – Pure-component critical pressures [bar].</p></li>
+<li><p><strong>critical_volumes</strong> (<em>array_like</em>) – Experimental critical molar volumes [L/mol].</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Component shifts [L/mol], in input order.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>numpy.ndarray</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="yaeos.models.residual_helmholtz.volume_translation.LinearVolumeTranslation">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">LinearVolumeTranslation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="../../core.html#yaeos.core.ArModel" title="yaeos.core.ArModel"><span class="pre">ArModel</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">a</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">b</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/yaeos/models/residual_helmholtz/volume_translation.html#LinearVolumeTranslation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#yaeos.models.residual_helmholtz.volume_translation.LinearVolumeTranslation" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference internal" href="../../core.html#yaeos.core.ArModel" title="yaeos.core.ArModel"><code class="xref py py-class docutils literal notranslate"><span class="pre">ArModel</span></code></a></p>
+<p>Apply linear temperature-dependent component volume shifts.</p>
+<p>Each shift is <span class="math notranslate nohighlight">\(c_i(T)=a_i+b_iT\)</span>, and the base EOS is evaluated
+at <span class="math notranslate nohighlight">\(W=V+\sum_i n_i c_i(T)\)</span>. Positive shifts reduce the physical
+volume at fixed pressure and temperature. The configured base model is
+copied on construction; later changes to the original do not affect it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>base</strong> (<a class="reference internal" href="../../core.html#yaeos.core.ArModel" title="yaeos.core.ArModel"><em>ArModel</em></a>) – Initialized residual Helmholtz model to translate.</p></li>
+<li><p><strong>a</strong> (<em>array_like</em>) – Component shift intercepts in base-model order [L/mol].</p></li>
+<li><p><strong>b</strong> (<em>array_like</em>) – Component shift slopes in base-model order [L/(mol K)].</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">yaeos</span><span class="w"> </span><span class="kn">import</span> <span class="n">PengRobinson76</span><span class="p">,</span> <span class="n">LinearVolumeTranslation</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">base</span> <span class="o">=</span> <span class="n">PengRobinson76</span><span class="p">([</span><span class="mf">190.564</span><span class="p">],</span> <span class="p">[</span><span class="mf">45.99</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.01142</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">LinearVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.01</span><span class="p">],</span> <span class="p">[</span><span class="o">-</span><span class="mf">1e-5</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">volume</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">volume</span><span class="p">([</span><span class="mf">1.0</span><span class="p">],</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">300.0</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="s2">&quot;vapor&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="yaeos.models.residual_helmholtz.volume_translation.LinearVolumeTranslation.size">
+<span class="sig-name descname"><span class="pre">size</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference internal" href="../../_modules/yaeos/models/residual_helmholtz/volume_translation.html#LinearVolumeTranslation.size"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#yaeos.models.residual_helmholtz.volume_translation.LinearVolumeTranslation.size" title="Link to this definition"></a></dt>
+<dd><p>Return the number of components.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">JiLempeVolumeTranslation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="cubic_eos/cubic_eos.html#yaeos.models.residual_helmholtz.cubic_eos.cubic_eos.CubicEoS" title="yaeos.models.residual_helmholtz.cubic_eos.cubic_eos.CubicEoS"><span class="pre">CubicEoS</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">vc</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">eta</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gamma</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/yaeos/models/residual_helmholtz/volume_translation.html#JiLempeVolumeTranslation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference internal" href="../../core.html#yaeos.core.ArModel" title="yaeos.core.ArModel"><code class="xref py py-class docutils literal notranslate"><span class="pre">ArModel</span></code></a></p>
+<p>Apply Ji–Lempe temperature-dependent shifts to a cubic EOS.</p>
+<p>The molar shifts are</p>
+<div class="math notranslate nohighlight">
+\[c_i(T) = c_{c,i}
+\frac{0.35}
+{0.35 + \eta_i|\alpha_i(T/T_{c,i})-T/T_{c,i}|^{\gamma_i}}.\]</div>
+<p>Each <span class="math notranslate nohighlight">\(c_{c,i}\)</span> is the base cubic’s pure-component volume at
+its stored critical pressure and temperature minus the supplied critical
+molar volume. The base EOS and its configured alpha are copied.</p>
+<p>The original correlation was fitted to SRK. Temperature derivatives
+may be singular where the absolute-value argument vanishes, including
+at a critical temperature; temperature-dependent translations can also
+cause isotherm crossings.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>base</strong> (<a class="reference internal" href="cubic_eos/cubic_eos.html#yaeos.models.residual_helmholtz.cubic_eos.cubic_eos.CubicEoS" title="yaeos.models.residual_helmholtz.cubic_eos.cubic_eos.CubicEoS"><em>CubicEoS</em></a>) – Initialized cubic model to copy and translate.</p></li>
+<li><p><strong>vc</strong> (<em>array_like</em>) – Critical molar volumes in component order [L/mol].</p></li>
+<li><p><strong>eta</strong> (<em>array_like</em>) – Nonnegative dimensionless parameters in component order.</p></li>
+<li><p><strong>gamma</strong> (<em>array_like</em>) – Positive dimensionless exponents in component order.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">yaeos</span><span class="w"> </span><span class="kn">import</span> <span class="n">JiLempeVolumeTranslation</span><span class="p">,</span> <span class="n">SoaveRedlichKwong</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">base</span> <span class="o">=</span> <span class="n">SoaveRedlichKwong</span><span class="p">([</span><span class="mf">190.564</span><span class="p">],</span> <span class="p">[</span><span class="mf">45.99</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0115</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.099</span><span class="p">],</span> <span class="p">[</span><span class="mf">5.5</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.95</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">volume</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">volume</span><span class="p">([</span><span class="mf">1.0</span><span class="p">],</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">300.0</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="s2">&quot;vapor&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="py method">
+<dt class="sig sig-object py" id="yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation.size">
+<span class="sig-name descname"><span class="pre">size</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="reference internal" href="../../_modules/yaeos/models/residual_helmholtz/volume_translation.html#JiLempeVolumeTranslation.size"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation.size" title="Link to this definition"></a></dt>
+<dd><p>Return the number of components.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation.srk_correlation">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">srk_correlation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">critical_temperatures</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">critical_pressures</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">critical_volumes</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span></span></span><a class="reference internal" href="../../_modules/yaeos/models/residual_helmholtz/volume_translation.html#JiLempeVolumeTranslation.srk_correlation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation.srk_correlation" title="Link to this definition"></a></dt>
+<dd><p>Estimate Ji–Lempe parameters for an SRK base EOS.</p>
+<p>Ji and Lempe (1997), Fluid Phase Equilibria 130, 49–63,
+equations 15–16, use the experimental critical compressibility
+<span class="math notranslate nohighlight">\(Z_c=P_c v_c/(RT_c)\)</span>:</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\eta &amp;= 23.01 e^{-38.267(1/3-Z_c)} + 0.95,\\
+\gamma &amp;= 15.458 e^{-57.684(1/3-Z_c)} + 0.635.\end{split}\]</div>
+<p>This method returns parameters only; it does not construct a model
+or calculate the critical molar shift.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>critical_temperatures</strong> (<em>array_like</em>) – Pure-component critical temperatures [K].</p></li>
+<li><p><strong>critical_pressures</strong> (<em>array_like</em>) – Pure-component critical pressures [bar].</p></li>
+<li><p><strong>critical_volumes</strong> (<em>array_like</em>) – Experimental critical molar volumes [L/mol].</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">(eta,</span> <span class="pre">gamma)</span></code>: two dimensionless arrays in input order.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>tuple of numpy.ndarray</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If the critical-property arrays are empty, not one-dimensional,
+    differently sized, or contain nonpositive or nonfinite values.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">yaeos</span><span class="w"> </span><span class="kn">import</span> <span class="n">JiLempeVolumeTranslation</span><span class="p">,</span> <span class="n">SoaveRedlichKwong</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span> <span class="o">=</span> <span class="p">[</span><span class="mf">190.564</span><span class="p">],</span> <span class="p">[</span><span class="mf">45.99</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.099</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">eta</span><span class="p">,</span> <span class="n">gamma</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="o">.</span><span class="n">srk_correlation</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">base</span> <span class="o">=</span> <span class="n">SoaveRedlichKwong</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.0115</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">vc</span><span class="p">,</span> <span class="n">eta</span><span class="p">,</span> <span class="n">gamma</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation.vtpr_correlation">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">vtpr_correlation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">critical_temperatures</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">critical_pressures</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">critical_volumes</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span></span></span><a class="reference internal" href="../../_modules/yaeos/models/residual_helmholtz/volume_translation.html#JiLempeVolumeTranslation.vtpr_correlation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation.vtpr_correlation" title="Link to this definition"></a></dt>
+<dd><p>Estimate Ji–Lempe parameters for a PR76 base EOS.</p>
+<p>Ahlers and Gmehling (2001), Fluid Phase Equilibria 191, 177–188.
+This parameter correlation uses the experimental critical
+compressibility <span class="math notranslate nohighlight">\(Z_c=P_c v_c/(RT_c)\)</span>:</p>
+<div class="math notranslate nohighlight">
+\[\begin{split}\eta &amp;= -74.458Z_c + 26.966,\\
+\gamma &amp;= 246.78Z_c^2 - 107.21Z_c + 12.67.\end{split}\]</div>
+<p>It returns parameters only; it does not calculate a constant VTPR
+shift or construct a VTPR model. The calculated values should be
+checked before use: this method does not enforce nonnegative
+<span class="math notranslate nohighlight">\(\eta\)</span> or positive <span class="math notranslate nohighlight">\(\gamma\)</span>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>critical_temperatures</strong> (<em>array_like</em>) – Pure-component critical temperatures [K].</p></li>
+<li><p><strong>critical_pressures</strong> (<em>array_like</em>) – Pure-component critical pressures [bar].</p></li>
+<li><p><strong>critical_volumes</strong> (<em>array_like</em>) – Experimental critical molar volumes [L/mol].</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">(eta,</span> <span class="pre">gamma)</span></code>: two dimensionless arrays in input order.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>tuple of numpy.ndarray</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If the critical-property arrays are empty, not one-dimensional,
+    differently sized, or contain nonpositive or nonfinite values.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">yaeos</span><span class="w"> </span><span class="kn">import</span> <span class="n">JiLempeVolumeTranslation</span><span class="p">,</span> <span class="n">PengRobinson76</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span> <span class="o">=</span> <span class="p">[</span><span class="mf">190.564</span><span class="p">],</span> <span class="p">[</span><span class="mf">45.99</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.099</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">eta</span><span class="p">,</span> <span class="n">gamma</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="o">.</span><span class="n">vtpr_correlation</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">base</span> <span class="o">=</span> <span class="n">PengRobinson76</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.0115</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">model</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">vc</span><span class="p">,</span> <span class="n">eta</span><span class="p">,</span> <span class="n">gamma</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="saft/pcsaft.html" class="btn btn-neutral float-left" title="PC-SAFT" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../excess_gibbs/init.html" class="btn btn-neutral float-right" title="Excess Gibbs Models" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Federico E. Benelli.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

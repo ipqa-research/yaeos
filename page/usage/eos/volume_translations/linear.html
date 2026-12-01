@@ -1,0 +1,307 @@
+<!-- -*- mode: jinja2 -*- -->
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+      <meta name="description" content="Thermodynamic properties and phase equilibria with equations of state, in modern Fortran and Python. Robust algorithms for phase diagrams and an easy framework for adding new models, with analytical derivatives or automatic differentiation. Get started Fortran API Python API GitHub Try it in Colab">
+    <meta name="author" content="Federico E. Benelli" >
+    <link rel="icon" href="../../../../favicon.png">
+
+    <title>Linear temperature-dependent volume translation &ndash; yaeos</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <!-- Font Awesome -->
+    <link href="../../../../css/fontawesome.min.css" rel="stylesheet">
+    <link href="../../../../css/brands.min.css" rel="stylesheet">
+    <link href="../../../../css/regular.min.css" rel="stylesheet">
+    <link href="../../../../css/solid.min.css" rel="stylesheet">
+    <link href="../../../../css/v4-font-face.min.css" rel="stylesheet">
+    <link href="../../../../css/v4-shims.min.css" rel="stylesheet">
+    <!-- MathJax -->
+    <script type="text/x-mathjax-config">
+      MathJax.Hub.Config({
+        TeX: { equationNumbers: { autoNumber: "AMS" } }
+      });
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=TeX-AMS-MML_HTMLorMML" async
+            integrity="sha256-DViIOMYdwlM/axqoGDPeUyf0urLoHMN4QACBKyB58Uw=" crossorigin="anonymous"></script>
+    <!-- Other scripts and stylesheets -->
+    <link href="../../../../css/local.css" rel="stylesheet">
+    <link href="../../../../css/pygments.css" rel="stylesheet">
+      <link href="../../../../css/user.css" rel="stylesheet">
+    <script src="../../../../js/svg-pan-zoom.min.js"></script>
+  </head>
+
+  <body>
+
+    <!-- Fixed navbar -->
+    <div class="container-fluid mb-sm-4 mb-xl-2">
+      <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
+        <div class="container">
+          <a class="navbar-brand" href="../../../../index.html">yaeos </a>
+          <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar"
+                  aria-expanded="false" aria-controls="navbar" aria-label="Toggle navigation">
+                  <span class="navbar-toggler-icon">
+          </button>
+
+          <div id="navbar" class="navbar-collapse collapse">
+            <ul class="navbar-nav">
+                <li class="nav-item"><a class="nav-link" href="../../../index.html">User documentation</a></li>
+                  <li class="nav-item">
+                    <a class="nav-link" href="../../../../lists/files.html">Source Files</a>
+                  </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/modules.html">Modules</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/procedures.html">Procedures</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/absint.html">Abstract Interfaces</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/types.html">Derived Types</a>
+                </li>
+            </ul>
+              <div class="d-flex align-items-end flex-grow-1">
+                <form action="../../../../search.html" role="search" class="ms-auto">
+                  <input type="text" class="form-control" aria-label="Search" placeholder="Search" name="q" id="tipue_search_input" autocomplete="off" required>
+                </form>
+              </div>
+          </div><!--/.nav-collapse -->
+        </div>
+      </nav>
+    </div>
+
+    <div class="container">
+  <div class="row">
+    <h1>Linear temperature-dependent volume translation</h1>
+    <div class="container p-2 mb-4 bg-light border rounded-3">
+      <div class="row align-items-center justify-content-between">
+        <div class="col">
+          <ul class="list-inline" style="margin-bottom:0px; display:inline">
+          </ul>
+        </div>
+        <div class="col">
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb justify-content-end mb-0">
+                <li class="breadcrumb-item"><a href='../../../index.html'>User documentation</a></li>
+                <li class="breadcrumb-item"><a href='../../index.html'>Getting started</a></li>
+                <li class="breadcrumb-item"><a href='../index.html'>Equations of State</a></li>
+                <li class="breadcrumb-item"><a href='index.html'>Volume translations</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Linear temperature-dependent volume translation</li>
+            </ol>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+      <div class="col-3">
+        <div class="card card-body bg-light" id="sidebar-toc">
+          <ul class="nav flex-column align-items">
+            <li class="nav-item">
+              <a class="nav-link" href="../../../index.html">User documentation</a>
+            </li>
+          </ul>
+          <hr>
+          <nav class="nav nav-pills flex-column">
+              <a class="nav-link" href="../../index.html">Getting started</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../fundamentals.html">Thermodynamics essentials</a>
+              <a class="nav-link" href="../index.html">Equations of State</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../cubics/index.html">Cubics</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../cubics/alpha.html">Alpha functions</a>
+              <a class="nav-link" href="../cubics/mixing.html">Mixing Rules</a>
+
+                </nav>
+              <a class="nav-link" href="../gerg2008.html">GERG2008</a>
+              <a class="nav-link" href="../gerg2008_parameters.html">GERG2008 parameters</a>
+              <a class="nav-link" href="../pc_saft.html">PC-SAFT</a>
+              <a class="nav-link" href="index.html">Volume translations</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="constant.html">Constant volume translation</a>
+              <a class="nav-link active disabled" href="linear.html">Linear temperature-dependent volume translation</a>
+              <a class="nav-link" href="ji_lempe.html">Ji–Lempe temperature-dependent translation</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../excessmodels/index.html">Gibbs Excess Models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../excessmodels/nrtl.html">NRTL</a>
+              <a class="nav-link" href="../../excessmodels/nrtl-hv.html">NRTL-HV</a>
+              <a class="nav-link" href="../../excessmodels/uniquac.html">UNIQUAC</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/index.html">UNIFAC Models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../excessmodels/unifac_models/unifaclv.html">UNIFAC-LV</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/dortmund.html">UNIFAC-Dortmund</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/psrk.html">UNIFAC-PSRK</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../phase_equilibrium/index.html">Phase Equilibrium</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../phase_equilibrium/flash.html">Flash calculations</a>
+              <a class="nav-link" href="../../phase_equilibrium/saturation_points.html">Saturation Points</a>
+              <a class="nav-link" href="../../phase_equilibrium/envelopes.html">Phase envelopes</a>
+              <a class="nav-link" href="../../phase_equilibrium/stability.html">Stability analysis</a>
+              <a class="nav-link" href="../../phase_equilibrium/critical.html">Critical points</a>
+              <a class="nav-link" href="../../phase_equilibrium/multiphase.html">Multiphase flash</a>
+
+                </nav>
+              <a class="nav-link" href="../../newmodels/index.html">Adding your own models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../newmodels/analtical.html">Analytical derivatives</a>
+              <a class="nav-link" href="../../newmodels/autodiff.html">Automatic differentiation</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../../python-api/index.html">Python-API</a>
+              <a class="nav-link" href="../../../developer/index.html">Becoming a yaeos developer</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../../developer/architecture.html">Architecture and repository map</a>
+              <a class="nav-link" href="../../../developer/workflow.html">Developer workflow</a>
+              <a class="nav-link" href="../../../developer/fortran.html">Working in the Fortran core</a>
+              <a class="nav-link" href="../../../developer/numerics.html">Working on numerical algorithms</a>
+              <a class="nav-link" href="../../../developer/c_interface.html">C interface layer</a>
+              <a class="nav-link" href="../../../developer/python_interface.html">Python interface layer</a>
+              <a class="nav-link" href="../../../developer/testing.html">Tests and numerical validation</a>
+              <a class="nav-link" href="../../../developer/walkthrough.html">An end-to-end change</a>
+
+                </nav>
+              <a class="nav-link" href="../../../contributing/index.html">Contributing</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../../contributing/styleguide.html">Style guide</a>
+
+                </nav>
+          </nav>
+        </div>
+      </div>
+
+    <div class="col-9" id='text'>
+      <div class="toc">
+<ul>
+<li><a href="#linear-temperature-dependent-volume-translation">Linear temperature-dependent volume translation</a><ul>
+<li><a href="#example">Example</a></li>
+<li><a href="#isotherm-crossover-and-physical-consistency">Isotherm crossover and physical consistency</a></li>
+<li><a href="#reference">Reference</a></li>
+</ul>
+</li>
+</ul>
+</div>
+<h1 id="linear-temperature-dependent-volume-translation">Linear temperature-dependent volume translation</h1>
+<p><a href="../../../../type/linearvolumetranslation.html">LinearVolumeTranslation</a> copies a base EOS and uses</p>
+<p>
+<script type="math/tex; mode=display">
+c_i(T)=a_i+b_iT,\qquad C(\mathbf n,T)=\sum_i n_i c_i(T).
+</script>
+</p>
+<p>Provide one intercept <script type="math/tex">a_i</script> in L/mol and one slope <script type="math/tex">b_i</script> in L/(mol K)
+per component, in base-model order. The temperature is in K. Amounts are in
+mol and need not sum to one; <script type="math/tex">C</script> is a total volume in L. The base EOS is
+evaluated at <script type="math/tex">W=V+C</script>, so positive <script type="math/tex">C</script> reduces the physical volume at
+fixed pressure and temperature. Zero slopes recover the
+<a href="constant.html">constant translation</a>.</p>
+<h2 id="example">Example</h2>
+<p>The parameters below are illustrative, not fitted:</p>
+<div class="codehilite"><pre><span></span><code><span class="k">program </span><span class="n">linear_translation_example</span>
+<span class="w">   </span><span class="k">use </span><span class="n">yaeos</span><span class="p">,</span><span class="w"> </span><span class="k">only</span><span class="p">:</span><span class="w"> </span><span class="n">pr</span><span class="p">,</span><span class="w"> </span><span class="n">CubicEoS</span><span class="p">,</span><span class="w"> </span><span class="n">PengRobinson76</span><span class="p">,</span><span class="w"> </span><span class="n">LinearVolumeTranslation</span>
+<span class="w">   </span><span class="k">implicit none</span>
+<span class="k">   type</span><span class="p">(</span><span class="n">CubicEoS</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">base</span>
+<span class="w">   </span><span class="k">type</span><span class="p">(</span><span class="n">LinearVolumeTranslation</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">model</span>
+<span class="w">   </span><span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">n</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<span class="w">   </span><span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">a</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<span class="w">   </span><span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">b</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<span class="w">   </span><span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">W</span>
+<span class="w">   </span><span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">V</span>
+<span class="w">   </span><span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">T</span>
+
+<span class="w">   </span><span class="n">base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">PengRobinson76</span><span class="p">(&amp;</span><span class="w"> </span>
+<span class="w">      </span><span class="p">[</span><span class="mi">19</span><span class="mf">0.564_pr</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="mf">5.32_pr</span><span class="p">],</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">      </span><span class="p">[</span><span class="mi">4</span><span class="mf">5.99_pr</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="mf">8.72_pr</span><span class="p">],</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">      </span><span class="p">[</span><span class="mf">0.01142_pr</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0995_pr</span><span class="p">]</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="w">      </span><span class="p">)</span>
+
+<span class="w">   </span><span class="n">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">0.01_pr</span><span class="p">,</span><span class="w"> </span><span class="mf">0.02_pr</span><span class="p">]</span><span class="w"> </span><span class="c">! L/mol</span>
+<span class="w">   </span><span class="n">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">-</span><span class="mf">1.e-5_pr</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">2.e-5_pr</span><span class="p">]</span><span class="w"> </span><span class="c">! L/(mol K)</span>
+<span class="w">   </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">0.8_pr</span><span class="p">,</span><span class="w"> </span><span class="mf">1.2_pr</span><span class="p">]</span><span class="w"> </span><span class="c">! mol</span>
+<span class="w">   </span><span class="n">T</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">30</span><span class="mf">0._pr</span><span class="w"> </span><span class="c">! K</span>
+
+<span class="w">   </span><span class="n">model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LinearVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">)</span>
+
+<span class="w">   </span><span class="k">call </span><span class="n">base</span><span class="p">%</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mf">1._pr</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">W</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;vapor&quot;</span><span class="p">)</span>
+
+<span class="w">   </span><span class="k">call </span><span class="n">model</span><span class="p">%</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mf">1._pr</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">V</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;vapor&quot;</span><span class="p">)</span>
+
+<span class="w">   </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">V</span><span class="o">-</span><span class="p">(</span><span class="n">W</span><span class="o">-</span><span class="nb">dot_product</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="n">a</span><span class="o">+</span><span class="n">b</span><span class="o">*</span><span class="n">T</span><span class="p">)))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1.e-10_pr</span><span class="p">)</span><span class="w"> </span><span class="k">error stop</span><span class="w"> </span><span class="s2">&quot;Shift mismatch&quot;</span>
+<span class="k">end program </span><span class="n">linear_translation_example</span>
+</code></pre></div>
+
+<h2 id="isotherm-crossover-and-physical-consistency">Isotherm crossover and physical consistency</h2>
+<p>Shi and Li [1, equations 12–16 and section 4.1] study the crossing of
+pressure–volume isotherms for <strong>pure-fluid cubic EOS</strong> translations, using
+the same sign convention <script type="math/tex">v_{\rm tr}=v_{\rm base}-c(T)</script>. At a given
+single-phase state,</p>
+<p>
+<script type="math/tex; mode=display">
+\left(\frac{\partial v_{\rm tr}}{\partial T}\right)_P
+=\left(\frac{\partial v_{\rm base}}{\partial T}\right)_P-b.
+</script>
+</p>
+<p>Their no-crossover criterion requires this derivative to be positive over
+the temperature and pressure range of interest. If the base EOS has a
+positive derivative throughout that range, <script type="math/tex">b\leq 0</script> is sufficient:
+<script type="math/tex">b<0</script> is the linear case explicitly discussed in section 4.1, while
+<script type="math/tex">b=0</script> is the constant-shift case. A positive <script type="math/tex">b</script> is not automatically
+invalid; the inequality must be checked against the base EOS across the
+relevant range. Positive physical and base volumes are also required.</p>
+<p>This criterion concerns P–V isotherm crossover, not a guarantee of all
+physical properties or of behavior outside the checked range. The paper&rsquo;s
+pure-fluid result does not by itself prove the corresponding condition for
+mixtures or arbitrary base models. yaeos accepts either sign of <code>b</code>; choosing
+and checking parameters is the caller&rsquo;s responsibility.</p>
+<h2 id="reference">Reference</h2>
+<ol>
+<li>J. Shi and H. A. Li, “Criterion for determining crossover phenomenon in
+   volume-translated equation of states,” <em>Fluid Phase Equilibria</em> (2016),
+   <a href="https://doi.org/10.1016/j.fluid.2016.09.017">doi:10.1016/j.fluid.2016.09.017</a>,
+   accepted manuscript, equations 12–16 and section 4.1.</li>
+</ol>
+    </div>
+  </div>
+      <hr>
+    </div> <!-- /container -->
+    <footer>
+      <div class="container">
+        <div class="row justify-content-between">
+          <div class="col">
+            <p>
+              yaeos
+ was developed by Federico E. Benelli<br>              &copy; 2026 MPL
+</p>
+          </div>
+          <div class="col">
+            <p class="text-end">
+              Documentation generated by
+              <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
+ on 2026-12-01 14:50 +0000             </p>
+          </div>
+        </div>
+        <br>
+      </div> <!-- /container -->
+    </footer>
+  </body>
+</html>

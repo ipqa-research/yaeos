@@ -1,0 +1,353 @@
+<!-- -*- mode: jinja2 -*- -->
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+      <meta name="description" content="Thermodynamic properties and phase equilibria with equations of state, in modern Fortran and Python. Robust algorithms for phase diagrams and an easy framework for adding new models, with analytical derivatives or automatic differentiation. Get started Fortran API Python API GitHub Try it in Colab">
+    <meta name="author" content="Federico E. Benelli" >
+    <link rel="icon" href="../../../../favicon.png">
+
+    <title>Constant volume translation &ndash; yaeos</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <!-- Font Awesome -->
+    <link href="../../../../css/fontawesome.min.css" rel="stylesheet">
+    <link href="../../../../css/brands.min.css" rel="stylesheet">
+    <link href="../../../../css/regular.min.css" rel="stylesheet">
+    <link href="../../../../css/solid.min.css" rel="stylesheet">
+    <link href="../../../../css/v4-font-face.min.css" rel="stylesheet">
+    <link href="../../../../css/v4-shims.min.css" rel="stylesheet">
+    <!-- MathJax -->
+    <script type="text/x-mathjax-config">
+      MathJax.Hub.Config({
+        TeX: { equationNumbers: { autoNumber: "AMS" } }
+      });
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=TeX-AMS-MML_HTMLorMML" async
+            integrity="sha256-DViIOMYdwlM/axqoGDPeUyf0urLoHMN4QACBKyB58Uw=" crossorigin="anonymous"></script>
+    <!-- Other scripts and stylesheets -->
+    <link href="../../../../css/local.css" rel="stylesheet">
+    <link href="../../../../css/pygments.css" rel="stylesheet">
+      <link href="../../../../css/user.css" rel="stylesheet">
+    <script src="../../../../js/svg-pan-zoom.min.js"></script>
+  </head>
+
+  <body>
+
+    <!-- Fixed navbar -->
+    <div class="container-fluid mb-sm-4 mb-xl-2">
+      <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
+        <div class="container">
+          <a class="navbar-brand" href="../../../../index.html">yaeos </a>
+          <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar"
+                  aria-expanded="false" aria-controls="navbar" aria-label="Toggle navigation">
+                  <span class="navbar-toggler-icon">
+          </button>
+
+          <div id="navbar" class="navbar-collapse collapse">
+            <ul class="navbar-nav">
+                <li class="nav-item"><a class="nav-link" href="../../../index.html">User documentation</a></li>
+                  <li class="nav-item">
+                    <a class="nav-link" href="../../../../lists/files.html">Source Files</a>
+                  </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/modules.html">Modules</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/procedures.html">Procedures</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/absint.html">Abstract Interfaces</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/types.html">Derived Types</a>
+                </li>
+            </ul>
+              <div class="d-flex align-items-end flex-grow-1">
+                <form action="../../../../search.html" role="search" class="ms-auto">
+                  <input type="text" class="form-control" aria-label="Search" placeholder="Search" name="q" id="tipue_search_input" autocomplete="off" required>
+                </form>
+              </div>
+          </div><!--/.nav-collapse -->
+        </div>
+      </nav>
+    </div>
+
+    <div class="container">
+  <div class="row">
+    <h1>Constant volume translation</h1>
+    <div class="container p-2 mb-4 bg-light border rounded-3">
+      <div class="row align-items-center justify-content-between">
+        <div class="col">
+          <ul class="list-inline" style="margin-bottom:0px; display:inline">
+          </ul>
+        </div>
+        <div class="col">
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb justify-content-end mb-0">
+                <li class="breadcrumb-item"><a href='../../../index.html'>User documentation</a></li>
+                <li class="breadcrumb-item"><a href='../../index.html'>Getting started</a></li>
+                <li class="breadcrumb-item"><a href='../index.html'>Equations of State</a></li>
+                <li class="breadcrumb-item"><a href='index.html'>Volume translations</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Constant volume translation</li>
+            </ol>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+      <div class="col-3">
+        <div class="card card-body bg-light" id="sidebar-toc">
+          <ul class="nav flex-column align-items">
+            <li class="nav-item">
+              <a class="nav-link" href="../../../index.html">User documentation</a>
+            </li>
+          </ul>
+          <hr>
+          <nav class="nav nav-pills flex-column">
+              <a class="nav-link" href="../../index.html">Getting started</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../fundamentals.html">Thermodynamics essentials</a>
+              <a class="nav-link" href="../index.html">Equations of State</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../cubics/index.html">Cubics</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../cubics/alpha.html">Alpha functions</a>
+              <a class="nav-link" href="../cubics/mixing.html">Mixing Rules</a>
+
+                </nav>
+              <a class="nav-link" href="../gerg2008.html">GERG2008</a>
+              <a class="nav-link" href="../gerg2008_parameters.html">GERG2008 parameters</a>
+              <a class="nav-link" href="../pc_saft.html">PC-SAFT</a>
+              <a class="nav-link" href="index.html">Volume translations</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link active disabled" href="constant.html">Constant volume translation</a>
+              <a class="nav-link" href="linear.html">Linear temperature-dependent volume translation</a>
+              <a class="nav-link" href="ji_lempe.html">Ji–Lempe temperature-dependent translation</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../excessmodels/index.html">Gibbs Excess Models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../excessmodels/nrtl.html">NRTL</a>
+              <a class="nav-link" href="../../excessmodels/nrtl-hv.html">NRTL-HV</a>
+              <a class="nav-link" href="../../excessmodels/uniquac.html">UNIQUAC</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/index.html">UNIFAC Models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../excessmodels/unifac_models/unifaclv.html">UNIFAC-LV</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/dortmund.html">UNIFAC-Dortmund</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/psrk.html">UNIFAC-PSRK</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../phase_equilibrium/index.html">Phase Equilibrium</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../phase_equilibrium/flash.html">Flash calculations</a>
+              <a class="nav-link" href="../../phase_equilibrium/saturation_points.html">Saturation Points</a>
+              <a class="nav-link" href="../../phase_equilibrium/envelopes.html">Phase envelopes</a>
+              <a class="nav-link" href="../../phase_equilibrium/stability.html">Stability analysis</a>
+              <a class="nav-link" href="../../phase_equilibrium/critical.html">Critical points</a>
+              <a class="nav-link" href="../../phase_equilibrium/multiphase.html">Multiphase flash</a>
+
+                </nav>
+              <a class="nav-link" href="../../newmodels/index.html">Adding your own models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../newmodels/analtical.html">Analytical derivatives</a>
+              <a class="nav-link" href="../../newmodels/autodiff.html">Automatic differentiation</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../../python-api/index.html">Python-API</a>
+              <a class="nav-link" href="../../../developer/index.html">Becoming a yaeos developer</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../../developer/architecture.html">Architecture and repository map</a>
+              <a class="nav-link" href="../../../developer/workflow.html">Developer workflow</a>
+              <a class="nav-link" href="../../../developer/fortran.html">Working in the Fortran core</a>
+              <a class="nav-link" href="../../../developer/numerics.html">Working on numerical algorithms</a>
+              <a class="nav-link" href="../../../developer/c_interface.html">C interface layer</a>
+              <a class="nav-link" href="../../../developer/python_interface.html">Python interface layer</a>
+              <a class="nav-link" href="../../../developer/testing.html">Tests and numerical validation</a>
+              <a class="nav-link" href="../../../developer/walkthrough.html">An end-to-end change</a>
+
+                </nav>
+              <a class="nav-link" href="../../../contributing/index.html">Contributing</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../../contributing/styleguide.html">Style guide</a>
+
+                </nav>
+          </nav>
+        </div>
+      </div>
+
+    <div class="col-9" id='text'>
+      <div class="toc">
+<ul>
+<li><a href="#constant-volume-translation">Constant volume translation</a><ul>
+<li><a href="#fortran-example">Fortran example</a></li>
+<li><a href="#effect-on-properties">Effect on properties</a></li>
+<li><a href="#estimating-component-shifts">Estimating component shifts</a><ul>
+<li><a href="#soaveredlichkwong-psrk">Soave–Redlich–Kwong: PSRK</a></li>
+<li><a href="#pengrobinson-1976-ahlersgmehling-vtpr-correlation">Peng–Robinson 1976: Ahlers–Gmehling VTPR correlation</a></li>
+</ul>
+</li>
+<li><a href="#practical-limits">Practical limits</a></li>
+<li><a href="#references">References</a></li>
+</ul>
+</li>
+</ul>
+</div>
+<h1 id="constant-volume-translation">Constant volume translation</h1>
+<p><a href="../../../../type/constantvolumetranslation.html">ConstantVolumeTranslation</a> wraps an existing <a href="../../../../type/armodel.html">ArModel</a> with fixed
+component shifts <script type="math/tex">c_i</script> (not temperature dependant) and the linear combining
+rule</p>
+<p>
+<script type="math/tex; mode=display">
+C(\mathbf n)=\sum_i n_i c_i
+</script>
+</p>
+<p>Supply <code>c(:)</code> in L/mol in the same order and with the same component count as
+the base EOS. Amounts <code>n(:)</code> are in mol and need not sum to one; <code>C</code> is a
+total volume in L. Positive coefficients reduce the physical volume, as
+explained in the <a href="index.html">general derivation</a>.</p>
+<h2 id="fortran-example">Fortran example</h2>
+<p>The following shifts are illustrative, <strong>not fitted parameters</strong>. This
+complete program compares a PR76 vapor root with its translated counterpart
+on a two-mole basis.</p>
+<div class="codehilite"><pre><span></span><code><span class="k">program </span><span class="n">constant_translation_example</span>
+<span class="w">   </span><span class="k">use </span><span class="n">yaeos</span><span class="p">,</span><span class="w"> </span><span class="k">only</span><span class="p">:</span><span class="w"> </span><span class="n">pr</span><span class="p">,</span><span class="w"> </span><span class="n">CubicEoS</span><span class="p">,</span><span class="w"> </span><span class="n">PengRobinson76</span><span class="p">,</span><span class="w"> </span><span class="n">ConstantVolumeTranslation</span>
+<span class="w">   </span><span class="k">implicit none</span>
+<span class="k">   type</span><span class="p">(</span><span class="n">CubicEoS</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">base</span>
+<span class="w">   </span><span class="k">type</span><span class="p">(</span><span class="n">ConstantVolumeTranslation</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">model</span>
+<span class="w">   </span><span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">n</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<span class="w">   </span><span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">c</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<span class="w">   </span><span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">V_base</span>
+<span class="w">   </span><span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">V</span>
+
+<span class="w">   </span><span class="n">base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">PengRobinson76</span><span class="p">(&amp;</span>
+<span class="w">      </span><span class="p">[</span><span class="mi">19</span><span class="mf">0.564_pr</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="mf">5.32_pr</span><span class="p">],</span><span class="w"> </span><span class="p">&amp;</span><span class="w">   </span><span class="c">! Critical Temperatures</span>
+<span class="w">      </span><span class="p">[</span><span class="mi">4</span><span class="mf">5.99_pr</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="mf">8.72_pr</span><span class="p">],</span><span class="w"> </span><span class="p">&amp;</span><span class="w">      </span><span class="c">! Crutucal Pressures</span>
+<span class="w">      </span><span class="p">[</span><span class="mf">0.01142_pr</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0995_pr</span><span class="p">]</span><span class="w"> </span><span class="p">&amp;</span><span class="w">    </span><span class="c">! Acentric factors</span>
+<span class="w">      </span><span class="p">)</span>
+
+<span class="w">   </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">0.010_pr</span><span class="p">,</span><span class="w"> </span><span class="mf">0.020_pr</span><span class="p">]</span><span class="w"> </span><span class="c">! L/mol; illustrative values</span>
+<span class="w">   </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">0.8_pr</span><span class="p">,</span><span class="w"> </span><span class="mf">1.2_pr</span><span class="p">]</span><span class="w">      </span><span class="c">! mol</span>
+
+<span class="w">   </span><span class="n">model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ConstantVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">)</span>
+
+<span class="w">   </span><span class="k">call </span><span class="n">base</span><span class="p">%</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mf">1._pr</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="mf">0._pr</span><span class="p">,</span><span class="w"> </span><span class="n">V_base</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;vapor&quot;</span><span class="p">)</span>
+<span class="w">   </span><span class="k">call </span><span class="n">model</span><span class="p">%</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="mf">1._pr</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="mf">0._pr</span><span class="p">,</span><span class="w"> </span><span class="n">V</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;vapor&quot;</span><span class="p">)</span>
+
+<span class="w">   </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">V</span><span class="o">-</span><span class="p">(</span><span class="n">V_base</span><span class="o">-</span><span class="nb">dot_product</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="n">c</span><span class="p">)))</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1.e-10_pr</span><span class="p">)</span><span class="w"> </span><span class="k">error stop</span><span class="w"> </span><span class="s2">&quot;Volume shift mismatch&quot;</span>
+
+<span class="w">   </span><span class="k">print</span><span class="w"> </span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;Base and translated total volumes [L]:&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">V_base</span><span class="p">,</span><span class="w"> </span><span class="n">V</span>
+<span class="k">end program </span><span class="n">constant_translation_example</span>
+</code></pre></div>
+
+<h2 id="effect-on-properties">Effect on properties</h2>
+<p>For corresponding base and translated states at the same <script type="math/tex">T,P,\mathbf n</script>,
+with <script type="math/tex">W=V+C</script>, the pressure is the same. The fugacity correction is</p>
+<p>
+<script type="math/tex; mode=display">
+\ln\phi_{i,\rm tr}=\ln\phi_{i,\rm base}-\frac{P c_i}{RT}.
+</script>
+</p>
+<p>Consequently, the linear correction cancels between phases at a common <script type="math/tex">T,P</script>
+and preserves corresponding phase-equilibrium conditions and compositions
+when their roots remain admissible [1]. It does <strong>not</strong> leave individual
+fugacity coefficients or volumes unchanged. It also shifts residual enthalpy
+by <script type="math/tex">-PC</script>, while residual <script type="math/tex">C_P</script> at corresponding <script type="math/tex">T,P,\mathbf n</script>
+states is unchanged for temperature-independent <script type="math/tex">c_i</script>.</p>
+<h2 id="estimating-component-shifts">Estimating component shifts</h2>
+<p>The constructor <strong>does not implement or choose a correlation</strong>: calculate or
+fit each <script type="math/tex">c_i</script> externally and supply it. The following are different
+literature choices, not interchangeable universal defaults. Use <script type="math/tex">R</script> in
+bar L/(mol K), <script type="math/tex">T_c</script> in K and <script type="math/tex">P_c</script> in bar to obtain L/mol.</p>
+<h3 id="soaveredlichkwong-psrk">Soave–Redlich–Kwong: PSRK</h3>
+<p>For SRK, Horstmann et al. [3, equations 8–9] estimate the constant volume
+shift from the component&rsquo;s critical properties:</p>
+<p>
+<script type="math/tex; mode=display">
+c_i=0.40768\,\frac{R T_{c,i}}{P_{c,i}}
+        (0.29441 - \frac{P_{c,i} v_{c,i}}{R T_{c,i}}).
+</script>
+</p>
+<p>Here <script type="math/tex">v_{c,i}</script> is the experimental critical molar volume, so
+<script type="math/tex">P_{c,i}v_{c,i}/(RT_{c,i})</script> is the experimental critical compressibility
+factor. Horstmann et al. also mention estimating the shift from experimental
+liquid-density data [3].</p>
+<h3 id="pengrobinson-1976-ahlersgmehling-vtpr-correlation">Peng–Robinson 1976: Ahlers–Gmehling VTPR correlation</h3>
+<p>For the temperature-independent PR volume correction, Ahlers and Gmehling [2,
+equations 4, 12–13] use the <strong>experimental</strong> critical compressibility
+<script type="math/tex">Z_{c,i}=P_{c,i}v_{c,i}/(RT_{c,i})</script> and obtain</p>
+<p>
+<script type="math/tex; mode=display">
+c_i=0.252\,\frac{R T_{c,i}}{P_{c,i}}
+              (1.5448Z_{c,i}-0.4024).
+</script>
+</p>
+<p>The authors fitted and generalized the PR correction against pure-component
+saturated-liquid density data; their constant correction targets the
+lower-temperature range rather than the immediate critical region. This
+expression is not the SRK Péneloux correlation above. Supplying its <script type="math/tex">c_i</script>
+to a PR76 model applies that constant volume correction; it does <strong>not</strong> by
+itself construct the full group-contribution VTPR model or its
+temperature-dependent T-VTPR variant.</p>
+<h2 id="practical-limits">Practical limits</h2>
+<p>Choose coefficients and operating conditions appropriate for the components
+and the base EOS. A constant correction cannot generally eliminate errors
+near a pure-component critical point [1, 2]. The physical volume <script type="math/tex">V</script> and
+the base volume <script type="math/tex">W</script> must remain positive and within the base EOS domain.
+Root selection uses the base model&rsquo;s solver; see the
+<a href="index.html">translated-model interface</a>.</p>
+<h2 id="references">References</h2>
+<ol>
+<li>A. Péneloux, E. Rauzy, R. Fréze, “A consistent correction for
+   Redlich-Kwong-Soave volumes,” <em>Fluid Phase Equilibria</em> 8 (1982), 7–23.
+   <a href="https://doi.org/10.1016/0378-3812(82)80002-2">doi:10.1016/0378-3812(82)80002-2</a>.</li>
+<li>J. Ahlers, J. Gmehling, “Development of an universal group contribution
+   equation of state I: Prediction of liquid densities for pure compounds with
+   a volume translated Peng–Robinson equation of state,” <em>Fluid Phase
+   Equilibria</em> 191 (2001), 177–188.</li>
+<li>S. Horstmann, A. Jabłoniec, J. Krafczyk, K. Fischer, J. Gmehling,
+   “PSRK group contribution equation of state: comprehensive revision and
+   extension IV, including critical constants and <script type="math/tex">\alpha</script>-function
+   parameters for 1000 components,” <em>Fluid Phase Equilibria</em> 227 (2005),
+   157–164. <a href="https://doi.org/10.1016/j.fluid.2004.11.002">doi:10.1016/j.fluid.2004.11.002</a>.</li>
+</ol>
+    </div>
+  </div>
+      <hr>
+    </div> <!-- /container -->
+    <footer>
+      <div class="container">
+        <div class="row justify-content-between">
+          <div class="col">
+            <p>
+              yaeos
+ was developed by Federico E. Benelli<br>              &copy; 2026 MPL
+</p>
+          </div>
+          <div class="col">
+            <p class="text-end">
+              Documentation generated by
+              <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
+ on 2026-12-01 14:50 +0000             </p>
+          </div>
+        </div>
+        <br>
+      </div> <!-- /container -->
+    </footer>
+  </body>
+</html>

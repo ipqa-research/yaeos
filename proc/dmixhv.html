@@ -94,20 +94,20 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 0.3% of total for procedures.">52 statements</a>
+                 title=" 0.3% of total for procedures.">61 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
               <i class="fa fa-code"></i>
-              <a href="../src/huron_vidal.f90"> Source File</a>
+              <a href="../src/base.f90"> Source File</a>
             </li>
         </ul>
       </div>
       <div class="col">
         <nav aria-label="breadcrumb">
           <ol class="breadcrumb justify-content-end mb-0">
-                <li class="breadcrumb-item"><a href='../sourcefile/huron_vidal.f90.html'>huron_vidal.f90</a></li>
-                <li class="breadcrumb-item"><a href='../module/yaeos__models_cubic_mixing_rules_huron_vidal.html'>yaeos__models_cubic_mixing_rules_huron_vidal</a></li>
+                <li class="breadcrumb-item"><a href='../sourcefile/base.f90.html'>base.f90</a></li>
+                <li class="breadcrumb-item"><a href='../module/yaeos__models_ar_cubic_mixing_base.html'>yaeos__models_ar_cubic_mixing_base</a></li>
             <li class="breadcrumb-item active" aria-current="page">DmixHV</li>
           </ol>
         </nav>
@@ -136,29 +136,19 @@
       </a>
       <div id="vars-0" class="collapse">
         <div class="list-group list-group-flush">
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-ge~5">Ge</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-get~4">GeT</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-get2~4">GeT2</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-getn~4">GeTn</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-gen~5">Gen</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-gen2~5">Gen2</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-l">L</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-b~5">b</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-bi~5">bi</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-d1">d1</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-d1i~2">d1i</a>
+            <a class="list-group-item" href="../proc/dmixhv.html#variable-l~2">L</a>
             <a class="list-group-item" href="../proc/dmixhv.html#variable-dl">dL</a>
             <a class="list-group-item" href="../proc/dmixhv.html#variable-dl2">dL2</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-dbi">dbi</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-dbij">dbij</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-dd1i">dd1i</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-dd1ij">dd1ij</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-del1~3">del1</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-del2">del2</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-i~42">i</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-j~28">j</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-nc~23">nc</a>
-            <a class="list-group-item" href="../proc/dmixhv.html#variable-totn">totn</a>
+            <a class="list-group-item" href="../proc/dmixhv.html#variable-f~4">f</a>
+            <a class="list-group-item" href="../proc/dmixhv.html#variable-fdi">fdi</a>
+            <a class="list-group-item" href="../proc/dmixhv.html#variable-fdij">fdij</a>
+            <a class="list-group-item" href="../proc/dmixhv.html#variable-fdit">fdit</a>
+            <a class="list-group-item" href="../proc/dmixhv.html#variable-fdt">fdt</a>
+            <a class="list-group-item" href="../proc/dmixhv.html#variable-fdt2">fdt2</a>
+            <a class="list-group-item" href="../proc/dmixhv.html#variable-i~36">i</a>
+            <a class="list-group-item" href="../proc/dmixhv.html#variable-j~21">j</a>
+            <a class="list-group-item" href="../proc/dmixhv.html#variable-nc~34">nc</a>
+            <a class="list-group-item" href="../proc/dmixhv.html#variable-totn~10">totn</a>
         </div>
       </div>
     </div>
@@ -188,167 +178,31 @@
     </div>
     
     <div class="col-md-9" id='text'>
-    <h2>private  subroutine DmixHV(self, n, V, T, ai, daidt, daidt2, D, dDdV, dDdT, dDdV2, dDdT2, dDi, dDdTV, dDidV, dDidT, dDij)  
+    <h2>public  subroutine DmixHV(n, T, bi, B, dBi, dBij, D1, dD1i, dD1ij, ai, daidt, daidt2, Ge, GeT, GeT2, Gen, GeTn, Gen2, D, dDdT, dDdT2, dDi, dDidT, dDij)  
 </h2>
-        <div class="card mb-4">
-      <h3 class="card-header card-title bg-light">Uses</h3>
-      <div class="card-body">
-        <ul class="list-group list-group-flush">
-            <li class="list-group-item">
-              <ul class="list-inline">
-                  <li class="list-inline-item"><a href='../module/yaeos__models_ar_cubic_mixing_base.html'>yaeos__models_ar_cubic_mixing_base</a></li>
-              </ul>
-            </li>
-            <li class="list-group-item">
-              <div class="depgraph"><?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
- "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<!-- Generated by graphviz version 14.1.2 (0)
- -->
-<!-- Title: proc~~dmixhv~~UsesGraph Pages: 1 -->
-<svg id="procdmixhvUsesGraph" width="609pt" height="32pt"
- viewBox="0.00 0.00 609.00 32.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="proc~~dmixhv~~UsesGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 28.27)">
-<title>proc~~dmixhv~~UsesGraph</title>
-<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 605.08,-28.27 605.08,4 -4,4"/>
-<!-- proc~dmixhv -->
-<g id="proc~~dmixhv~~UsesGraph_node1" class="node">
-<title>proc~dmixhv</title>
-<polygon fill="none" stroke="black" points="601.08,-24.27 520.56,-24.27 520.56,0 601.08,0 601.08,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="560.82" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">HV%DmixHV</text>
-</g>
-<!-- module~yaeos__models_ar_cubic_mixing_base -->
-<g id="proc~~dmixhv~~UsesGraph_node2" class="node">
-<title>module~yaeos__models_ar_cubic_mixing_base</title>
-<g id="a_proc~~dmixhv~~UsesGraph_node2"><a xlink:href="../module/yaeos__models_ar_cubic_mixing_base.html" xlink:title="yaeos__models_ar_cubic_mixing_base">
-<polygon fill="#337ab7" stroke="#337ab7" points="484.56,-24.27 269.79,-24.27 269.79,0 484.56,0 484.56,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="377.18" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">yaeos__models_ar_cubic_mixing_base</text>
-</a>
-</g>
-</g>
-<!-- proc~dmixhv&#45;&gt;module~yaeos__models_ar_cubic_mixing_base -->
-<g id="proc~~dmixhv~~UsesGraph_edge1" class="edge">
-<title>proc~dmixhv&#45;&gt;module~yaeos__models_ar_cubic_mixing_base</title>
-<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M520.41,-12.13C512.93,-12.13 504.77,-12.13 496.25,-12.13"/>
-<polygon fill="#000000" stroke="#000000" points="496.39,-8.64 486.39,-12.14 496.39,-15.64 496.39,-8.64"/>
-</g>
-<!-- module~yaeos__constants -->
-<g id="proc~~dmixhv~~UsesGraph_node3" class="node">
-<title>module~yaeos__constants</title>
-<g id="a_proc~~dmixhv~~UsesGraph_node3"><a xlink:href="../module/yaeos__constants.html" xlink:title="yaeos__constants">
-<polygon fill="#337ab7" stroke="#337ab7" points="233.79,-24.27 129.27,-24.27 129.27,0 233.79,0 233.79,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="181.53" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">yaeos__constants</text>
-</a>
-</g>
-</g>
-<!-- module~yaeos__models_ar_cubic_mixing_base&#45;&gt;module~yaeos__constants -->
-<g id="proc~~dmixhv~~UsesGraph_edge2" class="edge">
-<title>module~yaeos__models_ar_cubic_mixing_base&#45;&gt;module~yaeos__constants</title>
-<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M269.44,-12.13C261.29,-12.13 253.23,-12.13 245.5,-12.13"/>
-<polygon fill="#000000" stroke="#000000" points="245.57,-8.64 235.57,-12.14 245.57,-15.64 245.57,-8.64"/>
-</g>
-<!-- iso_fortran_env -->
-<g id="proc~~dmixhv~~UsesGraph_node4" class="node">
-<title>iso_fortran_env</title>
-<g id="a_proc~~dmixhv~~UsesGraph_node4"><a xlink:href="http://fortranwiki.org/fortran/show/iso_fortran_env" xlink:title="iso_fortran_env">
-<polygon fill="#337ab7" stroke="#337ab7" points="93.27,-24.27 0,-24.27 0,0 93.27,0 93.27,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="46.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">iso_fortran_env</text>
-</a>
-</g>
-</g>
-<!-- module~yaeos__constants&#45;&gt;iso_fortran_env -->
-<g id="proc~~dmixhv~~UsesGraph_edge3" class="edge">
-<title>module~yaeos__constants&#45;&gt;iso_fortran_env</title>
-<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M129.15,-12.13C121.3,-12.13 113.15,-12.13 105.18,-12.13"/>
-<polygon fill="#000000" stroke="#000000" points="105.19,-8.64 95.19,-12.14 105.19,-15.64 105.19,-8.64"/>
-</g>
-</g>
-</svg>
-</div>          <div>
-            <a type="button" class="graph-help" data-bs-toggle="modal" href="#UsesGraph-help-text">Help</a>
-          </div>
-          <div class="modal fade" id="UsesGraph-help-text" tabindex="-1" role="dialog">
-            <div class="modal-dialog modal-lg" role="document">
-              <div class="modal-content">
-                <div class="modal-header">
-                  <h4 class="modal-title" id="-graph-help-label">Graph Key</h4>
-                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-<p>Nodes of different colours represent the following: </p>
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
- "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
-<!-- Generated by graphviz version 14.1.2 (0)
- -->
-<!-- Title: Graph Key Pages: 1 -->
-<svg width="511pt" height="32pt"
- viewBox="0.00 0.00 511.00 32.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 28.27)">
-<title>Graph Key</title>
-<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 506.88,-28.27 506.88,4 -4,4"/>
-<!-- Module -->
-<g id="node1" class="node">
-<title>Module</title>
-<polygon fill="#337ab7" stroke="#337ab7" points="54,-24.27 0,-24.27 0,0 54,0 54,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="27" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Module</text>
-</g>
-<!-- Submodule -->
-<g id="node2" class="node">
-<title>Submodule</title>
-<polygon fill="#5bc0de" stroke="#5bc0de" points="144.13,-24.27 71.87,-24.27 71.87,0 144.13,0 144.13,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="108" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Submodule</text>
-</g>
-<!-- Subroutine -->
-<g id="node3" class="node">
-<title>Subroutine</title>
-<polygon fill="#d9534f" stroke="#d9534f" points="231.63,-24.27 162.37,-24.27 162.37,0 231.63,0 231.63,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="197" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Subroutine</text>
-</g>
-<!-- Function -->
-<g id="node4" class="node">
-<title>Function</title>
-<polygon fill="#d94e8f" stroke="#d94e8f" points="306.26,-24.27 249.74,-24.27 249.74,0 306.26,0 306.26,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="278" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Function</text>
-</g>
-<!-- Program -->
-<g id="node5" class="node">
-<title>Program</title>
-<polygon fill="#f0ad4e" stroke="#f0ad4e" points="381.26,-24.27 324.74,-24.27 324.74,0 381.26,0 381.26,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="353" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Program</text>
-</g>
-<!-- This Page&#39;s Entity -->
-<g id="node6" class="node">
-<title>This Page&#39;s Entity</title>
-<polygon fill="none" stroke="black" points="502.88,-24.27 399.12,-24.27 399.12,0 502.88,0 502.88,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="451" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">This Page&#39;s Entity</text>
-</g>
-</g>
-</svg>
+    
 
-<p>Solid arrows point from a submodule to the (sub)module which it is
-descended from. Dashed arrows point from a module or program unit to 
-modules which it uses.
-</p>
- </div>
-            </div>
-          </div>
-        </div>
-            </li>
-        </ul>
-      </div>
-    </div>
-
-
-    <h1 id="dmixhv">DmixHV</h1>
-<p>Huron-Vidal attractive parameter using the stored <code>GeModel</code>.</p>
+    <h1 id="dmixhv"><code>DmixHV</code></h1>
+<p>Attractive parameter calculation for the Huron-Vidal mixing rule.</p>
 <h1 id="description">Description</h1>
-<p>Evaluates <script type="math/tex">B</script>, <script type="math/tex">\delta_1</script>, and <script type="math/tex">G^E</script> and its derivatives, then
-applies <script type="math/tex">D = B(\sum_i n_i a_i/b_i - G^E/\Lambda)</script> through the
-module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p>
+<p>This subroutine calculates the attractive parameter <script type="math/tex">D</script> and its
+derivatives for a mixture using the Huron-Vidal mixing rule.
+The Huron-Vidal mixing rule combines the pure component parameters
+using an excess Gibbs energy model.
+The expression of the attractive parameter is:</p>
+<p>
+<script type="math/tex; mode=display">
+  D(n, T) =
+    B\left(\sum_i n_i\frac{a_i}{b_i}
+    - \frac{G^E}{\Lambda}\right)
+</script>
+</p>
+<p>where <script type="math/tex">\Lambda</script> is evaluated by <code>lamdba_hv</code> from the mixture
+<script type="math/tex">\delta_1</script>. The excess Gibbs energy and its derivatives are supplied
+by the caller, normally from a <code>GeModel</code> evaluated at <script type="math/tex">T</script>.</p>
+<h1 id="references">References</h1>
+<p>Huron, M.-J., and J. Vidal, <em>Fluid Phase Equilibria</em> 3 (1979) 255-271.</p>
 
-    <h3>Type Bound</h3>
-    <p><a href='../type/hv.html'>HV</a></p>
 
     <h3>Arguments</h3>
         <table class="table table-striped varlist">
@@ -363,21 +217,6 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-self~20"></span>
-              class(<a href='../type/hv.html'>HV</a>),
-            </td>
-<td>intent(in)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>self</strong></td>
-            <td>
-                <p>Mixing rule object.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
               <span class="anchor" id="variable-n~17"></span>
               real(kind=pr),
             </td>
@@ -388,27 +227,12 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
             <td>::</td>
             <td><strong>n</strong>(:)</td>
             <td>
-                <p>Moles vector [mol]</p>
+                <p>Component mole amounts [mol]</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-v~6"></span>
-              real(kind=pr),
-            </td>
-<td>intent(in)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>V</strong></td>
-            <td>
-                <p>Volume [L] (unused)</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-t~24"></span>
+              <span class="anchor" id="variable-t~31"></span>
               real(kind=pr),
             </td>
 <td>intent(in)</td>
@@ -423,7 +247,121 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-ai"></span>
+              <span class="anchor" id="variable-bi~4"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>bi</strong>(:)</td>
+            <td>
+                <p>Pure-component covolumes [L/mol]</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-b~4"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>B</strong></td>
+            <td>
+                <p>Mixture covolume <script type="math/tex">B</script> [L]</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-dbi~5"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>dBi</strong>(:)</td>
+            <td>
+                <p>
+<script type="math/tex">\partial B/\partial n_i</script>
+</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-dbij~5"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>dBij</strong>(:,:)</td>
+            <td>
+                <p>
+<script type="math/tex">\partial^2 B/\partial n_i \partial n_j</script>
+</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-d1~4"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>D1</strong></td>
+            <td>
+                <p>Mixture <script type="math/tex">\delta_1</script>
+</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-dd1i~5"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>dD1i</strong>(:)</td>
+            <td>
+                <p>
+<script type="math/tex">\partial \delta_1/\partial n_i</script>
+</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-dd1ij~5"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>dD1ij</strong>(:,:)</td>
+            <td>
+                <p>
+<script type="math/tex">\partial^2 \delta_1/\partial n_i \partial n_j</script>
+</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-ai~4"></span>
               real(kind=pr),
             </td>
 <td>intent(in)</td>
@@ -433,13 +371,13 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
             <td>::</td>
             <td><strong>ai</strong>(:)</td>
             <td>
-                <p>Pure components attractive parameters <script type="math/tex">a_i</script>
+                <p>Pure-component attractive parameters <script type="math/tex">a_i(T)</script>
 </p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-daidt"></span>
+              <span class="anchor" id="variable-daidt~3"></span>
               real(kind=pr),
             </td>
 <td>intent(in)</td>
@@ -450,13 +388,13 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
             <td><strong>daidt</strong>(:)</td>
             <td>
                 <p>
-<script type="math/tex">\frac{da_i}{dT}</script>
+<script type="math/tex">da_i/dT</script>
 </p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-daidt2"></span>
+              <span class="anchor" id="variable-daidt2~3"></span>
               real(kind=pr),
             </td>
 <td>intent(in)</td>
@@ -467,13 +405,113 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
             <td><strong>daidt2</strong>(:)</td>
             <td>
                 <p>
-<script type="math/tex">\frac{d^2a_i}{dT^2}</script>
+<script type="math/tex">d^2a_i/dT^2</script>
 </p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-d"></span>
+              <span class="anchor" id="variable-ge~6"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>Ge</strong></td>
+            <td>
+                <p>Excess Gibbs energy <script type="math/tex">G^E</script> [bar L]</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-get~5"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>GeT</strong></td>
+            <td>
+                <p>
+<script type="math/tex">\partial G^E/\partial T</script>
+</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-get2~5"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>GeT2</strong></td>
+            <td>
+                <p>
+<script type="math/tex">\partial^2 G^E/\partial T^2</script>
+</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-gen~5"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>Gen</strong>(:)</td>
+            <td>
+                <p>
+<script type="math/tex">\partial G^E/\partial n_i</script>
+</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-getn~6"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>GeTn</strong>(:)</td>
+            <td>
+                <p>
+<script type="math/tex">\partial^2 G^E/\partial T \partial n_i</script>
+</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-gen2~3"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>Gen2</strong>(:,:)</td>
+            <td>
+                <p>
+<script type="math/tex">\partial^2 G^E/\partial n_i \partial n_j</script>
+</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-d~5"></span>
               real(kind=pr),
             </td>
 <td>intent(out)</td>
@@ -483,29 +521,12 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
             <td>::</td>
             <td><strong>D</strong></td>
             <td>
-                <p>Mixture attractive parameter <script type="math/tex">n^2a_{mix}</script>
-</p>
+                <p>Mixture attractive parameter <script type="math/tex">D</script> [bar L^2]</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dddv"></span>
-              real(kind=pr),
-            </td>
-<td>intent(out)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dDdV</strong></td>
-            <td>
-                <p>
-<script type="math/tex">\frac{dD}{dV}</script> (not assigned)</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dddt"></span>
+              <span class="anchor" id="variable-dddt~5"></span>
               real(kind=pr),
             </td>
 <td>intent(out)</td>
@@ -516,30 +537,13 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
             <td><strong>dDdT</strong></td>
             <td>
                 <p>
-<script type="math/tex">\frac{dD}{dT}</script>
+<script type="math/tex">\partial D/\partial T</script>
 </p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dddv2"></span>
-              real(kind=pr),
-            </td>
-<td>intent(out)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dDdV2</strong></td>
-            <td>
-                <p>
-<script type="math/tex">\frac{d^2D}{dV^2}</script>
-</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dddt2"></span>
+              <span class="anchor" id="variable-dddt2~5"></span>
               real(kind=pr),
             </td>
 <td>intent(out)</td>
@@ -550,13 +554,13 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
             <td><strong>dDdT2</strong></td>
             <td>
                 <p>
-<script type="math/tex">\frac{d^2D}{dT^2}</script>
+<script type="math/tex">\partial^2 D/\partial T^2</script>
 </p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-ddi"></span>
+              <span class="anchor" id="variable-ddi~5"></span>
               real(kind=pr),
             </td>
 <td>intent(out)</td>
@@ -567,47 +571,13 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
             <td><strong>dDi</strong>(:)</td>
             <td>
                 <p>
-<script type="math/tex">\frac{dD}{dn_i}</script>
+<script type="math/tex">\partial D/\partial n_i</script>
 </p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dddtv"></span>
-              real(kind=pr),
-            </td>
-<td>intent(out)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dDdTV</strong></td>
-            <td>
-                <p>
-<script type="math/tex">\frac{d^2D}{dTV}</script>
-</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-ddidv"></span>
-              real(kind=pr),
-            </td>
-<td>intent(out)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dDidV</strong>(:)</td>
-            <td>
-                <p>
-<script type="math/tex">\frac{d^2D}{dVn_i}</script>
-</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-ddidt"></span>
+              <span class="anchor" id="variable-ddidt~2"></span>
               real(kind=pr),
             </td>
 <td>intent(out)</td>
@@ -618,13 +588,13 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
             <td><strong>dDidT</strong>(:)</td>
             <td>
                 <p>
-<script type="math/tex">\frac{d^2D}{dTn_i}</script>
+<script type="math/tex">\partial^2 D/\partial T \partial n_i</script>
 </p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-ddij"></span>
+              <span class="anchor" id="variable-ddij~5"></span>
               real(kind=pr),
             </td>
 <td>intent(out)</td>
@@ -635,7 +605,7 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
             <td><strong>dDij</strong>(:,:)</td>
             <td>
                 <p>
-<script type="math/tex">\frac{d^2D}{dn_{ij}}</script>
+<script type="math/tex">\partial^2 D/\partial n_i \partial n_j</script>
 </p>
             </td>
         </tr>
@@ -654,124 +624,31 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
 <!-- Generated by graphviz version 14.1.2 (0)
  -->
 <!-- Title: proc~~dmixhv~~CallsGraph Pages: 1 -->
-<svg id="procdmixhvCallsGraph" width="320pt" height="178pt"
- viewBox="0.00 0.00 320.00 178.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="proc~~dmixhv~~CallsGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 174.27)">
+<svg id="procdmixhvCallsGraph" width="169pt" height="32pt"
+ viewBox="0.00 0.00 169.00 32.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="proc~~dmixhv~~CallsGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 28.27)">
 <title>proc~~dmixhv~~CallsGraph</title>
-<polygon fill="white" stroke="none" points="-4,4 -4,-174.27 316.06,-174.27 316.06,4 -4,4"/>
+<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 165.04,-28.27 165.04,4 -4,4"/>
 <!-- proc~dmixhv -->
 <g id="proc~~dmixhv~~CallsGraph_node1" class="node">
 <title>proc~dmixhv</title>
-<polygon fill="none" stroke="black" points="80.52,-86.27 0,-86.27 0,-62 80.52,-62 80.52,-86.27"/>
-<text xml:space="preserve" text-anchor="middle" x="40.26" y="-70.54" font-family="Helvetica,sans-Serif" font-size="10.50">HV%DmixHV</text>
-</g>
-<!-- excess_gibbs -->
-<g id="proc~~dmixhv~~CallsGraph_node2" class="node">
-<title>excess_gibbs</title>
-<polygon fill="#777777" stroke="#777777" points="199.66,-170.27 119.14,-170.27 119.14,-146 199.66,-146 199.66,-170.27"/>
-<text xml:space="preserve" text-anchor="middle" x="159.4" y="-154.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">excess_gibbs</text>
-</g>
-<!-- proc~dmixhv&#45;&gt;excess_gibbs -->
-<g id="proc~~dmixhv~~CallsGraph_edge1" class="edge">
-<title>proc~dmixhv&#45;&gt;excess_gibbs</title>
-<path fill="none" stroke="#000000" d="M54.38,-86.76C68.84,-100.26 93.16,-121.8 116.52,-137.13 118.11,-138.18 119.76,-139.21 121.44,-140.21"/>
-<polygon fill="#000000" stroke="#000000" points="119.54,-143.16 129.98,-144.97 122.94,-137.04 119.54,-143.16"/>
-</g>
-<!-- proc~bmixhv -->
-<g id="proc~~dmixhv~~CallsGraph_node3" class="node">
-<title>proc~bmixhv</title>
-<g id="a_proc~~dmixhv~~CallsGraph_node3"><a xlink:href="../proc/bmixhv.html" xlink:title="HV%BmixHV">
-<polygon fill="#d9534f" stroke="#d9534f" points="199.29,-128.27 119.52,-128.27 119.52,-104 199.29,-104 199.29,-128.27"/>
-<text xml:space="preserve" text-anchor="middle" x="159.4" y="-112.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">HV%BmixHV</text>
-</a>
-</g>
-</g>
-<!-- proc~dmixhv&#45;&gt;proc~bmixhv -->
-<g id="proc~~dmixhv~~CallsGraph_edge2" class="edge">
-<title>proc~dmixhv&#45;&gt;proc~bmixhv</title>
-<path fill="none" stroke="#000000" d="M76.41,-86.74C87.76,-90.81 100.52,-95.38 112.53,-99.69"/>
-<polygon fill="#000000" stroke="#000000" points="111.26,-102.95 121.86,-103.03 113.63,-96.36 111.26,-102.95"/>
-</g>
-<!-- proc~d1mixhv -->
-<g id="proc~~dmixhv~~CallsGraph_node4" class="node">
-<title>proc~d1mixhv</title>
-<g id="a_proc~~dmixhv~~CallsGraph_node4"><a xlink:href="../proc/d1mixhv.html" xlink:title="HV%D1MixHV">
-<polygon fill="#d9534f" stroke="#d9534f" points="202.29,-86.27 116.52,-86.27 116.52,-62 202.29,-62 202.29,-86.27"/>
-<text xml:space="preserve" text-anchor="middle" x="159.4" y="-70.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">HV%D1MixHV</text>
-</a>
-</g>
-</g>
-<!-- proc~dmixhv&#45;&gt;proc~d1mixhv -->
-<g id="proc~~dmixhv~~CallsGraph_edge3" class="edge">
-<title>proc~dmixhv&#45;&gt;proc~d1mixhv</title>
-<path fill="none" stroke="#000000" d="M80.92,-74.14C88.68,-74.14 96.94,-74.14 105.06,-74.14"/>
-<polygon fill="#000000" stroke="#000000" points="104.87,-77.64 114.87,-74.14 104.87,-70.64 104.87,-77.64"/>
-</g>
-<!-- proc~dmixhv~2 -->
-<g id="proc~~dmixhv~~CallsGraph_node5" class="node">
-<title>proc~dmixhv~2</title>
-<g id="a_proc~~dmixhv~~CallsGraph_node5"><a xlink:href="../proc/dmixhv~2.html" xlink:title="DmixHV">
-<polygon fill="#d9534f" stroke="#d9534f" points="186.91,-44.27 131.89,-44.27 131.89,-20 186.91,-20 186.91,-44.27"/>
-<text xml:space="preserve" text-anchor="middle" x="159.4" y="-28.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">DmixHV</text>
-</a>
-</g>
-</g>
-<!-- proc~dmixhv&#45;&gt;proc~dmixhv~2 -->
-<g id="proc~~dmixhv~~CallsGraph_edge4" class="edge">
-<title>proc~dmixhv&#45;&gt;proc~dmixhv~2</title>
-<path fill="none" stroke="#000000" d="M76.41,-61.53C90.48,-56.49 106.71,-50.67 121,-45.55"/>
-<polygon fill="#000000" stroke="#000000" points="121.82,-48.97 130.05,-42.3 119.46,-42.38 121.82,-48.97"/>
+<polygon fill="none" stroke="black" points="55.02,-24.27 0,-24.27 0,0 55.02,0 55.02,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="27.51" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">DmixHV</text>
 </g>
 <!-- proc~lamdba_hv -->
-<g id="proc~~dmixhv~~CallsGraph_node6" class="node">
+<g id="proc~~dmixhv~~CallsGraph_node2" class="node">
 <title>proc~lamdba_hv</title>
-<g id="a_proc~~dmixhv~~CallsGraph_node6"><a xlink:href="../proc/lamdba_hv.html" xlink:title="lamdba_hv">
-<polygon fill="#d9534f" stroke="#d9534f" points="310.18,-24.27 240.16,-24.27 240.16,0 310.18,0 310.18,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="275.17" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">lamdba_hv</text>
+<g id="a_proc~~dmixhv~~CallsGraph_node2"><a xlink:href="../proc/lamdba_hv.html" xlink:title="lamdba_hv">
+<polygon fill="#d9534f" stroke="#d9534f" points="161.04,-24.27 91.02,-24.27 91.02,0 161.04,0 161.04,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="126.03" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">lamdba_hv</text>
 </a>
 </g>
 </g>
 <!-- proc~dmixhv&#45;&gt;proc~lamdba_hv -->
-<g id="proc~~dmixhv~~CallsGraph_edge5" class="edge">
+<g id="proc~~dmixhv~~CallsGraph_edge1" class="edge">
 <title>proc~dmixhv&#45;&gt;proc~lamdba_hv</title>
-<path fill="none" stroke="#000000" d="M51.13,-61.74C64.18,-46.43 88.81,-21.2 116.52,-11.13 152.49,1.93 196.2,0.43 228.47,-3.63"/>
-<polygon fill="#000000" stroke="#000000" points="227.91,-7.09 238.3,-5.01 228.88,-0.15 227.91,-7.09"/>
-</g>
-<!-- proc~bmix_linear -->
-<g id="proc~~dmixhv~~CallsGraph_node7" class="node">
-<title>proc~bmix_linear</title>
-<g id="a_proc~~dmixhv~~CallsGraph_node7"><a xlink:href="../proc/bmix_linear.html" xlink:title="bmix_linear">
-<polygon fill="#d9534f" stroke="#d9534f" points="312.06,-128.27 238.29,-128.27 238.29,-104 312.06,-104 312.06,-128.27"/>
-<text xml:space="preserve" text-anchor="middle" x="275.17" y="-112.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">bmix_linear</text>
-</a>
-</g>
-</g>
-<!-- proc~bmixhv&#45;&gt;proc~bmix_linear -->
-<g id="proc~~dmixhv~~CallsGraph_edge6" class="edge">
-<title>proc~bmixhv&#45;&gt;proc~bmix_linear</title>
-<path fill="none" stroke="#000000" d="M199.56,-116.14C208.33,-116.14 217.72,-116.14 226.78,-116.14"/>
-<polygon fill="#000000" stroke="#000000" points="226.5,-119.64 236.5,-116.14 226.5,-112.64 226.5,-119.64"/>
-</g>
-<!-- proc~d1mix_rkpr -->
-<g id="proc~~dmixhv~~CallsGraph_node8" class="node">
-<title>proc~d1mix_rkpr</title>
-<g id="a_proc~~dmixhv~~CallsGraph_node8"><a xlink:href="../proc/d1mix_rkpr.html" xlink:title="d1mix_rkpr">
-<polygon fill="#d9534f" stroke="#d9534f" points="310.93,-86.27 239.41,-86.27 239.41,-62 310.93,-62 310.93,-86.27"/>
-<text xml:space="preserve" text-anchor="middle" x="275.17" y="-70.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">d1mix_rkpr</text>
-</a>
-</g>
-</g>
-<!-- proc~d1mixhv&#45;&gt;proc~d1mix_rkpr -->
-<g id="proc~~dmixhv~~CallsGraph_edge7" class="edge">
-<title>proc~d1mixhv&#45;&gt;proc~d1mix_rkpr</title>
-<path fill="none" stroke="#000000" d="M202.77,-74.14C210.93,-74.14 219.51,-74.14 227.79,-74.14"/>
-<polygon fill="#000000" stroke="#000000" points="227.7,-77.64 237.7,-74.14 227.7,-70.64 227.7,-77.64"/>
-</g>
-<!-- proc~dmixhv~2&#45;&gt;proc~lamdba_hv -->
-<g id="proc~~dmixhv~~CallsGraph_edge8" class="edge">
-<title>proc~dmixhv~2&#45;&gt;proc~lamdba_hv</title>
-<path fill="none" stroke="#000000" d="M187.37,-27.4C199.81,-25.21 214.93,-22.55 229.03,-20.07"/>
-<polygon fill="#000000" stroke="#000000" points="229.33,-23.57 238.57,-18.39 228.11,-16.68 229.33,-23.57"/>
+<path fill="none" stroke="#000000" d="M55.4,-12.13C62.83,-12.13 71.11,-12.13 79.29,-12.13"/>
+<polygon fill="#000000" stroke="#000000" points="79.18,-15.64 89.18,-12.14 79.18,-8.64 79.18,-15.64"/>
 </g>
 </g>
 </svg>
@@ -779,6 +656,139 @@ module-level <code>DmixHV</code> kernel. Volume derivatives are not assigned.</p
             <a type="button" class="graph-help" data-bs-toggle="modal" href="#CallsGraph-help-text">Help</a>
           </div>
           <div class="modal fade" id="CallsGraph-help-text" tabindex="-1" role="dialog">
+            <div class="modal-dialog modal-lg" role="document">
+              <div class="modal-content">
+                <div class="modal-header">
+                  <h4 class="modal-title" id="-graph-help-label">Graph Key</h4>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+<p>Nodes of different colours represent the following: </p>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Generated by graphviz version 14.1.2 (0)
+ -->
+<!-- Title: Graph Key Pages: 1 -->
+<svg width="641pt" height="28pt"
+ viewBox="0.00 0.00 641.00 28.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(0.873868 0.873868) rotate(0) translate(4 28.27)">
+<title>Graph Key</title>
+<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 729.52,-28.27 729.52,4 -4,4"/>
+<!-- Subroutine -->
+<g id="node1" class="node">
+<title>Subroutine</title>
+<polygon fill="#d9534f" stroke="#d9534f" points="69.27,-24.27 0,-24.27 0,0 69.27,0 69.27,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="34.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Subroutine</text>
+</g>
+<!-- Function -->
+<g id="node2" class="node">
+<title>Function</title>
+<polygon fill="#d94e8f" stroke="#d94e8f" points="143.89,-24.27 87.38,-24.27 87.38,0 143.89,0 143.89,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="115.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Function</text>
+</g>
+<!-- Interface -->
+<g id="node3" class="node">
+<title>Interface</title>
+<polygon fill="#a7506f" stroke="#a7506f" points="221.39,-24.27 161.88,-24.27 161.88,0 221.39,0 221.39,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="191.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Interface</text>
+</g>
+<!-- Type Bound Procedure -->
+<g id="node4" class="node">
+<title>Type Bound Procedure</title>
+<polygon fill="#a7506f" stroke="#a7506f" points="368.27,-24.27 239,-24.27 239,0 368.27,0 368.27,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="303.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Type Bound Procedure</text>
+</g>
+<!-- Unknown Procedure Type -->
+<g id="node5" class="node">
+<title>Unknown Procedure Type</title>
+<polygon fill="#777777" stroke="#777777" points="529.39,-24.27 385.88,-24.27 385.88,0 529.39,0 529.39,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="457.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Unknown Procedure Type</text>
+</g>
+<!-- Program -->
+<g id="node6" class="node">
+<title>Program</title>
+<polygon fill="#f0ad4e" stroke="#f0ad4e" points="603.89,-24.27 547.38,-24.27 547.38,0 603.89,0 603.89,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="575.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Program</text>
+</g>
+<!-- This Page&#39;s Entity -->
+<g id="node7" class="node">
+<title>This Page&#39;s Entity</title>
+<polygon fill="none" stroke="black" points="725.52,-24.27 621.75,-24.27 621.75,0 725.52,0 725.52,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="673.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">This Page&#39;s Entity</text>
+</g>
+</g>
+</svg>
+
+<p>Solid arrows point from a procedure to one which it calls. Dashed 
+arrows point from an interface to procedures which implement that interface.
+This could include the module procedures in a generic interface or the
+implementation in a submodule of an interface in a parent module.
+</p>
+ </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+  <h3 class="card-title">Called by</h3>
+      </div>
+      <div class="card-body">
+  <div class="depgraph"><?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Generated by graphviz version 14.1.2 (0)
+ -->
+<!-- Title: proc~~dmixhv~~CalledByGraph Pages: 1 -->
+<svg id="procdmixhvCalledByGraph" width="239pt" height="74pt"
+ viewBox="0.00 0.00 239.00 74.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="proc~~dmixhv~~CalledByGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 70.27)">
+<title>proc~~dmixhv~~CalledByGraph</title>
+<polygon fill="white" stroke="none" points="-4,4 -4,-70.27 234.79,-70.27 234.79,4 -4,4"/>
+<!-- proc~dmixhv -->
+<g id="proc~~dmixhv~~CalledByGraph_node1" class="node">
+<title>proc~dmixhv</title>
+<polygon fill="none" stroke="black" points="230.79,-45.27 175.77,-45.27 175.77,-21 230.79,-21 230.79,-45.27"/>
+<text xml:space="preserve" text-anchor="middle" x="203.28" y="-29.53" font-family="Helvetica,sans-Serif" font-size="10.50">DmixHV</text>
+</g>
+<!-- proc~dmixhvnrtl -->
+<g id="proc~~dmixhv~~CalledByGraph_node2" class="node">
+<title>proc~dmixhvnrtl</title>
+<g id="a_proc~~dmixhv~~CalledByGraph_node2"><a xlink:href="../proc/dmixhvnrtl.html" xlink:title="HV_NRTL%DmixHVNRTL">
+<polygon fill="#d9534f" stroke="#d9534f" points="139.77,-66.27 0,-66.27 0,-42 139.77,-42 139.77,-66.27"/>
+<text xml:space="preserve" text-anchor="middle" x="69.89" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">HV_NRTL%DmixHVNRTL</text>
+</a>
+</g>
+</g>
+<!-- proc~dmixhvnrtl&#45;&gt;proc~dmixhv -->
+<g id="proc~~dmixhv~~CalledByGraph_edge1" class="edge">
+<title>proc~dmixhvnrtl&#45;&gt;proc~dmixhv</title>
+<path fill="none" stroke="#000000" d="M140.05,-43.08C148.42,-41.74 156.72,-40.42 164.4,-39.19"/>
+<polygon fill="#000000" stroke="#000000" points="164.69,-42.69 174.01,-37.65 163.58,-35.78 164.69,-42.69"/>
+</g>
+<!-- proc~dmixhv~2 -->
+<g id="proc~~dmixhv~~CalledByGraph_node3" class="node">
+<title>proc~dmixhv~2</title>
+<g id="a_proc~~dmixhv~~CalledByGraph_node3"><a xlink:href="../proc/dmixhv~2.html" xlink:title="HV%DmixHV">
+<polygon fill="#d9534f" stroke="#d9534f" points="110.15,-24.27 29.63,-24.27 29.63,0 110.15,0 110.15,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="69.89" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">HV%DmixHV</text>
+</a>
+</g>
+</g>
+<!-- proc~dmixhv~2&#45;&gt;proc~dmixhv -->
+<g id="proc~~dmixhv~~CalledByGraph_edge2" class="edge">
+<title>proc~dmixhv~2&#45;&gt;proc~dmixhv</title>
+<path fill="none" stroke="#000000" d="M110.31,-18.44C127.38,-21.16 147.29,-24.35 164.21,-27.05"/>
+<polygon fill="#000000" stroke="#000000" points="163.45,-30.47 173.88,-28.6 164.56,-23.56 163.45,-30.47"/>
+</g>
+</g>
+</svg>
+</div>          <div>
+            <a type="button" class="graph-help" data-bs-toggle="modal" href="#CalledByGraph-help-text">Help</a>
+          </div>
+          <div class="modal fade" id="CalledByGraph-help-text" tabindex="-1" role="dialog">
             <div class="modal-dialog modal-lg" role="document">
               <div class="modal-content">
                 <div class="modal-header">
@@ -871,112 +881,10 @@ implementation in a submodule of an interface in a parent module.
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-ge~5"></span>
+              <span class="anchor" id="variable-l~2"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>Ge</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Excess Gibbs energy.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-get~4"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>GeT</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Temperature derivative of excess Gibbs energy.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-get2~4"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>GeT2</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Second temperature derivative of excess Gibbs energy.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-getn~4"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>GeTn</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Mixed temperature/mole-number derivative of excess Gibbs energy.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-gen~5"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>Gen</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Mole-number gradient of excess Gibbs energy.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-gen2~5"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>Gen2</strong>(size(n),size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Mole-number Hessian of excess Gibbs energy.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-l"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
@@ -991,78 +899,10 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-b~5"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>b</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-bi~5"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>bi</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-d1"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>d1</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-d1i~2"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>d1i</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
               <span class="anchor" id="variable-dl"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
@@ -1079,7 +919,7 @@ implementation in a submodule of an interface in a parent module.
               <span class="anchor" id="variable-dl2"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
@@ -1093,15 +933,32 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dbi"></span>
+              <span class="anchor" id="variable-f~4"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>dbi</strong>(size(n))</td>
+            <td><strong>f</strong></td>
+                <td></td>
+                <td></td>
+            <td>
+                <p>Residual or scalar equation value.</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-fdi"></span>
+              real(kind=pr),
+            </td>
+              <td>public</td>
+            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>fdi</strong>(size(n))</td>
                 <td></td>
                 <td></td>
             <td>
@@ -1110,15 +967,15 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dbij"></span>
+              <span class="anchor" id="variable-fdij"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>dbij</strong>(size(n),size(n))</td>
+            <td><strong>fdij</strong>(size(n),size(n))</td>
                 <td></td>
                 <td></td>
             <td>
@@ -1127,15 +984,15 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dd1i"></span>
+              <span class="anchor" id="variable-fdit"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>dd1i</strong>(size(n))</td>
+            <td><strong>fdit</strong>(size(n))</td>
                 <td></td>
                 <td></td>
             <td>
@@ -1144,15 +1001,15 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dd1ij"></span>
+              <span class="anchor" id="variable-fdt"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>dd1ij</strong>(size(n),size(n))</td>
+            <td><strong>fdt</strong></td>
                 <td></td>
                 <td></td>
             <td>
@@ -1161,44 +1018,27 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-del1~3"></span>
+              <span class="anchor" id="variable-fdt2"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>del1</strong>(size(n))</td>
+            <td><strong>fdt2</strong></td>
                 <td></td>
                 <td></td>
             <td>
-                
+                <p>Second-order intermediate quantity used by this procedure.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-del2"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>del2</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-i~42"></span>
+              <span class="anchor" id="variable-i~36"></span>
               integer,
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
@@ -1212,10 +1052,10 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-j~28"></span>
+              <span class="anchor" id="variable-j~21"></span>
               integer,
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
@@ -1229,10 +1069,10 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-nc~23"></span>
+              <span class="anchor" id="variable-nc~34"></span>
               integer,
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
@@ -1246,10 +1086,10 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-totn"></span>
+              <span class="anchor" id="variable-totn~10"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
@@ -1294,7 +1134,7 @@ implementation in a submodule of an interface in a parent module.
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-11-18 15:31 +0000             </p>
+ on 2026-12-01 14:50 +0000             </p>
           </div>
         </div>
         <br>

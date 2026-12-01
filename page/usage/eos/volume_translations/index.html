@@ -1,0 +1,647 @@
+<!-- -*- mode: jinja2 -*- -->
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+      <meta name="description" content="Thermodynamic properties and phase equilibria with equations of state, in modern Fortran and Python. Robust algorithms for phase diagrams and an easy framework for adding new models, with analytical derivatives or automatic differentiation. Get started Fortran API Python API GitHub Try it in Colab">
+    <meta name="author" content="Federico E. Benelli" >
+    <link rel="icon" href="../../../../favicon.png">
+
+    <title>Volume translations &ndash; yaeos</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <!-- Font Awesome -->
+    <link href="../../../../css/fontawesome.min.css" rel="stylesheet">
+    <link href="../../../../css/brands.min.css" rel="stylesheet">
+    <link href="../../../../css/regular.min.css" rel="stylesheet">
+    <link href="../../../../css/solid.min.css" rel="stylesheet">
+    <link href="../../../../css/v4-font-face.min.css" rel="stylesheet">
+    <link href="../../../../css/v4-shims.min.css" rel="stylesheet">
+    <!-- MathJax -->
+    <script type="text/x-mathjax-config">
+      MathJax.Hub.Config({
+        TeX: { equationNumbers: { autoNumber: "AMS" } }
+      });
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=TeX-AMS-MML_HTMLorMML" async
+            integrity="sha256-DViIOMYdwlM/axqoGDPeUyf0urLoHMN4QACBKyB58Uw=" crossorigin="anonymous"></script>
+    <!-- Other scripts and stylesheets -->
+    <link href="../../../../css/local.css" rel="stylesheet">
+    <link href="../../../../css/pygments.css" rel="stylesheet">
+      <link href="../../../../css/user.css" rel="stylesheet">
+    <script src="../../../../js/svg-pan-zoom.min.js"></script>
+  </head>
+
+  <body>
+
+    <!-- Fixed navbar -->
+    <div class="container-fluid mb-sm-4 mb-xl-2">
+      <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
+        <div class="container">
+          <a class="navbar-brand" href="../../../../index.html">yaeos </a>
+          <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar"
+                  aria-expanded="false" aria-controls="navbar" aria-label="Toggle navigation">
+                  <span class="navbar-toggler-icon">
+          </button>
+
+          <div id="navbar" class="navbar-collapse collapse">
+            <ul class="navbar-nav">
+                <li class="nav-item"><a class="nav-link" href="../../../index.html">User documentation</a></li>
+                  <li class="nav-item">
+                    <a class="nav-link" href="../../../../lists/files.html">Source Files</a>
+                  </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/modules.html">Modules</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/procedures.html">Procedures</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/absint.html">Abstract Interfaces</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/types.html">Derived Types</a>
+                </li>
+            </ul>
+              <div class="d-flex align-items-end flex-grow-1">
+                <form action="../../../../search.html" role="search" class="ms-auto">
+                  <input type="text" class="form-control" aria-label="Search" placeholder="Search" name="q" id="tipue_search_input" autocomplete="off" required>
+                </form>
+              </div>
+          </div><!--/.nav-collapse -->
+        </div>
+      </nav>
+    </div>
+
+    <div class="container">
+  <div class="row">
+    <h1>Volume translations</h1>
+    <div class="container p-2 mb-4 bg-light border rounded-3">
+      <div class="row align-items-center justify-content-between">
+        <div class="col">
+          <ul class="list-inline" style="margin-bottom:0px; display:inline">
+          </ul>
+        </div>
+        <div class="col">
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb justify-content-end mb-0">
+                <li class="breadcrumb-item"><a href='../../../index.html'>User documentation</a></li>
+                <li class="breadcrumb-item"><a href='../../index.html'>Getting started</a></li>
+                <li class="breadcrumb-item"><a href='../index.html'>Equations of State</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Volume translations</li>
+            </ol>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+      <div class="col-3">
+        <div class="card card-body bg-light" id="sidebar-toc">
+          <ul class="nav flex-column align-items">
+            <li class="nav-item">
+              <a class="nav-link" href="../../../index.html">User documentation</a>
+            </li>
+          </ul>
+          <hr>
+          <nav class="nav nav-pills flex-column">
+              <a class="nav-link" href="../../index.html">Getting started</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../fundamentals.html">Thermodynamics essentials</a>
+              <a class="nav-link" href="../index.html">Equations of State</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../cubics/index.html">Cubics</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../cubics/alpha.html">Alpha functions</a>
+              <a class="nav-link" href="../cubics/mixing.html">Mixing Rules</a>
+
+                </nav>
+              <a class="nav-link" href="../gerg2008.html">GERG2008</a>
+              <a class="nav-link" href="../gerg2008_parameters.html">GERG2008 parameters</a>
+              <a class="nav-link" href="../pc_saft.html">PC-SAFT</a>
+              <a class="nav-link active disabled" href="index.html">Volume translations</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="constant.html">Constant volume translation</a>
+              <a class="nav-link" href="linear.html">Linear temperature-dependent volume translation</a>
+              <a class="nav-link" href="ji_lempe.html">Ji–Lempe temperature-dependent translation</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../excessmodels/index.html">Gibbs Excess Models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../excessmodels/nrtl.html">NRTL</a>
+              <a class="nav-link" href="../../excessmodels/nrtl-hv.html">NRTL-HV</a>
+              <a class="nav-link" href="../../excessmodels/uniquac.html">UNIQUAC</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/index.html">UNIFAC Models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../excessmodels/unifac_models/unifaclv.html">UNIFAC-LV</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/dortmund.html">UNIFAC-Dortmund</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/psrk.html">UNIFAC-PSRK</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../phase_equilibrium/index.html">Phase Equilibrium</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../phase_equilibrium/flash.html">Flash calculations</a>
+              <a class="nav-link" href="../../phase_equilibrium/saturation_points.html">Saturation Points</a>
+              <a class="nav-link" href="../../phase_equilibrium/envelopes.html">Phase envelopes</a>
+              <a class="nav-link" href="../../phase_equilibrium/stability.html">Stability analysis</a>
+              <a class="nav-link" href="../../phase_equilibrium/critical.html">Critical points</a>
+              <a class="nav-link" href="../../phase_equilibrium/multiphase.html">Multiphase flash</a>
+
+                </nav>
+              <a class="nav-link" href="../../newmodels/index.html">Adding your own models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../newmodels/analtical.html">Analytical derivatives</a>
+              <a class="nav-link" href="../../newmodels/autodiff.html">Automatic differentiation</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../../python-api/index.html">Python-API</a>
+              <a class="nav-link" href="../../../developer/index.html">Becoming a yaeos developer</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../../developer/architecture.html">Architecture and repository map</a>
+              <a class="nav-link" href="../../../developer/workflow.html">Developer workflow</a>
+              <a class="nav-link" href="../../../developer/fortran.html">Working in the Fortran core</a>
+              <a class="nav-link" href="../../../developer/numerics.html">Working on numerical algorithms</a>
+              <a class="nav-link" href="../../../developer/c_interface.html">C interface layer</a>
+              <a class="nav-link" href="../../../developer/python_interface.html">Python interface layer</a>
+              <a class="nav-link" href="../../../developer/testing.html">Tests and numerical validation</a>
+              <a class="nav-link" href="../../../developer/walkthrough.html">An end-to-end change</a>
+
+                </nav>
+              <a class="nav-link" href="../../../contributing/index.html">Contributing</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../../contributing/styleguide.html">Style guide</a>
+
+                </nav>
+          </nav>
+        </div>
+      </div>
+
+    <div class="col-9" id='text'>
+      <div class="toc">
+<ul>
+<li><a href="#volume-translated-models">Volume-translated models</a><ul>
+<li><a href="#volumes-amounts-and-sign-convention">Volumes, amounts and sign convention</a></li>
+<li><a href="#from-pressure-to-residual-helmholtz-energy">From pressure to residual Helmholtz energy</a></li>
+<li><a href="#helmholtz-energy-and-derivatives">Helmholtz energy and derivatives</a><ul>
+<li><a href="#energy-and-volume-derivatives">Energy and volume derivatives</a></li>
+<li><a href="#temperature-derivatives">Temperature derivatives</a></li>
+<li><a href="#mole-amount-derivatives">Mole-amount derivatives</a></li>
+</ul>
+</li>
+<li><a href="#residual-energetic-properties">Residual energetic properties</a><ul>
+<li><a href="#ideal-gas-reference-at-each-models-volume">Ideal-gas reference at each model&rsquo;s volume</a></li>
+<li><a href="#heat-capacities">Heat capacities</a></li>
+<li><a href="#ideal-gas-reference-at-the-common-pressure">Ideal-gas reference at the common pressure</a></li>
+</ul>
+</li>
+<li><a href="#equilibrium-and-limitations">Equilibrium and limitations</a></li>
+<li><a href="#references">References</a></li>
+</ul>
+</li>
+</ul>
+</div>
+<h1 id="volume-translated-models">Volume-translated models</h1>
+<p>An equation of state may describe phase equilibria well but predict liquid
+densities less accurately. A volume translation changes the volume associated
+with a state of an existing EOS and can be fitted or estimated to improve its
+volumetric predictions. The method is not limited to cubic equations; the
+transformation below applies to a residual Helmholtz model that is valid at the
+corresponding base-model volume [1].</p>
+<p>Available translations include <a href="constant.html">constant</a>,
+<a href="linear.html">linear temperature-dependent</a>, and <a href="ji_lempe.html">Ji–Lempe</a>
+component shifts. The Helmholtz
+transformation below follows Hammer&rsquo;s SINTEF memo [1].</p>
+<h2 id="volumes-amounts-and-sign-convention">Volumes, amounts and sign convention</h2>
+<p>Let <script type="math/tex">\mathbf n=(n_1,\ldots,n_m)</script> be component amounts in mol and
+<script type="math/tex">N=\sum_i n_i</script> the total amount. The physical total volume is <script type="math/tex">V</script>, in L.
+The base EOS is evaluated at a different total volume <script type="math/tex">W</script>:</p>
+<p>
+<script type="math/tex; mode=display">
+W=V+C(\mathbf n,T),\qquad V=W-C(\mathbf n,T)
+</script>
+</p>
+<p>The extensive displacement <script type="math/tex">C</script> is in L and must scale linearly when all
+amounts are multiplied by the same factor. At fixed <script type="math/tex">T</script>, <script type="math/tex">P</script>, and
+composition, a positive <script type="math/tex">C</script> makes the physical volume smaller than the
+corresponding base volume. Both <script type="math/tex">V</script> and <script type="math/tex">W</script> must lie in the physical domain
+of the transformation and the base EOS.</p>
+<p>The translation <script type="math/tex">C</script> is independent of volume and pressure in this
+formulation. It may depend on <script type="math/tex">T</script> and on the amounts. The constant model
+uses <script type="math/tex">C=\sum_i n_i c_i</script>, with fixed molar shifts <script type="math/tex">c_i</script> in L/mol.</p>
+<h2 id="from-pressure-to-residual-helmholtz-energy">From pressure to residual Helmholtz energy</h2>
+<p>At fixed <script type="math/tex">T,\mathbf n</script>, <script type="math/tex">dW=dV</script>, so the intended translated pressure is</p>
+<p>
+<script type="math/tex; mode=display">
+P_{\rm tr}(\mathbf n,V,T)=P_{\rm base}(\mathbf n,V+C,T)
+</script>
+</p>
+<p>yaeos models instead supply the extensive residual Helmholtz energy <script type="math/tex">A^r</script>
+in bar L. To obtain it from the translated pressure, use
+<script type="math/tex">P=NRT/V-(\partial A^r/\partial V)_{T,\mathbf n}</script> and choose the
+usual residual reference <script type="math/tex">A^r\to 0</script> as the volume tends to infinity.
+Following Hammer [1, section 2], integration at fixed <script type="math/tex">T,\mathbf n</script> gives</p>
+<p>
+<script type="math/tex; mode=display">
+A^r_{\rm tr}(\mathbf n,V,T)
+=\int_V^\infty
+ \left[P_{\rm base}(\mathbf n,v+C,T)-\frac{NRT}{v}\right]\,dv
+</script>
+</p>
+<p>Here <script type="math/tex">v</script> is a dummy physical volume. Since <script type="math/tex">C(\mathbf n,T)</script> is
+independent of volume, it is constant along this integration path. Add and
+subtract the ideal-gas pressure at the corresponding base volume <script type="math/tex">v+C</script>:</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+A^r_{\rm tr}
+={}&\int_V^\infty
+ \left[P_{\rm base}(\mathbf n,v+C,T)-\frac{NRT}{v+C}\right]\,dv\\
+&+NRT\int_V^\infty\left(\frac{1}{v+C}-\frac{1}{v}\right)\,dv
+\end{aligned}
+</script>
+</p>
+<p>For the first integral, the change of variable <script type="math/tex">w=v+C</script> gives <script type="math/tex">dw=dv</script>
+and changes the lower limit to <script type="math/tex">W=V+C</script>. Therefore it is the base residual
+energy <script type="math/tex">A^r_{\rm base}(\mathbf n,W,T)</script>, with its own ideal-gas reference
+at <script type="math/tex">W</script>. The second integral corrects that reference to the <strong>physical</strong>
+volume <script type="math/tex">V</script>:</p>
+<p>
+<script type="math/tex; mode=display">
+NRT\int_V^\infty\left(\frac{1}{v+C}-\frac{1}{v}\right)\,dv
+=NRT\ln\!\left(\frac{V}{W}\right)
+</script>
+</p>
+<p>Thus, for positive physical and base volumes and a valid integration path,</p>
+<p>
+<script type="math/tex; mode=display">
+\boxed{A^r_{\rm tr}(\mathbf n,V,T)=
+A^r_{\rm base}(\mathbf n,W,T)+NRT\ln\!\left(\frac{V}{W}\right)}
+</script>
+</p>
+<p>The logarithm is essential: substituting <script type="math/tex">W</script> into the base residual energy
+alone would leave the ideal reference at the wrong volume. Differentiating
+the expression above and using
+<script type="math/tex">P=NRT/V-\partial A^r/\partial V</script> recovers the intended pressure.
+When <script type="math/tex">C=0</script>, the translated model reduces to the base model.</p>
+<p><a href="../../../../type/volumetranslatedmodel.html">VolumeTranslatedModel</a> implements this transformation and extends
+<a href="../../../../type/armodel.html">ArModel</a>. A concrete translation supplies <script type="math/tex">C</script> and its derivatives; the
+inherited methods then provide pressure, fugacity coefficients, volume and
+residual caloric properties. At fixed <script type="math/tex">P,T,\mathbf n</script>, its <code>volume</code> method
+delegates to the base model&rsquo;s solver and subtracts <script type="math/tex">C</script>. It does not perform
+an independent search for another translated root.</p>
+<h2 id="helmholtz-energy-and-derivatives">Helmholtz energy and derivatives</h2>
+<p>The equations below give the <strong>extensive residual energy</strong> and all its
+derivatives implemented by <code>VolumeTranslatedModel</code>. They follow the
+transformation described in Hammer&rsquo;s memo [1, sections 2 and 4], but use
+<script type="math/tex">A^r</script> in bar L rather than the memo&rsquo;s reduced energy <script type="math/tex">A^r/(RT)</script>.</p>
+<p>Throughout, <script type="math/tex">W=V+C(\mathbf n,T)</script>, <script type="math/tex">N=\sum_i n_i</script>, and every
+<script type="math/tex">A^r_{\rm base}</script> and its partial derivatives are evaluated at
+<script type="math/tex">(\mathbf n,W,T)</script>. A derivative of the base model with respect to <script type="math/tex">T</script>
+or <script type="math/tex">n_i</script> holds its volume argument <script type="math/tex">W</script> fixed; derivatives of the
+translated model hold its physical volume <script type="math/tex">V</script> fixed. All other independent
+variables are held fixed in each partial derivative. The amounts <script type="math/tex">n_i</script> are
+independent mole amounts, not normalized mole fractions.</p>
+<h3 id="energy-and-volume-derivatives">Energy and volume derivatives</h3>
+<p>
+<script type="math/tex; mode=display">
+A^r_{\rm tr}=A^r_{\rm base}+NRT\ln\!\left(\frac{V}{W}\right)
+</script>
+</p>
+<p>
+<script type="math/tex; mode=display">
+\frac{\partial A^r_{\rm tr}}{\partial V}
+=\frac{\partial A^r_{\rm base}}{\partial W}
++NRT\left(\frac{1}{V}-\frac{1}{W}\right)
+</script>
+</p>
+<p>
+<script type="math/tex; mode=display">
+\frac{\partial^2 A^r_{\rm tr}}{\partial V^2}
+=\frac{\partial^2 A^r_{\rm base}}{\partial W^2}
+-NRT\left(\frac{1}{V}-\frac{1}{W}\right)
+       \left(\frac{1}{V}+\frac{1}{W}\right)
+</script>
+</p>
+<h3 id="temperature-derivatives">Temperature derivatives</h3>
+<p>
+<script type="math/tex; mode=display">
+\frac{\partial A^r_{\rm tr}}{\partial T}
+=\frac{\partial A^r_{\rm base}}{\partial T}
++\left(\frac{\partial A^r_{\rm base}}{\partial W}-\frac{NRT}{W}\right)
+ \frac{\partial C}{\partial T}
++NR\ln\!\left(\frac{V}{W}\right)
+</script>
+</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\frac{\partial^2 A^r_{\rm tr}}{\partial T\,\partial V}
+={}&\frac{\partial^2 A^r_{\rm base}}{\partial T\,\partial W}
++NR\left(\frac{1}{V}-\frac{1}{W}\right)\\
+&+\left(\frac{\partial^2 A^r_{\rm base}}{\partial W^2}
+       +\frac{NRT}{W^2}\right)\frac{\partial C}{\partial T}
+\end{aligned}
+</script>
+</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\frac{\partial^2 A^r_{\rm tr}}{\partial T^2}
+={}&\frac{\partial^2 A^r_{\rm base}}{\partial T^2}
++2\left(\frac{\partial^2 A^r_{\rm base}}{\partial T\,\partial W}
+        -\frac{NR}{W}\right)\frac{\partial C}{\partial T}\\
+&+\left(\frac{\partial^2 A^r_{\rm base}}{\partial W^2}
+        +\frac{NRT}{W^2}\right)
+  \left(\frac{\partial C}{\partial T}\right)^2\\
+&+\left(\frac{\partial A^r_{\rm base}}{\partial W}
+        -\frac{NRT}{W}\right)\frac{\partial^2 C}{\partial T^2}
+\end{aligned}
+</script>
+</p>
+<h3 id="mole-amount-derivatives">Mole-amount derivatives</h3>
+<p>
+<script type="math/tex; mode=display">
+\frac{\partial A^r_{\rm tr}}{\partial n_i}
+=\frac{\partial A^r_{\rm base}}{\partial n_i}
++\left(\frac{\partial A^r_{\rm base}}{\partial W}-\frac{NRT}{W}\right)
+ \frac{\partial C}{\partial n_i}
++RT\ln\!\left(\frac{V}{W}\right)
+</script>
+</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\frac{\partial^2 A^r_{\rm tr}}{\partial V\,\partial n_i}
+={}&\frac{\partial^2 A^r_{\rm base}}{\partial W\,\partial n_i}
++RT\left(\frac{1}{V}-\frac{1}{W}\right)\\
+&+\left(\frac{\partial^2 A^r_{\rm base}}{\partial W^2}
+        +\frac{NRT}{W^2}\right)\frac{\partial C}{\partial n_i}
+\end{aligned}
+</script>
+</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\frac{\partial^2 A^r_{\rm tr}}{\partial T\,\partial n_i}
+={}&\frac{\partial^2 A^r_{\rm base}}{\partial T\,\partial n_i}
++\left(\frac{\partial^2 A^r_{\rm base}}{\partial T\,\partial W}
+        -\frac{NR}{W}\right)\frac{\partial C}{\partial n_i}\\
+&+\left(\frac{\partial^2 A^r_{\rm base}}{\partial W\,\partial n_i}
+        -\frac{RT}{W}\right)\frac{\partial C}{\partial T}\\
+&+\left(\frac{\partial^2 A^r_{\rm base}}{\partial W^2}
+        +\frac{NRT}{W^2}\right)
+  \frac{\partial C}{\partial T}\frac{\partial C}{\partial n_i}\\
+&+\left(\frac{\partial A^r_{\rm base}}{\partial W}
+        -\frac{NRT}{W}\right)
+  \frac{\partial^2 C}{\partial T\,\partial n_i}
++R\ln\!\left(\frac{V}{W}\right)
+\end{aligned}
+</script>
+</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\frac{\partial^2 A^r_{\rm tr}}{\partial n_i\,\partial n_j}
+={}&\frac{\partial^2 A^r_{\rm base}}{\partial n_i\,\partial n_j}\\
+&+\left(\frac{\partial^2 A^r_{\rm base}}{\partial W\,\partial n_i}
+        -\frac{RT}{W}\right)\frac{\partial C}{\partial n_j}\\
+&+\left(\frac{\partial^2 A^r_{\rm base}}{\partial W\,\partial n_j}
+        -\frac{RT}{W}\right)\frac{\partial C}{\partial n_i}\\
+&+\left(\frac{\partial^2 A^r_{\rm base}}{\partial W^2}
+        +\frac{NRT}{W^2}\right)
+  \frac{\partial C}{\partial n_i}\frac{\partial C}{\partial n_j}\\
+&+\left(\frac{\partial A^r_{\rm base}}{\partial W}
+        -\frac{NRT}{W}\right)
+  \frac{\partial^2 C}{\partial n_i\,\partial n_j}
+\end{aligned}
+</script>
+</p>
+<p>The derivatives of <script type="math/tex">C</script> are supplied by the concrete translation model.
+The volume derivatives contain no <script type="math/tex">\partial C/\partial V</script> terms because
+this interface requires <script type="math/tex">C</script> to be independent of volume.</p>
+<h2 id="residual-energetic-properties">Residual energetic properties</h2>
+<p>The <a href="../index.html">residual-property definitions</a> express each property in
+terms of <script type="math/tex">A^r</script> and its derivatives. Substituting the translated derivatives
+above gives <strong>the base property plus a translation contribution</strong>.
+In every comparison below, the translated model is evaluated at
+<script type="math/tex">(\mathbf n,V,T)</script> and the base model at <script type="math/tex">(\mathbf n,W,T)</script>, with
+<script type="math/tex">W=V+C</script>. These corresponding states have the same pressure:</p>
+<p>
+<script type="math/tex; mode=display">
+P=\frac{NRT}{W}-\frac{\partial A^r_{\rm base}}{\partial W}
+</script>
+</p>
+<p>All base temperature derivatives hold <script type="math/tex">W</script> fixed, and derivatives of <script type="math/tex">C</script>
+hold <script type="math/tex">\mathbf n</script> fixed. Energies are extensive, in bar L; entropy and heat
+capacities are in bar L/K.</p>
+<h3 id="ideal-gas-reference-at-each-models-volume">Ideal-gas reference at each model&rsquo;s volume</h3>
+<p>First use the <code>_vt</code> convention: the ideal reference is at <script type="math/tex">V</script> for the
+translated model and at <script type="math/tex">W</script> for the base model. The defining identities are</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+S^r&=-\frac{\partial A^r}{\partial T}\\
+U^r&=A^r-T\frac{\partial A^r}{\partial T}\\
+G^r&=A^r-V\frac{\partial A^r}{\partial V}\\
+H^r&=A^r-T\frac{\partial A^r}{\partial T}
+          -V\frac{\partial A^r}{\partial V}
+\end{aligned}
+</script>
+</p>
+<p>For the base model, replace <script type="math/tex">V</script> by <script type="math/tex">W</script> in these identities. For example,
+subtracting the two Gibbs expressions gives</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+G^r_{\rm tr}-G^r_{\rm base}
+&=NRT\ln\!\left(\frac{V}{W}\right)
+  +C\left(\frac{\partial A^r_{\rm base}}{\partial W}
+                  -\frac{NRT}{W}\right)\\
+&=NRT\ln\!\left(\frac{V}{W}\right)-PC
+\end{aligned}
+</script>
+</p>
+<p>The resulting corrections are</p>
+<p>
+<script type="math/tex; mode=display">
+\boxed{
+\begin{aligned}
+A^r_{\rm tr}&=A^r_{\rm base}+NRT\ln\!\left(\frac{V}{W}\right)\\
+G^r_{\rm tr}&=G^r_{\rm base}-PC+NRT\ln\!\left(\frac{V}{W}\right)\\
+S^r_{\rm tr}&=S^r_{\rm base}
+             +P\frac{\partial C}{\partial T}
+             -NR\ln\!\left(\frac{V}{W}\right)\\
+U^r_{\rm tr}&=U^r_{\rm base}
+             +TP\frac{\partial C}{\partial T}\\
+H^r_{\rm tr}&=H^r_{\rm base}
+             -P\left(C-T\frac{\partial C}{\partial T}\right)
+\end{aligned}
+}
+</script>
+</p>
+<p>Thus the first volume derivative of the base Helmholtz energy enters only
+through <script type="math/tex">P</script>. No new base derivatives are needed for these five properties.</p>
+<h3 id="heat-capacities">Heat capacities</h3>
+<p>For <script type="math/tex">C_V^r=-T\,\partial^2 A^r/\partial T^2</script>, direct substitution gives</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+C^r_{V,\rm tr}=C^r_{V,\rm base}
+&-2T\left(\frac{\partial^2 A^r_{\rm base}}{\partial T\,\partial W}
+                      -\frac{NR}{W}\right)\frac{\partial C}{\partial T}\\
+&-T\left(\frac{\partial^2 A^r_{\rm base}}{\partial W^2}
+                      +\frac{NRT}{W^2}\right)
+                    \left(\frac{\partial C}{\partial T}\right)^2\\
+&+TP\frac{\partial^2 C}{\partial T^2}
+\end{aligned}
+</script>
+</p>
+<p>Equivalently, using the base pressure derivatives,</p>
+<p>
+<script type="math/tex; mode=display">
+\boxed{
+C^r_{V,\rm tr}=C^r_{V,\rm base}
++2T\left(\frac{\partial P_{\rm base}}{\partial T}\right)_{W,\mathbf n}
+       \frac{\partial C}{\partial T}
++T\left(\frac{\partial P_{\rm base}}{\partial W}\right)_{T,\mathbf n}
+       \left(\frac{\partial C}{\partial T}\right)^2
++TP\frac{\partial^2 C}{\partial T^2}
+}
+</script>
+</p>
+<p>The constant-pressure identity is</p>
+<p>
+<script type="math/tex; mode=display">
+C_P^r=C_V^r
+-T\frac{\left[(\partial P/\partial T)_{V,\mathbf n}\right]^2}
+        {(\partial P/\partial V)_{T,\mathbf n}}-NR
+</script>
+</p>
+<p>Since <script type="math/tex">P_{\rm tr}(\mathbf n,V,T)=P_{\rm base}(\mathbf n,W,T)</script>,</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\left(\frac{\partial P_{\rm tr}}{\partial V}\right)_{T,\mathbf n}
+&=\left(\frac{\partial P_{\rm base}}{\partial W}\right)_{T,\mathbf n}\\
+\left(\frac{\partial P_{\rm tr}}{\partial T}\right)_{V,\mathbf n}
+&=\left(\frac{\partial P_{\rm base}}{\partial T}\right)_{W,\mathbf n}
++\left(\frac{\partial P_{\rm base}}{\partial W}\right)_{T,\mathbf n}
+  \frac{\partial C}{\partial T}
+\end{aligned}
+</script>
+</p>
+<p>Substitution cancels both terms containing <script type="math/tex">\partial C/\partial T</script>,
+leaving</p>
+<p>
+<script type="math/tex; mode=display">
+\boxed{C^r_{P,\rm tr}=C^r_{P,\rm base}
+                         +TP\frac{\partial^2 C}{\partial T^2}}
+</script>
+</p>
+<p>These heat capacities describe a smooth homogeneous branch where the
+constant-pressure derivatives exist.</p>
+<h3 id="ideal-gas-reference-at-the-common-pressure">Ideal-gas reference at the common pressure</h3>
+<p>The <code>_pt</code> convention uses the same ideal-gas reference for both models.
+At corresponding states, <script type="math/tex">Z_{\rm tr}/Z_{\rm base}=V/W</script>. Applying:</p>
+<p>
+<script type="math/tex; mode=display">A^r_{PT}=A^r_{VT}-NRT\ln Z</script>
+</p>
+<p>
+<script type="math/tex; mode=display">G^r_{PT}=G^r_{VT}-NRT\ln Z</script>
+</p>
+<p>
+<script type="math/tex; mode=display">S^r_{PT}=S^r_{VT}+NR\ln Z</script>
+</p>
+<p>cancels the logarithmic terms:</p>
+<p>
+<script type="math/tex; mode=display">
+\boxed{
+\begin{aligned}
+A^r_{{\rm tr},PT}&=A^r_{{\rm base},PT}\\
+G^r_{{\rm tr},PT}&=G^r_{{\rm base},PT}-PC\\
+S^r_{{\rm tr},PT}&=S^r_{{\rm base},PT}
+                            +P\frac{\partial C}{\partial T}
+\end{aligned}
+}
+</script>
+</p>
+<p>The corrections to <script type="math/tex">U^r</script>, <script type="math/tex">H^r</script>, <script type="math/tex">C_V^r</script>, and <script type="math/tex">C_P^r</script> are the same
+under either reference convention.</p>
+<p>For a <strong>constant translation</strong>, <script type="math/tex">\partial C/\partial T=0</script>: <script type="math/tex">U^r</script>,
+<script type="math/tex">C_V^r</script>, and <script type="math/tex">C_P^r</script> are preserved, while <script type="math/tex">H^r</script> changes by <script type="math/tex">-PC</script>.
+For a <strong>linear temperature-dependent translation</strong>,
+<script type="math/tex">C=\sum_i n_i(a_i+b_iT)</script>: <script type="math/tex">C_P^r</script> is still preserved because
+<script type="math/tex">\partial^2 C/\partial T^2=0</script>, and
+<script type="math/tex">H^r_{\rm tr}=H^r_{\rm base}-P\sum_i n_i a_i</script>.
+Neither statement implies equality at the same numerical volume: the
+comparison always uses <script type="math/tex">V</script> and <script type="math/tex">W=V+C</script>.</p>
+<h2 id="equilibrium-and-limitations">Equilibrium and limitations</h2>
+<p>For the <strong>linear</strong> rule <script type="math/tex">C=\sum_i n_i c_i</script>, all phases at a common
+<script type="math/tex">T,P</script> receive the same component-specific fugacity correction
+<script type="math/tex">\ln\phi_{i,\rm tr}=\ln\phi_{i,\rm base}-Pc_i/(RT)</script>. It cancels in
+isofugacity equations, so corresponding equilibrium compositions and
+conditions at fixed <script type="math/tex">T,P</script> are unchanged when the required roots are
+physically admissible [2, 3]. This is not a general claim for nonlinear
+composition-dependent translations [3], and translated phase volumes do
+change.</p>
+<p>The parameterization and its range matter. Constant shifts cannot in general
+remove the near-critical density discrepancy [2]. Temperature-dependent
+translations can alter caloric properties and may cause unphysical behavior,
+including crossing isotherms and negative heat capacities, for some
+parameterizations and conditions [4].</p>
+<h2 id="references">References</h2>
+<ol>
+<li>M. Hammer, <em>Volume shift for generic EOS</em>, SINTEF Energy Research memo,
+   15 June 2021, sections 2 and 4. See also
+   <a href="https://github.com/thermotools/thermopack">SINTEF - Thermopack</a>.</li>
+<li>A. Péneloux, E. Rauzy, R. Fréze, “A consistent correction for
+   Redlich-Kwong-Soave volumes,” <em>Fluid Phase Equilibria</em> 8 (1982), 7–23.
+   <a href="https://doi.org/10.1016/0378-3812(82)80002-2">doi:10.1016/0378-3812(82)80002-2</a>.</li>
+<li>R. Privat, J.-N. Jaubert, Y. Le Guennec, “ncorporation of a volume
+   translation in an equation of state for fluid mixtures: which combining
+   rule? which effect on properties of mixing?” <em>Fluid Phase Equilibria</em> 427
+   (2016), 414–420.
+   <a href="https://doi.org/10.1016/j.fluid.2016.07.035">doi:10.1016/j.fluid.2016.07.035</a>.</li>
+<li>J. Ahlers, J. Gmehling, “Development of an universal group contribution
+   equation of state I,” <em>Fluid Phase Equilibria</em> 191 (2001), 177–188,
+   especially sections 2–3.</li>
+</ol>
+    </div>
+  </div>
+      <hr>
+    </div> <!-- /container -->
+    <footer>
+      <div class="container">
+        <div class="row justify-content-between">
+          <div class="col">
+            <p>
+              yaeos
+ was developed by Federico E. Benelli<br>              &copy; 2026 MPL
+</p>
+          </div>
+          <div class="col">
+            <p class="text-end">
+              Documentation generated by
+              <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
+ on 2026-12-01 14:50 +0000             </p>
+          </div>
+        </div>
+        <br>
+      </div> <!-- /container -->
+    </footer>
+  </body>
+</html>

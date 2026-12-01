@@ -94,20 +94,20 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 0.1% of total for procedures.">22 statements</a>
+                 title=" 0.1% of total for procedures.">28 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
               <i class="fa fa-code"></i>
-              <a href="../src/phase_envelopes_pt_3ph.f90"> Source File</a>
+              <a href="../src/phase_envelopes_pt_mp.f90"> Source File</a>
             </li>
         </ul>
       </div>
       <div class="col">
         <nav aria-label="breadcrumb">
           <ol class="breadcrumb justify-content-end mb-0">
-                <li class="breadcrumb-item"><a href='../sourcefile/phase_envelopes_pt_3ph.f90.html'>phase_envelopes_pt_3ph.f90</a></li>
-                <li class="breadcrumb-item"><a href='../module/yaeos__equilibria_boundaries_phase_envelopes_pt3.html'>yaeos__equilibria_boundaries_phase_envelopes_pt3</a></li>
+                <li class="breadcrumb-item"><a href='../sourcefile/phase_envelopes_pt_mp.f90.html'>phase_envelopes_pt_mp.f90</a></li>
+                <li class="breadcrumb-item"><a href='../module/yaeos__equilibria_boundaries_phase_envelopes_mp.html'>yaeos__equilibria_boundaries_phase_envelopes_mp</a></li>
             <li class="breadcrumb-item active" aria-current="page">get_values_from_X</li>
           </ol>
         </nav>
@@ -136,9 +136,10 @@
       </a>
       <div id="vars-0" class="collapse">
         <div class="list-group list-group-flush">
-            <a class="list-group-item" href="../proc/get_values_from_x~4.html#variable-kx">Kx</a>
-            <a class="list-group-item" href="../proc/get_values_from_x~4.html#variable-ky">Ky</a>
-            <a class="list-group-item" href="../proc/get_values_from_x~4.html#variable-nc~58">nc</a>
+            <a class="list-group-item" href="../proc/get_values_from_x~4.html#variable-i~124">i</a>
+            <a class="list-group-item" href="../proc/get_values_from_x~4.html#variable-lb~18">lb</a>
+            <a class="list-group-item" href="../proc/get_values_from_x~4.html#variable-nc~110">nc</a>
+            <a class="list-group-item" href="../proc/get_values_from_x~4.html#variable-ub~18">ub</a>
         </div>
       </div>
     </div>
@@ -168,17 +169,15 @@
     </div>
     
     <div class="col-md-9" id='text'>
-    <h2>public  subroutine get_values_from_X(z, Xvars, x, y, w, P, T, beta)  
+    <h2>private  subroutine get_values_from_X(X, np, z, beta_w, x_l, w, betas, P, T)  
 </h2>
     
 
     <h1 id="get_values_from_x">get_values_from_X</h1>
-<h1 id="description">Description</h1>
-<p>Decode logarithmic equilibrium variables into phase states.
-The unknown vector stores <code>log(Kx)</code>, <code>log(Ky)</code>, <code>log(P)</code>, <code>log(T)</code>,
-and <code>beta</code>; phase compositions are reconstructed with the material
-balance.</p>
+<p>Extract the values of the variables from the vector X.</p>
 
+    <h3>Type Bound</h3>
+    <p><a href='../type/ptenvelmp.html'>PTEnvelMP</a></p>
 
     <h3>Arguments</h3>
         <table class="table table-striped varlist">
@@ -193,7 +192,37 @@ balance.</p>
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-z~39"></span>
+              <span class="anchor" id="variable-x~57"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>X</strong>(:)</td>
+            <td>
+                <p>Vector of variables.</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-np~28"></span>
+              integer,
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>np</strong></td>
+            <td>
+                <p>Number of main phases.</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-z~58"></span>
               real(kind=pr),
             </td>
 <td>intent(in)</td>
@@ -203,12 +232,12 @@ balance.</p>
             <td>::</td>
             <td><strong>z</strong>(:)</td>
             <td>
-                <p>Overall feed composition.</p>
+                <p>Mixture composition.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-xvars~2"></span>
+              <span class="anchor" id="variable-beta_w~16"></span>
               real(kind=pr),
             </td>
 <td>intent(in)</td>
@@ -216,14 +245,14 @@ balance.</p>
               
             </td>
             <td>::</td>
-            <td><strong>Xvars</strong>(size(z)*2+3)</td>
+            <td><strong>beta_w</strong></td>
             <td>
-                <p>Packed continuation unknowns.</p>
+                <p>Fraction of the reference phase.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-x~20"></span>
+              <span class="anchor" id="variable-x_l~18"></span>
               real(kind=pr),
             </td>
 <td>intent(out)</td>
@@ -231,29 +260,14 @@ balance.</p>
               
             </td>
             <td>::</td>
-            <td><strong>x</strong>(size(z))</td>
+            <td><strong>x_l</strong>(np,size(z))</td>
             <td>
-                <p>Reconstructed phase-x composition.</p>
+                <p>Mole fractions of the main phases.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-y~18"></span>
-              real(kind=pr),
-            </td>
-<td>intent(out)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>y</strong>(size(z))</td>
-            <td>
-                <p>Reconstructed phase-y composition.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-w~24"></span>
+              <span class="anchor" id="variable-w~37"></span>
               real(kind=pr),
             </td>
 <td>intent(out)</td>
@@ -263,12 +277,27 @@ balance.</p>
             <td>::</td>
             <td><strong>w</strong>(size(z))</td>
             <td>
-                <p>Reconstructed reference-phase composition.</p>
+                <p>Mole fractions of the incipient phase.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-p~43"></span>
+              <span class="anchor" id="variable-betas~18"></span>
+              real(kind=pr),
+            </td>
+<td>intent(out)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>betas</strong>(np)</td>
+            <td>
+                <p>Fractions of the main phases.</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-p~77"></span>
               real(kind=pr),
             </td>
 <td>intent(out)</td>
@@ -283,7 +312,7 @@ balance.</p>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-t~54"></span>
+              <span class="anchor" id="variable-t~122"></span>
               real(kind=pr),
             </td>
 <td>intent(out)</td>
@@ -294,21 +323,6 @@ balance.</p>
             <td><strong>T</strong></td>
             <td>
                 <p>Temperature [K].</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-beta~8"></span>
-              real(kind=pr),
-            </td>
-<td>intent(out)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>beta</strong></td>
-            <td>
-                <p>Phase-split parameter from the unknown vector.</p>
             </td>
         </tr>
     </tbody>
@@ -326,35 +340,90 @@ balance.</p>
 <!-- Generated by graphviz version 14.1.2 (0)
  -->
 <!-- Title: proc~~get_values_from_x~4~~CalledByGraph Pages: 1 -->
-<svg id="procget_values_from_x4CalledByGraph" width="258pt" height="32pt"
- viewBox="0.00 0.00 258.00 32.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="proc~~get_values_from_x~4~~CalledByGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 28.27)">
+<svg id="procget_values_from_x4CalledByGraph" width="641pt" height="48pt"
+ viewBox="0.00 0.00 641.00 48.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="proc~~get_values_from_x~4~~CalledByGraph" class="graph" transform="scale(0.913978 0.913978) rotate(0) translate(4 48.27)">
 <title>proc~~get_values_from_x~4~~CalledByGraph</title>
-<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 253.54,-28.27 253.54,4 -4,4"/>
+<polygon fill="white" stroke="none" points="-4,4 -4,-48.27 697.33,-48.27 697.33,4 -4,4"/>
 <!-- proc~get_values_from_x~4 -->
 <g id="proc~~get_values_from_x~4~~CalledByGraph_node1" class="node">
 <title>proc~get_values_from_x~4</title>
-<polygon fill="none" stroke="black" points="249.54,-24.27 138.27,-24.27 138.27,0 249.54,0 249.54,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="193.9" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">get_values_from_X</text>
+<polygon fill="none" stroke="black" points="693.33,-44.27 515.31,-44.27 515.31,-20 693.33,-20 693.33,-44.27"/>
+<text xml:space="preserve" text-anchor="middle" x="604.32" y="-28.53" font-family="Helvetica,sans-Serif" font-size="10.50">PTEnvelMP%get_values_from_X</text>
 </g>
-<!-- proc~pt_envelope_3ph -->
+<!-- proc~pt_envelope -->
 <g id="proc~~get_values_from_x~4~~CalledByGraph_node2" class="node">
-<title>proc~pt_envelope_3ph</title>
-<g id="a_proc~~get_values_from_x~4~~CalledByGraph_node2"><a xlink:href="../proc/pt_envelope_3ph.html" xlink:title="pt_envelope_3ph">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="102.27,-24.27 0,-24.27 0,0 102.27,0 102.27,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="51.13" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">pt_envelope_3ph</text>
+<title>proc~pt_envelope</title>
+<g id="a_proc~~get_values_from_x~4~~CalledByGraph_node2"><a xlink:href="../proc/pt_envelope.html" xlink:title="pt_envelope">
+<polygon fill="#d94e8f" stroke="#d94e8f" points="305.04,-44.27 228.27,-44.27 228.27,-20 305.04,-20 305.04,-44.27"/>
+<text xml:space="preserve" text-anchor="middle" x="266.65" y="-28.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">pt_envelope</text>
 </a>
 </g>
 </g>
-<!-- proc~pt_envelope_3ph&#45;&gt;proc~get_values_from_x~4 -->
+<!-- proc~pt_envelope&#45;&gt;proc~get_values_from_x~4 -->
 <g id="proc~~get_values_from_x~4~~CalledByGraph_edge1" class="edge">
-<title>proc~pt_envelope_3ph&#45;&gt;proc~get_values_from_x~4</title>
-<path fill="none" stroke="#000000" d="M102.56,-12.13C110.39,-12.13 118.58,-12.13 126.69,-12.13"/>
-<polygon fill="#000000" stroke="#000000" points="126.55,-15.64 136.55,-12.14 126.55,-8.64 126.55,-15.64"/>
+<title>proc~pt_envelope&#45;&gt;proc~get_values_from_x~4</title>
+<path fill="none" stroke="#000000" d="M305.36,-32.75C316.82,-32.91 329.45,-33.06 341.04,-33.13 394.79,-33.5 454.75,-33.32 503.75,-33.01"/>
+<polygon fill="#000000" stroke="#000000" points="503.5,-36.51 513.48,-32.95 503.46,-29.51 503.5,-36.51"/>
+</g>
+<!-- proc~solve_point~6 -->
+<g id="proc~~get_values_from_x~4~~CalledByGraph_node3" class="node">
+<title>proc~solve_point~6</title>
+<g id="a_proc~~get_values_from_x~4~~CalledByGraph_node3"><a xlink:href="../proc/solve_point~6.html" xlink:title="PTEnvelMP%solve_point">
+<polygon fill="#d9534f" stroke="#d9534f" points="479.31,-24.27 341.04,-24.27 341.04,0 479.31,0 479.31,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="410.18" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">PTEnvelMP%solve_point</text>
+</a>
+</g>
+</g>
+<!-- proc~pt_envelope&#45;&gt;proc~solve_point~6 -->
+<g id="proc~~get_values_from_x~4~~CalledByGraph_edge4" class="edge">
+<title>proc~pt_envelope&#45;&gt;proc~solve_point~6</title>
+<path fill="none" stroke="#000000" d="M305.21,-26.83C312.84,-25.75 321.13,-24.58 329.6,-23.38"/>
+<polygon fill="#000000" stroke="#000000" points="329.88,-26.88 339.29,-22.01 328.9,-19.95 329.88,-26.88"/>
+</g>
+<!-- proc~solve_point~6&#45;&gt;proc~get_values_from_x~4 -->
+<g id="proc~~get_values_from_x~4~~CalledByGraph_edge2" class="edge">
+<title>proc~solve_point~6&#45;&gt;proc~get_values_from_x~4</title>
+<path fill="none" stroke="#000000" d="M479.73,-19.27C487.49,-20.08 495.52,-20.91 503.58,-21.75"/>
+<polygon fill="#000000" stroke="#000000" points="503.17,-25.23 513.47,-22.78 503.89,-18.27 503.17,-25.23"/>
+</g>
+<!-- proc~pt_envelope_2ph -->
+<g id="proc~~get_values_from_x~4~~CalledByGraph_node4" class="node">
+<title>proc~pt_envelope_2ph</title>
+<g id="a_proc~~get_values_from_x~4~~CalledByGraph_node4"><a xlink:href="../proc/pt_envelope_2ph.html" xlink:title="pt_envelope_2ph">
+<polygon fill="#d94e8f" stroke="#d94e8f" points="192.27,-44.27 90,-44.27 90,-20 192.27,-20 192.27,-44.27"/>
+<text xml:space="preserve" text-anchor="middle" x="141.13" y="-28.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">pt_envelope_2ph</text>
+</a>
+</g>
+</g>
+<!-- proc~pt_envelope_2ph&#45;&gt;proc~pt_envelope -->
+<g id="proc~~get_values_from_x~4~~CalledByGraph_edge3" class="edge">
+<title>proc~pt_envelope_2ph&#45;&gt;proc~pt_envelope</title>
+<path fill="none" stroke="#000000" d="M192.73,-32.13C200.52,-32.13 208.55,-32.13 216.31,-32.13"/>
+<polygon fill="#000000" stroke="#000000" points="216.29,-35.64 226.29,-32.14 216.29,-28.64 216.29,-35.64"/>
+</g>
+<!-- proc~find_hpl -->
+<g id="proc~~get_values_from_x~4~~CalledByGraph_node5" class="node">
+<title>proc~find_hpl</title>
+<g id="a_proc~~get_values_from_x~4~~CalledByGraph_node5"><a xlink:href="../proc/find_hpl.html" xlink:title="find_hpl">
+<polygon fill="#d94e8f" stroke="#d94e8f" points="54,-44.27 0,-44.27 0,-20 54,-20 54,-44.27"/>
+<text xml:space="preserve" text-anchor="middle" x="27" y="-28.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">find_hpl</text>
+</a>
+</g>
+</g>
+<!-- proc~find_hpl&#45;&gt;proc~pt_envelope_2ph -->
+<g id="proc~~get_values_from_x~4~~CalledByGraph_edge5" class="edge">
+<title>proc~find_hpl&#45;&gt;proc~pt_envelope_2ph</title>
+<path fill="none" stroke="#000000" d="M54.29,-32.13C61.67,-32.13 70.02,-32.13 78.55,-32.13"/>
+<polygon fill="#000000" stroke="#000000" points="78.27,-35.64 88.27,-32.14 78.27,-28.64 78.27,-35.64"/>
 </g>
 </g>
 </svg>
-</div>          <div>
+</div>                <script>
+                  var panprocget_values_from_x4CalledByGraph = svgPanZoom('#procget_values_from_x4CalledByGraph',
+                    {zoomEnabled: true, controlIconsEnabled: true, fit: true, center: true,}
+                  );
+                </script>          <div>
             <a type="button" class="graph-help" data-bs-toggle="modal" href="#CalledByGraph-help-text">Help</a>
           </div>
           <div class="modal fade" id="CalledByGraph-help-text" tabindex="-1" role="dialog">
@@ -450,41 +519,41 @@ implementation in a submodule of an interface in a parent module.
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-kx"></span>
-              real(kind=pr),
+              <span class="anchor" id="variable-i~124"></span>
+              integer,
             </td>
               <td>private</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>Kx</strong>((Size(Xvars)-3)/2)</td>
+            <td><strong>i</strong></td>
                 <td></td>
                 <td></td>
             <td>
-                
+                <p>Loop index.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-ky"></span>
-              real(kind=pr),
+              <span class="anchor" id="variable-lb~18"></span>
+              integer,
             </td>
               <td>private</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>Ky</strong>((Size(Xvars)-3)/2)</td>
+            <td><strong>lb</strong></td>
                 <td></td>
                 <td></td>
             <td>
-                
+                <p>Lower bound of each phase.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-nc~58"></span>
+              <span class="anchor" id="variable-nc~110"></span>
               integer,
             </td>
               <td>private</td>
@@ -497,6 +566,23 @@ implementation in a submodule of an interface in a parent module.
                 <td></td>
             <td>
                 <p>Number of components.</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-ub~18"></span>
+              integer,
+            </td>
+              <td>private</td>
+            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>ub</strong></td>
+                <td></td>
+                <td></td>
+            <td>
+                <p>Upper bound of each phase.</p>
             </td>
         </tr>
     </tbody>
@@ -532,7 +618,7 @@ implementation in a submodule of an interface in a parent module.
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-11-18 15:31 +0000             </p>
+ on 2026-12-01 14:50 +0000             </p>
           </div>
         </div>
         <br>

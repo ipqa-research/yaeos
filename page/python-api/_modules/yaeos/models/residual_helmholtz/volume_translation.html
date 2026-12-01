@@ -1,0 +1,635 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>yaeos.models.residual_helmholtz.volume_translation &mdash; yaeos 4.5.5 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/copybutton.css?v=76b2166b" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=06fc0226"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../../../_static/copybutton.js?v=f281be69"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            yaeos
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Tutorial</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../tutorial/tutorial_tree.html">Tutorial</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API documentation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../core.html">Core Module</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../models/init.html">Models</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../../gpec.html">GPEC module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../envelopes.html">Envelopes Module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../fitting/init.html">EoS Fitting Module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../tools/init.html">Tools</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">yaeos</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">yaeos.models.residual_helmholtz.volume_translation</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for yaeos.models.residual_helmholtz.volume_translation</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Volume translations for residual Helmholtz models.&quot;&quot;&quot;</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">yaeos.constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">R</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">yaeos.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArModel</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">yaeos.lib</span><span class="w"> </span><span class="kn">import</span> <span class="n">yaeos_c</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">yaeos.models.residual_helmholtz.cubic_eos.cubic_eos</span><span class="w"> </span><span class="kn">import</span> <span class="n">CubicEoS</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_critical_properties</span><span class="p">(</span>
+    <span class="n">critical_temperatures</span><span class="p">,</span> <span class="n">critical_pressures</span><span class="p">,</span> <span class="n">critical_volumes</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Validate and convert pure-component critical properties.&quot;&quot;&quot;</span>
+    <span class="n">arrays</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">values</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="n">critical_temperatures</span><span class="p">,</span>
+            <span class="n">critical_pressures</span><span class="p">,</span>
+            <span class="n">critical_volumes</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">a</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">arrays</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;critical properties must be nonempty vectors&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">arrays</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">arrays</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;critical property vectors must have the same length&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">a</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">))</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">arrays</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;critical properties must be positive and finite&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">arrays</span>
+
+
+<div class="viewcode-block" id="ConstantVolumeTranslation">
+<a class="viewcode-back" href="../../../../models/residual_helmholtz/volume_translation.html#yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ConstantVolumeTranslation</span><span class="p">(</span><span class="n">ArModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Apply constant component volume shifts to a residual Helmholtz model.</span>
+
+<span class="sd">    The extensive shift is :math:`C=\sum_i n_i c_i`. The base EOS is</span>
+<span class="sd">    evaluated at :math:`W=V+C`, where ``V`` is the physical total volume.</span>
+<span class="sd">    Positive shifts therefore reduce the volume at fixed pressure and</span>
+<span class="sd">    temperature. The base EOS is copied when this model is constructed;</span>
+<span class="sd">    subsequent changes to the original model do not change the copy.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    base : ArModel</span>
+<span class="sd">        Initialized residual Helmholtz model to translate.</span>
+<span class="sd">    c : array_like</span>
+<span class="sd">        One constant molar shift per component, in base-model order [L/mol].</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; from yaeos import PengRobinson76, ConstantVolumeTranslation</span>
+<span class="sd">    &gt;&gt;&gt; base = PengRobinson76([190.564], [45.99], [0.01142])</span>
+<span class="sd">    &gt;&gt;&gt; model = ConstantVolumeTranslation(base, [0.01])</span>
+<span class="sd">    &gt;&gt;&gt; volume = model.volume([1.0], 1.0, 300.0, root=&quot;vapor&quot;)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="n">ArModel</span><span class="p">,</span> <span class="n">c</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">ArModel</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;base must be an ArModel&quot;</span><span class="p">)</span>
+
+        <span class="n">coefficients</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">coefficients</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">coefficients</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">base</span><span class="o">.</span><span class="n">size</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;c must contain one shift per base component&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">coefficients</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;c must contain finite shifts&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">c</span> <span class="o">=</span> <span class="n">coefficients</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">c</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">writeable</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_nc</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">size</span><span class="p">()</span>
+        <span class="c1"># Keep the comparison-test representation consistent with the copy</span>
+        <span class="c1"># taken by Fortran, even if the original model is later reconfigured.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_base_declaration</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_model_params_declaration_as_str</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_model_params_as_str</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span> <span class="o">=</span> <span class="s2">&quot;base_model&quot;</span>
+        <span class="k">while</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+            <span class="sa">rf</span><span class="s2">&quot;\b</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="si">}</span><span class="s2">\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_declaration</span>
+        <span class="p">)</span> <span class="ow">or</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">rf</span><span class="s2">&quot;\b</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="si">}</span><span class="s2">\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span> <span class="o">+=</span> <span class="s2">&quot;_base&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">id</span> <span class="o">=</span> <span class="n">yaeos_c</span><span class="o">.</span><span class="n">constant_volume_translation</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">c</span><span class="p">)</span>
+
+<div class="viewcode-block" id="ConstantVolumeTranslation.size">
+<a class="viewcode-back" href="../../../../models/residual_helmholtz/volume_translation.html#yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation.size">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the number of components.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nc</span></div>
+
+
+<div class="viewcode-block" id="ConstantVolumeTranslation.psrk_correlation">
+<a class="viewcode-back" href="../../../../models/residual_helmholtz/volume_translation.html#yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation.psrk_correlation">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">psrk_correlation</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">critical_temperatures</span><span class="p">,</span> <span class="n">critical_pressures</span><span class="p">,</span> <span class="n">critical_volumes</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Calculate SRK shifts using the PSRK correlation.</span>
+
+<span class="sd">        The obtained parameters are intended for use with the</span>
+<span class="sd">        Soave-Redlich-Kwong EOS.</span>
+
+<span class="sd">        Horstmann et al. (2005), Fluid Phase Equilibria 227, 157–164,</span>
+<span class="sd">        equations 8–9. The experimental critical compressibility is</span>
+<span class="sd">        :math:`Z_c=P_c v_c/(RT_c)`, and</span>
+<span class="sd">        :math:`c=0.40768(RT_c/P_c)(0.29441-Z_c)`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        critical_temperatures : array_like</span>
+<span class="sd">            Pure-component critical temperatures [K].</span>
+<span class="sd">        critical_pressures : array_like</span>
+<span class="sd">            Pure-component critical pressures [bar].</span>
+<span class="sd">        critical_volumes : array_like</span>
+<span class="sd">            Experimental critical molar volumes [L/mol].</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        numpy.ndarray</span>
+<span class="sd">            Component shifts [L/mol], in input order.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span> <span class="o">=</span> <span class="n">_critical_properties</span><span class="p">(</span>
+            <span class="n">critical_temperatures</span><span class="p">,</span> <span class="n">critical_pressures</span><span class="p">,</span> <span class="n">critical_volumes</span>
+        <span class="p">)</span>
+        <span class="n">zc</span> <span class="o">=</span> <span class="n">pc</span> <span class="o">*</span> <span class="n">vc</span> <span class="o">/</span> <span class="p">(</span><span class="n">R</span> <span class="o">*</span> <span class="n">tc</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mf">0.40768</span> <span class="o">*</span> <span class="n">R</span> <span class="o">*</span> <span class="n">tc</span> <span class="o">/</span> <span class="n">pc</span> <span class="o">*</span> <span class="p">(</span><span class="mf">0.29441</span> <span class="o">-</span> <span class="n">zc</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ConstantVolumeTranslation.vtpr_correlation">
+<a class="viewcode-back" href="../../../../models/residual_helmholtz/volume_translation.html#yaeos.models.residual_helmholtz.volume_translation.ConstantVolumeTranslation.vtpr_correlation">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">vtpr_correlation</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">critical_temperatures</span><span class="p">,</span> <span class="n">critical_pressures</span><span class="p">,</span> <span class="n">critical_volumes</span>
+    <span class="p">):</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Calculate PR76 shifts using the Ahlers–Gmehling VTPR correlation.</span>
+
+<span class="sd">        The obtained parameters are intended for use with the PengRobinson76</span>
+<span class="sd">        EOS.</span>
+
+<span class="sd">        Ahlers and Gmehling (2001), Fluid Phase Equilibria 191, 177–188,</span>
+<span class="sd">        equations 4 and 12–13. The experimental critical compressibility is</span>
+<span class="sd">        :math:`Z_c=P_c v_c/(RT_c)`, and</span>
+<span class="sd">        :math:`c=0.252(RT_c/P_c)(1.5448Z_c-0.4024)`. These shifts alone do not</span>
+<span class="sd">        construct a VTPR model.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        critical_temperatures : array_like</span>
+<span class="sd">            Pure-component critical temperatures [K].</span>
+<span class="sd">        critical_pressures : array_like</span>
+<span class="sd">            Pure-component critical pressures [bar].</span>
+<span class="sd">        critical_volumes : array_like</span>
+<span class="sd">            Experimental critical molar volumes [L/mol].</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        numpy.ndarray</span>
+<span class="sd">            Component shifts [L/mol], in input order.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span> <span class="o">=</span> <span class="n">_critical_properties</span><span class="p">(</span>
+            <span class="n">critical_temperatures</span><span class="p">,</span> <span class="n">critical_pressures</span><span class="p">,</span> <span class="n">critical_volumes</span>
+        <span class="p">)</span>
+        <span class="n">zc</span> <span class="o">=</span> <span class="n">pc</span> <span class="o">*</span> <span class="n">vc</span> <span class="o">/</span> <span class="p">(</span><span class="n">R</span> <span class="o">*</span> <span class="n">tc</span><span class="p">)</span>
+        <span class="k">return</span> <span class="mf">0.252</span> <span class="o">*</span> <span class="n">R</span> <span class="o">*</span> <span class="n">tc</span> <span class="o">/</span> <span class="n">pc</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.5448</span> <span class="o">*</span> <span class="n">zc</span> <span class="o">-</span> <span class="mf">0.4024</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_model_params_declaration_as_str</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return Fortran declarations for the translated model.&quot;&quot;&quot;</span>
+        <span class="n">declaration</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">&quot;\bar_model\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_declaration</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">declaration</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">type(ConstantVolumeTranslation) :: ar_model</span><span class="se">\n</span><span class="s2">&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_model_params_as_str</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return Fortran setup code for the copied EOS and its translation.&quot;&quot;&quot;</span>
+        <span class="n">setup</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;\bar_model\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span><span class="p">)</span>
+        <span class="n">shifts</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">_pr&quot;</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">c</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">setup</span><span class="si">}</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;ar_model = ConstantVolumeTranslation(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="si">}</span><span class="s2">, &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;[</span><span class="si">{</span><span class="n">shifts</span><span class="si">}</span><span class="s2">])</span><span class="se">\n</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__del__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Release the registry slot if construction succeeded.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;id&quot;</span><span class="p">):</span>
+            <span class="n">yaeos_c</span><span class="o">.</span><span class="n">make_available_ar_models_list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">id</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="LinearVolumeTranslation">
+<a class="viewcode-back" href="../../../../models/residual_helmholtz/volume_translation.html#yaeos.models.residual_helmholtz.volume_translation.LinearVolumeTranslation">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">LinearVolumeTranslation</span><span class="p">(</span><span class="n">ArModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Apply linear temperature-dependent component volume shifts.</span>
+
+<span class="sd">    Each shift is :math:`c_i(T)=a_i+b_iT`, and the base EOS is evaluated</span>
+<span class="sd">    at :math:`W=V+\sum_i n_i c_i(T)`. Positive shifts reduce the physical</span>
+<span class="sd">    volume at fixed pressure and temperature. The configured base model is</span>
+<span class="sd">    copied on construction; later changes to the original do not affect it.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    base : ArModel</span>
+<span class="sd">        Initialized residual Helmholtz model to translate.</span>
+<span class="sd">    a : array_like</span>
+<span class="sd">        Component shift intercepts in base-model order [L/mol].</span>
+<span class="sd">    b : array_like</span>
+<span class="sd">        Component shift slopes in base-model order [L/(mol K)].</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; from yaeos import PengRobinson76, LinearVolumeTranslation</span>
+<span class="sd">    &gt;&gt;&gt; base = PengRobinson76([190.564], [45.99], [0.01142])</span>
+<span class="sd">    &gt;&gt;&gt; model = LinearVolumeTranslation(base, [0.01], [-1e-5])</span>
+<span class="sd">    &gt;&gt;&gt; volume = model.volume([1.0], 1.0, 300.0, root=&quot;vapor&quot;)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="n">ArModel</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">ArModel</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;base must be an ArModel&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_nc</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">size</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">&quot;a&quot;</span><span class="p">,</span> <span class="n">a</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;b&quot;</span><span class="p">,</span> <span class="n">b</span><span class="p">)):</span>
+            <span class="n">coefficients</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">coefficients</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">coefficients</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nc</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must contain one coefficient per base component&quot;</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">coefficients</span><span class="p">)):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must contain finite coefficients&quot;</span><span class="p">)</span>
+            <span class="n">coefficients</span> <span class="o">=</span> <span class="n">coefficients</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">coefficients</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">writeable</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">coefficients</span><span class="p">)</span>
+
+        <span class="c1"># Snapshot the base representation as well as the native model.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_base_declaration</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_model_params_declaration_as_str</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_model_params_as_str</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span> <span class="o">=</span> <span class="s2">&quot;base_model&quot;</span>
+        <span class="k">while</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+            <span class="sa">rf</span><span class="s2">&quot;\b</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="si">}</span><span class="s2">\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_declaration</span>
+        <span class="p">)</span> <span class="ow">or</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">rf</span><span class="s2">&quot;\b</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="si">}</span><span class="s2">\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span> <span class="o">+=</span> <span class="s2">&quot;_base&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">id</span> <span class="o">=</span> <span class="n">yaeos_c</span><span class="o">.</span><span class="n">linear_volume_translation</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">a</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">b</span><span class="p">)</span>
+
+<div class="viewcode-block" id="LinearVolumeTranslation.size">
+<a class="viewcode-back" href="../../../../models/residual_helmholtz/volume_translation.html#yaeos.models.residual_helmholtz.volume_translation.LinearVolumeTranslation.size">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the number of components.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nc</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_model_params_declaration_as_str</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return Fortran declarations for both models.&quot;&quot;&quot;</span>
+        <span class="n">declaration</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">&quot;\bar_model\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_declaration</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">declaration</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">type(LinearVolumeTranslation) :: ar_model</span><span class="se">\n</span><span class="s2">&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_model_params_as_str</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return Fortran setup code for both models.&quot;&quot;&quot;</span>
+        <span class="n">setup</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;\bar_model\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span><span class="p">)</span>
+        <span class="n">a</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">_pr&quot;</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">a</span><span class="p">)</span>
+        <span class="n">b</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">_pr&quot;</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">b</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">setup</span><span class="si">}</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;ar_model = LinearVolumeTranslation(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="si">}</span><span class="s2">, &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;[</span><span class="si">{</span><span class="n">a</span><span class="si">}</span><span class="s2">], [</span><span class="si">{</span><span class="n">b</span><span class="si">}</span><span class="s2">])</span><span class="se">\n</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__del__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Release the registry slot if construction succeeded.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;id&quot;</span><span class="p">):</span>
+            <span class="n">yaeos_c</span><span class="o">.</span><span class="n">make_available_ar_models_list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">id</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="JiLempeVolumeTranslation">
+<a class="viewcode-back" href="../../../../models/residual_helmholtz/volume_translation.html#yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">JiLempeVolumeTranslation</span><span class="p">(</span><span class="n">ArModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Apply Ji–Lempe temperature-dependent shifts to a cubic EOS.</span>
+
+<span class="sd">    The molar shifts are</span>
+
+<span class="sd">    .. math::</span>
+
+<span class="sd">       c_i(T) = c_{c,i}</span>
+<span class="sd">       \frac{0.35}</span>
+<span class="sd">       {0.35 + \eta_i|\alpha_i(T/T_{c,i})-T/T_{c,i}|^{\gamma_i}}.</span>
+
+<span class="sd">    Each :math:`c_{c,i}` is the base cubic&#39;s pure-component volume at</span>
+<span class="sd">    its stored critical pressure and temperature minus the supplied critical</span>
+<span class="sd">    molar volume. The base EOS and its configured alpha are copied.</span>
+
+<span class="sd">    The original correlation was fitted to SRK. Temperature derivatives</span>
+<span class="sd">    may be singular where the absolute-value argument vanishes, including</span>
+<span class="sd">    at a critical temperature; temperature-dependent translations can also</span>
+<span class="sd">    cause isotherm crossings.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    base : CubicEoS</span>
+<span class="sd">        Initialized cubic model to copy and translate.</span>
+<span class="sd">    vc : array_like</span>
+<span class="sd">        Critical molar volumes in component order [L/mol].</span>
+<span class="sd">    eta : array_like</span>
+<span class="sd">        Nonnegative dimensionless parameters in component order.</span>
+<span class="sd">    gamma : array_like</span>
+<span class="sd">        Positive dimensionless exponents in component order.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    &gt;&gt;&gt; from yaeos import JiLempeVolumeTranslation, SoaveRedlichKwong</span>
+<span class="sd">    &gt;&gt;&gt; base = SoaveRedlichKwong([190.564], [45.99], [0.0115])</span>
+<span class="sd">    &gt;&gt;&gt; model = JiLempeVolumeTranslation(base, [0.099], [5.5], [1.95])</span>
+<span class="sd">    &gt;&gt;&gt; volume = model.volume([1.0], 1.0, 300.0, root=&quot;vapor&quot;)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">base</span><span class="p">:</span> <span class="n">CubicEoS</span><span class="p">,</span> <span class="n">vc</span><span class="p">,</span> <span class="n">eta</span><span class="p">,</span> <span class="n">gamma</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">CubicEoS</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;base must be a CubicEoS&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_nc</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">size</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">&quot;vc&quot;</span><span class="p">,</span> <span class="n">vc</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;eta&quot;</span><span class="p">,</span> <span class="n">eta</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;gamma&quot;</span><span class="p">,</span> <span class="n">gamma</span><span class="p">)):</span>
+            <span class="n">coefficients</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">coefficients</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">coefficients</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nc</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must contain one value per component&quot;</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">coefficients</span><span class="p">)):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must contain finite values&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;vc&quot;</span><span class="p">,</span> <span class="s2">&quot;gamma&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">coefficients</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must contain positive values&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;eta&quot;</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">coefficients</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;eta must contain nonnegative values&quot;</span><span class="p">)</span>
+            <span class="n">coefficients</span> <span class="o">=</span> <span class="n">coefficients</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">coefficients</span><span class="o">.</span><span class="n">flags</span><span class="o">.</span><span class="n">writeable</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="nb">setattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">coefficients</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_base_declaration</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_model_params_declaration_as_str</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span> <span class="o">=</span> <span class="n">base</span><span class="o">.</span><span class="n">_model_params_as_str</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="s2">&quot;alpha&quot;</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_base_declaration</span> <span class="o">+=</span> <span class="p">(</span>
+                <span class="n">base</span><span class="o">.</span><span class="n">alpha</span><span class="o">.</span><span class="n">_model_params_declaration_as_str</span><span class="p">()</span>
+            <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span> <span class="o">+=</span> <span class="n">base</span><span class="o">.</span><span class="n">alpha</span><span class="o">.</span><span class="n">_model_params_as_str</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">base</span><span class="o">.</span><span class="n">alpha</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;AlphaSoave&quot;</span><span class="p">,</span> <span class="s2">&quot;AlphaRKPR&quot;</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span> <span class="o">+=</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">alpha_function%k = k</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="k">elif</span> <span class="n">base</span><span class="o">.</span><span class="n">alpha</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;AlphaMathiasCopeman&quot;</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">coefficient</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;c1&quot;</span><span class="p">,</span> <span class="s2">&quot;c2&quot;</span><span class="p">,</span> <span class="s2">&quot;c3&quot;</span><span class="p">):</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span> <span class="o">+=</span> <span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">alpha_function%</span><span class="si">{</span><span class="n">coefficient</span><span class="si">}</span><span class="s2"> = </span><span class="si">{</span><span class="n">coefficient</span><span class="si">}</span><span class="se">\n</span><span class="s2">&quot;</span>
+                    <span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span> <span class="o">+=</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">call ar_model</span><span class="si">%s</span><span class="s2">et_alpha(alpha_function)</span><span class="se">\n</span><span class="s2">&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span> <span class="o">=</span> <span class="s2">&quot;base_model&quot;</span>
+        <span class="k">while</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+            <span class="sa">rf</span><span class="s2">&quot;\b</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="si">}</span><span class="s2">\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_declaration</span>
+        <span class="p">)</span> <span class="ow">or</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">rf</span><span class="s2">&quot;\b</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="si">}</span><span class="s2">\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span> <span class="o">+=</span> <span class="s2">&quot;_base&quot;</span>
+
+        <span class="n">model_id</span> <span class="o">=</span> <span class="n">yaeos_c</span><span class="o">.</span><span class="n">ji_lempe_volume_translation</span><span class="p">(</span>
+            <span class="n">base</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">vc</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">eta</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gamma</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">model_id</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;registered base model must be a cubic EOS&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">id</span> <span class="o">=</span> <span class="n">model_id</span>
+
+<div class="viewcode-block" id="JiLempeVolumeTranslation.size">
+<a class="viewcode-back" href="../../../../models/residual_helmholtz/volume_translation.html#yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation.size">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the number of components.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_nc</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_model_params_declaration_as_str</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return Fortran declarations for both models.&quot;&quot;&quot;</span>
+        <span class="n">declaration</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span>
+            <span class="sa">r</span><span class="s2">&quot;\bar_model\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_declaration</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">declaration</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">type(JiLempeVolumeTranslation) :: ar_model</span><span class="se">\n</span><span class="s2">&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_model_params_as_str</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return Fortran setup code for both models.&quot;&quot;&quot;</span>
+        <span class="n">setup</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;\bar_model\b&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_base_setup</span><span class="p">)</span>
+        <span class="n">arrays</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="s2">&quot;[&quot;</span> <span class="o">+</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">_pr&quot;</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;]&quot;</span>
+            <span class="k">for</span> <span class="n">values</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vc</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">eta</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gamma</span><span class="p">)</span>
+        <span class="p">]</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">setup</span><span class="si">}</span><span class="se">\n</span><span class="s2">&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;ar_model = JiLempeVolumeTranslation(</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_base_name</span><span class="si">}</span><span class="s2">, &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">arrays</span><span class="p">)</span><span class="si">}</span><span class="s2">)</span><span class="se">\n</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__del__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Release the registry slot if construction succeeded.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;id&quot;</span><span class="p">):</span>
+            <span class="n">yaeos_c</span><span class="o">.</span><span class="n">make_available_ar_models_list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+
+<div class="viewcode-block" id="JiLempeVolumeTranslation.srk_correlation">
+<a class="viewcode-back" href="../../../../models/residual_helmholtz/volume_translation.html#yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation.srk_correlation">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">srk_correlation</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">critical_temperatures</span><span class="p">,</span> <span class="n">critical_pressures</span><span class="p">,</span> <span class="n">critical_volumes</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Estimate Ji–Lempe parameters for an SRK base EOS.</span>
+
+<span class="sd">        Ji and Lempe (1997), Fluid Phase Equilibria 130, 49–63,</span>
+<span class="sd">        equations 15–16, use the experimental critical compressibility</span>
+<span class="sd">        :math:`Z_c=P_c v_c/(RT_c)`:</span>
+
+<span class="sd">        .. math::</span>
+
+<span class="sd">           \eta &amp;= 23.01 e^{-38.267(1/3-Z_c)} + 0.95,\\</span>
+<span class="sd">           \gamma &amp;= 15.458 e^{-57.684(1/3-Z_c)} + 0.635.</span>
+
+<span class="sd">        This method returns parameters only; it does not construct a model</span>
+<span class="sd">        or calculate the critical molar shift.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        critical_temperatures : array_like</span>
+<span class="sd">            Pure-component critical temperatures [K].</span>
+<span class="sd">        critical_pressures : array_like</span>
+<span class="sd">            Pure-component critical pressures [bar].</span>
+<span class="sd">        critical_volumes : array_like</span>
+<span class="sd">            Experimental critical molar volumes [L/mol].</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        tuple of numpy.ndarray</span>
+<span class="sd">            ``(eta, gamma)``: two dimensionless arrays in input order.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If the critical-property arrays are empty, not one-dimensional,</span>
+<span class="sd">            differently sized, or contain nonpositive or nonfinite values.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; from yaeos import JiLempeVolumeTranslation, SoaveRedlichKwong</span>
+<span class="sd">        &gt;&gt;&gt; tc, pc, vc = [190.564], [45.99], [0.099]</span>
+<span class="sd">        &gt;&gt;&gt; eta, gamma = JiLempeVolumeTranslation.srk_correlation(tc, pc, vc)</span>
+<span class="sd">        &gt;&gt;&gt; base = SoaveRedlichKwong(tc, pc, [0.0115])</span>
+<span class="sd">        &gt;&gt;&gt; model = JiLempeVolumeTranslation(base, vc, eta, gamma)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span> <span class="o">=</span> <span class="n">_critical_properties</span><span class="p">(</span>
+            <span class="n">critical_temperatures</span><span class="p">,</span> <span class="n">critical_pressures</span><span class="p">,</span> <span class="n">critical_volumes</span>
+        <span class="p">)</span>
+        <span class="n">zc</span> <span class="o">=</span> <span class="n">pc</span> <span class="o">*</span> <span class="n">vc</span> <span class="o">/</span> <span class="p">(</span><span class="n">R</span> <span class="o">*</span> <span class="n">tc</span><span class="p">)</span>
+
+        <span class="n">etas</span> <span class="o">=</span> <span class="mf">23.01</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="mf">38.267</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">3.0</span> <span class="o">-</span> <span class="n">zc</span><span class="p">))</span> <span class="o">+</span> <span class="mf">0.95</span>
+        <span class="n">gammas</span> <span class="o">=</span> <span class="mf">15.458</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="mf">57.684</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="mf">3.0</span> <span class="o">-</span> <span class="n">zc</span><span class="p">))</span> <span class="o">+</span> <span class="mf">0.635</span>
+
+        <span class="k">return</span> <span class="n">etas</span><span class="p">,</span> <span class="n">gammas</span></div>
+
+
+<div class="viewcode-block" id="JiLempeVolumeTranslation.vtpr_correlation">
+<a class="viewcode-back" href="../../../../models/residual_helmholtz/volume_translation.html#yaeos.models.residual_helmholtz.volume_translation.JiLempeVolumeTranslation.vtpr_correlation">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">vtpr_correlation</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">critical_temperatures</span><span class="p">,</span> <span class="n">critical_pressures</span><span class="p">,</span> <span class="n">critical_volumes</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Estimate Ji–Lempe parameters for a PR76 base EOS.</span>
+
+<span class="sd">        Ahlers and Gmehling (2001), Fluid Phase Equilibria 191, 177–188.</span>
+<span class="sd">        This parameter correlation uses the experimental critical</span>
+<span class="sd">        compressibility :math:`Z_c=P_c v_c/(RT_c)`:</span>
+
+<span class="sd">        .. math::</span>
+
+<span class="sd">           \eta &amp;= -74.458Z_c + 26.966,\\</span>
+<span class="sd">           \gamma &amp;= 246.78Z_c^2 - 107.21Z_c + 12.67.</span>
+
+<span class="sd">        It returns parameters only; it does not calculate a constant VTPR</span>
+<span class="sd">        shift or construct a VTPR model. The calculated values should be</span>
+<span class="sd">        checked before use: this method does not enforce nonnegative</span>
+<span class="sd">        :math:`\eta` or positive :math:`\gamma`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        critical_temperatures : array_like</span>
+<span class="sd">            Pure-component critical temperatures [K].</span>
+<span class="sd">        critical_pressures : array_like</span>
+<span class="sd">            Pure-component critical pressures [bar].</span>
+<span class="sd">        critical_volumes : array_like</span>
+<span class="sd">            Experimental critical molar volumes [L/mol].</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        tuple of numpy.ndarray</span>
+<span class="sd">            ``(eta, gamma)``: two dimensionless arrays in input order.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If the critical-property arrays are empty, not one-dimensional,</span>
+<span class="sd">            differently sized, or contain nonpositive or nonfinite values.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        &gt;&gt;&gt; from yaeos import JiLempeVolumeTranslation, PengRobinson76</span>
+<span class="sd">        &gt;&gt;&gt; tc, pc, vc = [190.564], [45.99], [0.099]</span>
+<span class="sd">        &gt;&gt;&gt; eta, gamma = JiLempeVolumeTranslation.vtpr_correlation(tc, pc, vc)</span>
+<span class="sd">        &gt;&gt;&gt; base = PengRobinson76(tc, pc, [0.0115])</span>
+<span class="sd">        &gt;&gt;&gt; model = JiLempeVolumeTranslation(base, vc, eta, gamma)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span> <span class="o">=</span> <span class="n">_critical_properties</span><span class="p">(</span>
+            <span class="n">critical_temperatures</span><span class="p">,</span> <span class="n">critical_pressures</span><span class="p">,</span> <span class="n">critical_volumes</span>
+        <span class="p">)</span>
+        <span class="n">zc</span> <span class="o">=</span> <span class="n">pc</span> <span class="o">*</span> <span class="n">vc</span> <span class="o">/</span> <span class="p">(</span><span class="n">R</span> <span class="o">*</span> <span class="n">tc</span><span class="p">)</span>
+
+        <span class="n">etas</span> <span class="o">=</span> <span class="o">-</span><span class="mf">74.458</span> <span class="o">*</span> <span class="n">zc</span> <span class="o">+</span> <span class="mf">26.966</span>
+        <span class="n">gammas</span> <span class="o">=</span> <span class="mf">246.78</span> <span class="o">*</span> <span class="n">zc</span><span class="o">**</span><span class="mi">2</span> <span class="o">-</span> <span class="mf">107.21</span> <span class="o">*</span> <span class="n">zc</span> <span class="o">+</span> <span class="mf">12.67</span>
+
+        <span class="k">return</span> <span class="n">etas</span><span class="p">,</span> <span class="n">gammas</span></div>
+</div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Federico E. Benelli.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

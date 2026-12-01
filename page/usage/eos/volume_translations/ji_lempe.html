@@ -1,0 +1,699 @@
+<!-- -*- mode: jinja2 -*- -->
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+      <meta name="description" content="Thermodynamic properties and phase equilibria with equations of state, in modern Fortran and Python. Robust algorithms for phase diagrams and an easy framework for adding new models, with analytical derivatives or automatic differentiation. Get started Fortran API Python API GitHub Try it in Colab">
+    <meta name="author" content="Federico E. Benelli" >
+    <link rel="icon" href="../../../../favicon.png">
+
+    <title>Ji–Lempe temperature-dependent translation &ndash; yaeos</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <!-- Font Awesome -->
+    <link href="../../../../css/fontawesome.min.css" rel="stylesheet">
+    <link href="../../../../css/brands.min.css" rel="stylesheet">
+    <link href="../../../../css/regular.min.css" rel="stylesheet">
+    <link href="../../../../css/solid.min.css" rel="stylesheet">
+    <link href="../../../../css/v4-font-face.min.css" rel="stylesheet">
+    <link href="../../../../css/v4-shims.min.css" rel="stylesheet">
+    <!-- MathJax -->
+    <script type="text/x-mathjax-config">
+      MathJax.Hub.Config({
+        TeX: { equationNumbers: { autoNumber: "AMS" } }
+      });
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=TeX-AMS-MML_HTMLorMML" async
+            integrity="sha256-DViIOMYdwlM/axqoGDPeUyf0urLoHMN4QACBKyB58Uw=" crossorigin="anonymous"></script>
+    <!-- Other scripts and stylesheets -->
+    <link href="../../../../css/local.css" rel="stylesheet">
+    <link href="../../../../css/pygments.css" rel="stylesheet">
+      <link href="../../../../css/user.css" rel="stylesheet">
+    <script src="../../../../js/svg-pan-zoom.min.js"></script>
+  </head>
+
+  <body>
+
+    <!-- Fixed navbar -->
+    <div class="container-fluid mb-sm-4 mb-xl-2">
+      <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
+        <div class="container">
+          <a class="navbar-brand" href="../../../../index.html">yaeos </a>
+          <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navbar"
+                  aria-expanded="false" aria-controls="navbar" aria-label="Toggle navigation">
+                  <span class="navbar-toggler-icon">
+          </button>
+
+          <div id="navbar" class="navbar-collapse collapse">
+            <ul class="navbar-nav">
+                <li class="nav-item"><a class="nav-link" href="../../../index.html">User documentation</a></li>
+                  <li class="nav-item">
+                    <a class="nav-link" href="../../../../lists/files.html">Source Files</a>
+                  </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/modules.html">Modules</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/procedures.html">Procedures</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/absint.html">Abstract Interfaces</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="../../../../lists/types.html">Derived Types</a>
+                </li>
+            </ul>
+              <div class="d-flex align-items-end flex-grow-1">
+                <form action="../../../../search.html" role="search" class="ms-auto">
+                  <input type="text" class="form-control" aria-label="Search" placeholder="Search" name="q" id="tipue_search_input" autocomplete="off" required>
+                </form>
+              </div>
+          </div><!--/.nav-collapse -->
+        </div>
+      </nav>
+    </div>
+
+    <div class="container">
+  <div class="row">
+    <h1>Ji–Lempe temperature-dependent translation</h1>
+    <div class="container p-2 mb-4 bg-light border rounded-3">
+      <div class="row align-items-center justify-content-between">
+        <div class="col">
+          <ul class="list-inline" style="margin-bottom:0px; display:inline">
+          </ul>
+        </div>
+        <div class="col">
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb justify-content-end mb-0">
+                <li class="breadcrumb-item"><a href='../../../index.html'>User documentation</a></li>
+                <li class="breadcrumb-item"><a href='../../index.html'>Getting started</a></li>
+                <li class="breadcrumb-item"><a href='../index.html'>Equations of State</a></li>
+                <li class="breadcrumb-item"><a href='index.html'>Volume translations</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Ji–Lempe temperature-dependent translation</li>
+            </ol>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+      <div class="col-3">
+        <div class="card card-body bg-light" id="sidebar-toc">
+          <ul class="nav flex-column align-items">
+            <li class="nav-item">
+              <a class="nav-link" href="../../../index.html">User documentation</a>
+            </li>
+          </ul>
+          <hr>
+          <nav class="nav nav-pills flex-column">
+              <a class="nav-link" href="../../index.html">Getting started</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../fundamentals.html">Thermodynamics essentials</a>
+              <a class="nav-link" href="../index.html">Equations of State</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../cubics/index.html">Cubics</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../cubics/alpha.html">Alpha functions</a>
+              <a class="nav-link" href="../cubics/mixing.html">Mixing Rules</a>
+
+                </nav>
+              <a class="nav-link" href="../gerg2008.html">GERG2008</a>
+              <a class="nav-link" href="../gerg2008_parameters.html">GERG2008 parameters</a>
+              <a class="nav-link" href="../pc_saft.html">PC-SAFT</a>
+              <a class="nav-link" href="index.html">Volume translations</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="constant.html">Constant volume translation</a>
+              <a class="nav-link" href="linear.html">Linear temperature-dependent volume translation</a>
+              <a class="nav-link active disabled" href="ji_lempe.html">Ji–Lempe temperature-dependent translation</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../excessmodels/index.html">Gibbs Excess Models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../excessmodels/nrtl.html">NRTL</a>
+              <a class="nav-link" href="../../excessmodels/nrtl-hv.html">NRTL-HV</a>
+              <a class="nav-link" href="../../excessmodels/uniquac.html">UNIQUAC</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/index.html">UNIFAC Models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../excessmodels/unifac_models/unifaclv.html">UNIFAC-LV</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/dortmund.html">UNIFAC-Dortmund</a>
+              <a class="nav-link" href="../../excessmodels/unifac_models/psrk.html">UNIFAC-PSRK</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../phase_equilibrium/index.html">Phase Equilibrium</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../phase_equilibrium/flash.html">Flash calculations</a>
+              <a class="nav-link" href="../../phase_equilibrium/saturation_points.html">Saturation Points</a>
+              <a class="nav-link" href="../../phase_equilibrium/envelopes.html">Phase envelopes</a>
+              <a class="nav-link" href="../../phase_equilibrium/stability.html">Stability analysis</a>
+              <a class="nav-link" href="../../phase_equilibrium/critical.html">Critical points</a>
+              <a class="nav-link" href="../../phase_equilibrium/multiphase.html">Multiphase flash</a>
+
+                </nav>
+              <a class="nav-link" href="../../newmodels/index.html">Adding your own models</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../newmodels/analtical.html">Analytical derivatives</a>
+              <a class="nav-link" href="../../newmodels/autodiff.html">Automatic differentiation</a>
+
+                </nav>
+
+                </nav>
+              <a class="nav-link" href="../../../python-api/index.html">Python-API</a>
+              <a class="nav-link" href="../../../developer/index.html">Becoming a yaeos developer</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../../developer/architecture.html">Architecture and repository map</a>
+              <a class="nav-link" href="../../../developer/workflow.html">Developer workflow</a>
+              <a class="nav-link" href="../../../developer/fortran.html">Working in the Fortran core</a>
+              <a class="nav-link" href="../../../developer/numerics.html">Working on numerical algorithms</a>
+              <a class="nav-link" href="../../../developer/c_interface.html">C interface layer</a>
+              <a class="nav-link" href="../../../developer/python_interface.html">Python interface layer</a>
+              <a class="nav-link" href="../../../developer/testing.html">Tests and numerical validation</a>
+              <a class="nav-link" href="../../../developer/walkthrough.html">An end-to-end change</a>
+
+                </nav>
+              <a class="nav-link" href="../../../contributing/index.html">Contributing</a>
+                <nav class="nav nav-pills flex-column">
+                                <a class="nav-link" href="../../../contributing/styleguide.html">Style guide</a>
+
+                </nav>
+          </nav>
+        </div>
+      </div>
+
+    <div class="col-9" id='text'>
+      <div class="toc">
+<ul>
+<li><a href="#purpose-and-inputs">Purpose and inputs</a></li>
+<li><a href="#calling-the-model">Calling the model</a></li>
+<li><a href="#isotherm-crossover-and-physical-consistency">Isotherm crossover and physical consistency</a></li>
+<li><a href="#equations-and-temperature-derivatives">Equations and temperature derivatives</a><ul>
+<li><a href="#the-pure-component-correlation">The pure-component correlation</a></li>
+<li><a href="#first-derivative">First derivative</a></li>
+<li><a href="#second-derivative">Second derivative</a></li>
+<li><a href="#from-the-pure-component-shifts-to-the-mixture-displacement">From the pure-component shifts to the mixture displacement</a></li>
+</ul>
+</li>
+<li><a href="#what-happens-at-the-critical-temperature">What happens at the critical temperature?</a><ul>
+<li><a href="#1-describe-the-function-very-close-to-the-critical-point">1. Describe the function very close to the critical point</a></li>
+<li><a href="#2-check-the-first-derivative-using-the-slope-of-a-secant">2. Check the first derivative using the slope of a secant</a></li>
+<li><a href="#3-check-the-second-derivative-as-the-rate-of-change-of-the-slope">3. Check the second derivative as the rate of change of the slope</a></li>
+<li><a href="#summary-and-assumptions">Summary and assumptions</a></li>
+</ul>
+</li>
+<li><a href="#references">References</a></li>
+</ul>
+</div>
+<h2 id="purpose-and-inputs">Purpose and inputs</h2>
+<p><a href="../../../../type/jilempevolumetranslation.html">JiLempeVolumeTranslation</a> applies equations (9)–(10) of Ji and Lempe [1]
+to a configured <a href="../../../../type/cubiceos.html">CubicEoS</a>. The correlation was fitted to SRK; using another
+cubic evaluates that cubic&rsquo;s own alpha function, rather than reproducing
+the original SRK fit.</p>
+<p>The constructor is <code>JiLempeVolumeTranslation(base, vc, eta, gamma)</code>.
+Each array has one entry per component, in the base model&rsquo;s component order:</p>
+<ul>
+<li><code>vc</code>: experimental critical <strong>molar</strong> volumes [L/mol].</li>
+<li><code>eta</code>: nonnegative dimensionless parameters.</li>
+<li><code>gamma</code>: positive dimensionless exponents.</li>
+</ul>
+<p>The caller supplies an initialized cubic and matching, valid arrays. The
+constructor copies the base model and evaluates its volume for one mole of
+each pure component at its stored <script type="math/tex">T_{c,i},P_{c,i}</script>, using the stable root:</p>
+<p>
+<script type="math/tex; mode=display">
+c_{c,i}=v_{\mathrm{base},i}(T_{c,i},P_{c,i})-v_{c,i}.
+</script>
+</p>
+<p>This uses the actual base volume solver, not a fixed SRK critical
+compressibility factor. Identifying this state with the base critical point
+assumes the cubic is calibrated to its stored critical properties.</p>
+<h2 id="calling-the-model">Calling the model</h2>
+<p>The following fragment assumes <code>base</code>, <code>vc</code>, <code>eta</code>, <code>gamma</code>, <code>n</code> and <code>T</code>
+have already been defined. Parameters should be fitted for the chosen EOS.</p>
+<div class="codehilite"><pre><span></span><code><span class="k">use </span><span class="n">yaeos</span><span class="p">,</span><span class="w"> </span><span class="k">only</span><span class="p">:</span><span class="w"> </span><span class="n">pr</span><span class="p">,</span><span class="w"> </span><span class="n">JiLempeVolumeTranslation</span>
+
+<span class="k">type</span><span class="p">(</span><span class="n">JiLempeVolumeTranslation</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">model</span>
+<span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">C</span>
+<span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">CT</span>
+<span class="kt">real</span><span class="p">(</span><span class="n">pr</span><span class="p">)</span><span class="w"> </span><span class="kd">::</span><span class="w"> </span><span class="n">CT2</span>
+
+<span class="n">model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">JiLempeVolumeTranslation</span><span class="p">(</span><span class="n">base</span><span class="p">,</span><span class="w"> </span><span class="n">vc</span><span class="p">,</span><span class="w"> </span><span class="n">eta</span><span class="p">,</span><span class="w"> </span><span class="nb">gamma</span><span class="p">)</span>
+<span class="k">call </span><span class="n">model</span><span class="p">%</span><span class="n">translation</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">C</span><span class="p">,</span><span class="w"> </span><span class="n">CT</span><span class="o">=</span><span class="n">CT</span><span class="p">,</span><span class="w"> </span><span class="n">CT2</span><span class="o">=</span><span class="n">CT2</span><span class="p">)</span>
+</code></pre></div>
+
+<p><code>C</code>, <code>CT</code> and <code>CT2</code> are extensive quantities in L, L/K and L/K².
+Positive <code>C</code> reduces the physical volume relative to the base EOS.</p>
+<h2 id="isotherm-crossover-and-physical-consistency">Isotherm crossover and physical consistency</h2>
+<p>As with the <a href="linear.html">linear temperature-dependent translation</a>,
+temperature dependence can lead to crossing pressure–volume isotherms.
+For a pure fluid at fixed pressure,</p>
+<p>
+<script type="math/tex; mode=display">
+\left(\frac{\partial v_{\rm tr}}{\partial T}\right)_P
+=\left(\frac{\partial v_{\rm base}}{\partial T}\right)_P-\frac{dc}{dT}.
+</script>
+</p>
+<p>The no-crossover criterion discussed by Shi and Li [2] requires this
+derivative to remain positive in the single-phase range of interest.
+Ji–Lempe&rsquo;s slope varies with temperature, so it must be compared with the
+base EOS over that range; fitting densities alone does not establish this
+condition. Positive base and translated volumes are also required.</p>
+<p>This pure-fluid criterion is not a guarantee of all physical properties,
+nor does it establish mixture behavior. Near a cusp, the derivative may
+not exist; the following analysis identifies the relevant gamma ranges.</p>
+<h2 id="equations-and-temperature-derivatives">Equations and temperature derivatives</h2>
+<h3 id="the-pure-component-correlation">The pure-component correlation</h3>
+<p>We first consider one pure component and omit its component index.
+Following equations (9) and (10) of the paper:</p>
+<p>
+<script type="math/tex; mode=display">
+c(T)=c_c\,\beta(T_r).
+</script>
+</p>
+<p>
+<script type="math/tex; mode=display">
+\beta(T_r)=
+\frac{0.35}{0.35+\eta|\alpha(T_r)-T_r|^\gamma}.
+</script>
+</p>
+<p>Here the reduced temperature is</p>
+<p>
+<script type="math/tex; mode=display">
+T_r=\frac{T}{T_c}.
+</script>
+</p>
+<p>The parameters <script type="math/tex">c_c</script>, <script type="math/tex">\eta</script>, <script type="math/tex">\gamma</script> and <script type="math/tex">T_c</script> are constant
+when differentiating with respect to temperature. The function <script type="math/tex">\alpha</script>
+is the alpha function of the base cubic.</p>
+<h3 id="first-derivative">First derivative</h3>
+<p>We start by differentiating with respect to <strong>reduced temperature</strong>.
+In the following expressions, <script type="math/tex">\alpha'</script> and <script type="math/tex">\alpha''</script> denote
+derivatives with respect to <script type="math/tex">T_r</script>.</p>
+<p>Away from a point where <script type="math/tex">\alpha(T_r)=T_r</script>, the derivative of the
+absolute value is</p>
+<p>
+<script type="math/tex; mode=display">
+\frac{d|\alpha(T_r)-T_r|}{dT_r}
+=\operatorname{sgn}[\alpha(T_r)-T_r]\,(\alpha'(T_r)-1).
+</script>
+</p>
+<p>The sign function is +1 for a positive argument and -1 for a negative
+argument. It accounts for the change of slope introduced by the absolute
+value. Applying the power rule gives</p>
+<p>
+<script type="math/tex; mode=display">
+\frac{d|\alpha(T_r)-T_r|^\gamma}{dT_r}
+=\gamma|\alpha(T_r)-T_r|^{\gamma-1}
+\operatorname{sgn}[\alpha(T_r)-T_r]\,(\alpha'(T_r)-1).
+</script>
+</p>
+<p>The numerator of <script type="math/tex">\beta</script> is constant. Differentiating its reciprocal
+denominator therefore gives a minus sign and a squared denominator:</p>
+<p>
+<script type="math/tex; mode=display">
+\frac{d\beta}{dT_r}
+=-\frac{
+0.35\,\eta\gamma|\alpha(T_r)-T_r|^{\gamma-1}
+\operatorname{sgn}[\alpha(T_r)-T_r]\,(\alpha'(T_r)-1)}
+{\left[0.35+\eta|\alpha(T_r)-T_r|^\gamma\right]^2}.
+</script>
+</p>
+<p>To obtain the derivative with respect to temperature in kelvin, use</p>
+<p>
+<script type="math/tex; mode=display">
+\frac{dT_r}{dT}=\frac{1}{T_c}.
+</script>
+</p>
+<p>Thus the first derivative of the molar shift is</p>
+<p>
+<script type="math/tex; mode=display">
+\boxed{\frac{dc}{dT}=\frac{c_c}{T_c}\frac{d\beta}{dT_r}}.
+</script>
+</p>
+<h3 id="second-derivative">Second derivative</h3>
+<p>First differentiate the absolute-value power a second time. On either
+side of its zero the sign is constant, and its square is one. There are
+two contributions: differentiating the power, and differentiating
+<script type="math/tex">\alpha'-1</script>:</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\frac{d^2|\alpha(T_r)-T_r|^\gamma}{dT_r^2}
+={}&\gamma(\gamma-1)|\alpha(T_r)-T_r|^{\gamma-2}
+       (\alpha'(T_r)-1)^2\\
+&+\gamma|\alpha(T_r)-T_r|^{\gamma-1}
+       \operatorname{sgn}[\alpha(T_r)-T_r]\,\alpha''(T_r).
+\end{aligned}
+</script>
+</p>
+<p>Now differentiate the expression for <script type="math/tex">d\beta/dT_r</script>. Differentiating
+the squared reciprocal denominator gives the positive term below;
+differentiating the numerator gives the two negative terms:</p>
+<p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\frac{d^2\beta}{dT_r^2}
+={}&
+\frac{0.70\,\eta^2\gamma^2
+|\alpha(T_r)-T_r|^{2\gamma-2}(\alpha'(T_r)-1)^2}
+{\left[0.35+\eta|\alpha(T_r)-T_r|^\gamma\right]^3}\\[1ex]
+&-\frac{0.35\,\eta\gamma(\gamma-1)
+|\alpha(T_r)-T_r|^{\gamma-2}(\alpha'(T_r)-1)^2}
+{\left[0.35+\eta|\alpha(T_r)-T_r|^\gamma\right]^2}\\[1ex]
+&-\frac{0.35\,\eta\gamma
+|\alpha(T_r)-T_r|^{\gamma-1}
+\operatorname{sgn}[\alpha(T_r)-T_r]\,\alpha''(T_r)}
+{\left[0.35+\eta|\alpha(T_r)-T_r|^\gamma\right]^2}.
+\end{aligned}
+</script>
+</p>
+<p>The factor 0.70 is <script type="math/tex">2\times0.35</script>. Since <script type="math/tex">T_c</script> is constant, converting
+the second derivative to kelvin introduces a second factor <script type="math/tex">1/T_c</script>:</p>
+<p>
+<script type="math/tex; mode=display">
+\boxed{\frac{d^2c}{dT^2}=\frac{c_c}{T_c^2}\frac{d^2\beta}{dT_r^2}}.
+</script>
+</p>
+<h3 id="from-the-pure-component-shifts-to-the-mixture-displacement">From the pure-component shifts to the mixture displacement</h3>
+<p>Restore the component index. Each component has its own <script type="math/tex">T_{c,i}</script>,
+alpha function and translation parameters. The total displacement is</p>
+<p>
+<script type="math/tex; mode=display">
+C(\mathbf n,T)=\sum_i n_i c_i(T).
+</script>
+</p>
+<p>At fixed amounts, differentiation passes through the sum:</p>
+<p>
+<script type="math/tex; mode=display">
+C_T=\sum_i n_i\frac{dc_i}{dT}.
+</script>
+</p>
+<p>
+<script type="math/tex; mode=display">
+C_{TT}=\sum_i n_i\frac{d^2c_i}{dT^2}.
+</script>
+</p>
+<p>At fixed temperature, the molar shifts do not depend on the amounts.
+The amount derivative is therefore simply the component shift:</p>
+<p>
+<script type="math/tex; mode=display">
+C_{n_i}=c_i(T).
+</script>
+</p>
+<p>Differentiating that result with respect to temperature gives</p>
+<p>
+<script type="math/tex; mode=display">
+C_{Tn_i}=\frac{dc_i}{dT}.
+</script>
+</p>
+<p>Differentiating instead with respect to another amount gives zero:</p>
+<p>
+<script type="math/tex; mode=display">
+C_{n_in_j}=0.
+</script>
+</p>
+<h2 id="what-happens-at-the-critical-temperature">What happens at the critical temperature?</h2>
+<p>For a normalized alpha function, <script type="math/tex">\alpha(1)=1</script>. At <script type="math/tex">T=T_c</script>,
+the argument of the absolute value is therefore zero. The shift itself
+has an unambiguous value:</p>
+<p>
+<script type="math/tex; mode=display">
+\beta(1)=\frac{0.35}{0.35}=1.
+</script>
+</p>
+<p>
+<script type="math/tex; mode=display">
+c(T_c)=c_c.
+</script>
+</p>
+<p>To decide whether its derivatives exist, we must examine how the function
+approaches that point from <strong>both</strong> lower and higher temperatures. A
+derivative is a common limiting slope from the two sides, not merely a
+value obtained by substituting <script type="math/tex">T=T_c</script> into an off-critical formula.</p>
+<h3 id="1-describe-the-function-very-close-to-the-critical-point">1. Describe the function very close to the critical point</h3>
+<p>Let the small temperature departure, in kelvin, be</p>
+<p>
+<script type="math/tex; mode=display">
+h=T-T_c.
+</script>
+</p>
+<p>Assume the alpha function is smooth and its slope at <script type="math/tex">T_r=1</script> is not 1.
+The first-order Taylor approximation is</p>
+<p>
+<script type="math/tex; mode=display">
+\alpha\left(1+\frac{h}{T_c}\right)
+\simeq 1+\alpha'(1)\frac{h}{T_c}.
+</script>
+</p>
+<p>Subtract the reduced temperature <script type="math/tex">1+h/T_c</script>:</p>
+<p>
+<script type="math/tex; mode=display">
+\alpha(T_r)-T_r
+\simeq \frac{\alpha'(1)-1}{T_c}\,h.
+</script>
+</p>
+<p>For this local analysis only, denote the constant slope by <script type="math/tex">k</script>:</p>
+<p>
+<script type="math/tex; mode=display">
+k=\frac{\alpha'(1)-1}{T_c}.
+</script>
+</p>
+<p>The assumption <script type="math/tex">k\ne0</script> means the argument crosses zero with nonzero
+slope; this is what is meant by a <strong>simple zero</strong>. Taking the absolute
+value and then the power gives</p>
+<p>
+<script type="math/tex; mode=display">
+|\alpha(T_r)-T_r|^\gamma\simeq |k|^\gamma|h|^\gamma.
+</script>
+</p>
+<p>Substitute this leading behavior into the correlation:</p>
+<p>
+<script type="math/tex; mode=display">
+c(T_c+h)\simeq
+\frac{0.35c_c}{0.35+\eta|k|^\gamma|h|^\gamma}.
+</script>
+</p>
+<p>Divide numerator and denominator by 0.35:</p>
+<p>
+<script type="math/tex; mode=display">
+c(T_c+h)\simeq
+\frac{c_c}{1+(\eta/0.35)|k|^\gamma|h|^\gamma}.
+</script>
+</p>
+<p>As <script type="math/tex">h</script> approaches zero, the second term in the denominator becomes
+small because <script type="math/tex">\gamma>0</script>. Using <script type="math/tex">1/(1+x)\simeq1-x</script> for small <script type="math/tex">x</script>:</p>
+<p>
+<script type="math/tex; mode=display">
+c(T_c+h)\simeq
+c_c-\frac{c_c\eta}{0.35}|k|^\gamma|h|^\gamma.
+</script>
+</p>
+<p>Thus the local shape is governed by the power <script type="math/tex">|h|^\gamma</script>.
+The symbol <script type="math/tex">\simeq</script> here means the leading small-departure behavior:
+the omitted terms are smaller than the displayed correction. We assume
+<script type="math/tex">c_c\eta\ne0</script>; otherwise the shift is constant.</p>
+<h3 id="2-check-the-first-derivative-using-the-slope-of-a-secant">2. Check the first derivative using the slope of a secant</h3>
+<p>The derivative at the critical point is defined by</p>
+<p>
+<script type="math/tex; mode=display">
+c_T(T_c)=\lim_{h\to0}\frac{c(T_c+h)-c(T_c)}{h}.
+</script>
+</p>
+<p>Subtract <script type="math/tex">c(T_c)=c_c</script> from the approximation above and divide by <script type="math/tex">h</script>:</p>
+<p>
+<script type="math/tex; mode=display">
+\frac{c(T_c+h)-c_c}{h}
+\simeq
+-\frac{c_c\eta}{0.35}|k|^\gamma\frac{|h|^\gamma}{h}.
+</script>
+</p>
+<p>The denominator has the sign of <script type="math/tex">h</script>, whereas the numerator is positive.
+Therefore</p>
+<p>
+<script type="math/tex; mode=display">
+\frac{|h|^\gamma}{h}
+=\operatorname{sgn}(h)|h|^{\gamma-1}.
+</script>
+</p>
+<p>The secant slope behaves as</p>
+<p>
+<script type="math/tex; mode=display">
+\frac{c(T_c+h)-c_c}{h}
+\simeq
+-\frac{c_c\eta}{0.35}|k|^\gamma
+\operatorname{sgn}(h)|h|^{\gamma-1}.
+</script>
+</p>
+<p>We can now inspect the exponent:</p>
+<ul>
+<li><strong><script type="math/tex">0<\gamma<1</script>:</strong> the power is negative, so the slope grows without
+  bound as <script type="math/tex">|h|</script> decreases. The two sides have opposite signs.</li>
+<li><strong><script type="math/tex">\gamma=1</script>:</strong> the power is zero. The slopes remain finite but have
+  opposite signs: the curve has a corner.</li>
+<li><strong><script type="math/tex">\gamma>1</script>:</strong> the power is positive, so both slopes tend to zero.
+  The first derivative exists and is zero.</li>
+</ul>
+<h3 id="3-check-the-second-derivative-as-the-rate-of-change-of-the-slope">3. Check the second derivative as the rate of change of the slope</h3>
+<p>We only need to continue for <script type="math/tex">\gamma>1</script>, since otherwise the first
+derivative already fails to exist. In that case <script type="math/tex">c_T(T_c)=0</script>.</p>
+<p>Using the off-critical first-derivative formula with the same Taylor
+approximation gives, on either side of the critical point,</p>
+<p>
+<script type="math/tex; mode=display">
+c_T(T_c+h)\simeq
+-\frac{c_c\eta\gamma}{0.35}|k|^\gamma
+\operatorname{sgn}(h)|h|^{\gamma-1}.
+</script>
+</p>
+<p>The second derivative is the limiting change of this slope per kelvin:</p>
+<p>
+<script type="math/tex; mode=display">
+c_{TT}(T_c)=
+\lim_{h\to0}\frac{c_T(T_c+h)-c_T(T_c)}{h}.
+</script>
+</p>
+<p>Since the slope at the critical point is zero,</p>
+<p>
+<script type="math/tex; mode=display">
+\frac{c_T(T_c+h)-c_T(T_c)}{h}
+\simeq
+-\frac{c_c\eta\gamma}{0.35}|k|^\gamma
+\frac{\operatorname{sgn}(h)|h|^{\gamma-1}}{h}.
+</script>
+</p>
+<p>Here <script type="math/tex">h=\operatorname{sgn}(h)|h|</script>. The two sign factors cancel,
+and dividing by <script type="math/tex">|h|</script> reduces the exponent by one:</p>
+<p>
+<script type="math/tex; mode=display">
+\frac{c_T(T_c+h)-c_T(T_c)}{h}
+\simeq
+-\frac{c_c\eta\gamma}{0.35}|k|^\gamma|h|^{\gamma-2}.
+</script>
+</p>
+<p>Now the deciding exponent is <script type="math/tex">\gamma-2</script>:</p>
+<ul>
+<li><strong><script type="math/tex">1<\gamma<2</script>:</strong> the power is negative. The second derivative has
+  no finite value, even though the first derivative exists.</li>
+<li><strong><script type="math/tex">\gamma=2</script>:</strong> the power is zero, giving the finite value
+  <script type="math/tex">-2c_c\eta k^2/0.35</script>.</li>
+<li><strong><script type="math/tex">\gamma>2</script>:</strong> the power is positive, giving a second derivative
+  of zero.</li>
+</ul>
+<h3 id="summary-and-assumptions">Summary and assumptions</h3>
+<table>
+<thead>
+<tr>
+<th>Exponent</th>
+<th>First derivative at <script type="math/tex">T_c</script>
+</th>
+<th>Second derivative at <script type="math/tex">T_c</script>
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<script type="math/tex">0<\gamma\le1</script>
+</td>
+<td>Does not exist</td>
+<td>Does not exist</td>
+</tr>
+<tr>
+<td>
+<script type="math/tex">1<\gamma<2</script>
+</td>
+<td>Zero</td>
+<td>No finite derivative</td>
+</tr>
+<tr>
+<td>
+<script type="math/tex">\gamma=2</script>
+</td>
+<td>Zero</td>
+<td>
+<script type="math/tex">-2c_c\eta k^2/0.35</script>
+</td>
+</tr>
+<tr>
+<td>
+<script type="math/tex">\gamma>2</script>
+</td>
+<td>Zero</td>
+<td>Zero</td>
+</tr>
+</tbody>
+</table>
+<p>This table assumes a smooth alpha, a simple zero, and <script type="math/tex">c_c\eta\ne0</script>.
+If <script type="math/tex">c_c=0</script> or <script type="math/tex">\eta=0</script>, the shift is constant. If
+<script type="math/tex">\alpha'(1)=1</script>, the linear Taylor term vanishes and higher-order terms
+must be examined instead; this table cannot be applied directly.</p>
+<p>For the Soave function,</p>
+<p>
+<script type="math/tex; mode=display">
+\alpha(T_r)=[1+\kappa(1-\sqrt{T_r})]^2,
+</script>
+</p>
+<p>its reduced-temperature slope at the critical point is</p>
+<p>
+<script type="math/tex; mode=display">
+\alpha'(1)=-\kappa.
+</script>
+</p>
+<p>Consequently,</p>
+<p>
+<script type="math/tex; mode=display">
+k=-\frac{1+\kappa}{T_c}.
+</script>
+</p>
+<p>The simple-zero assumption therefore holds unless <script type="math/tex">\kappa=-1</script>.
+The same argument applies to any other smooth simple zero of
+<script type="math/tex">\alpha(T_r)-T_r</script>, replacing the critical temperature by that zero&rsquo;s
+temperature.</p>
+<h2 id="references">References</h2>
+<ol>
+<li>
+<p>W.-R. Ji and D.A. Lempe, Fluid Phase Equilibria <strong>130</strong> (1997), 49–63,
+   equations (9)–(10).</p>
+</li>
+<li>
+<p>J. Shi and H. A. Li, “Criterion for determining crossover phenomenon in
+   volume-translated equation of states,” <em>Fluid Phase Equilibria</em> (2016),
+   <a href="https://doi.org/10.1016/j.fluid.2016.09.017">doi:10.1016/j.fluid.2016.09.017</a>.</p>
+</li>
+</ol>
+<p>See also the <a href="index.html">general volume-translation equations</a>.</p>
+    </div>
+  </div>
+      <hr>
+    </div> <!-- /container -->
+    <footer>
+      <div class="container">
+        <div class="row justify-content-between">
+          <div class="col">
+            <p>
+              yaeos
+ was developed by Federico E. Benelli<br>              &copy; 2026 MPL
+</p>
+          </div>
+          <div class="col">
+            <p class="text-end">
+              Documentation generated by
+              <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
+ on 2026-12-01 14:50 +0000             </p>
+          </div>
+        </div>
+        <br>
+      </div> <!-- /container -->
+    </footer>
+  </body>
+</html>

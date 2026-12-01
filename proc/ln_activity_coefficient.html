@@ -94,20 +94,20 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 0.3% of total for procedures.">64 statements</a>
+                 title=" 0.1% of total for procedures.">28 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
               <i class="fa fa-code"></i>
-              <a href="../src/ar_models.f90"> Source File</a>
+              <a href="../src/ge_models.f90"> Source File</a>
             </li>
         </ul>
       </div>
       <div class="col">
         <nav aria-label="breadcrumb">
           <ol class="breadcrumb justify-content-end mb-0">
-                <li class="breadcrumb-item"><a href='../sourcefile/ar_models.f90.html'>ar_models.f90</a></li>
-                <li class="breadcrumb-item"><a href='../module/yaeos__models_ar.html'>yaeos__models_ar</a></li>
+                <li class="breadcrumb-item"><a href='../sourcefile/ge_models.f90.html'>ge_models.f90</a></li>
+                <li class="breadcrumb-item"><a href='../module/yaeos__models_ge.html'>yaeos__models_ge</a></li>
             <li class="breadcrumb-item active" aria-current="page">ln_activity_coefficient</li>
           </ol>
         </nav>
@@ -136,25 +136,13 @@
       </a>
       <div id="vars-0" class="collapse">
         <div class="list-group list-group-flush">
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dpdv~11">dPdV</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dpdn~11">dPdn</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dvdn~6">dVdn</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dlnphi_i_dt">dlnPhi_i_dT</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dlnphi_i_dt_temp">dlnPhi_i_dT_temp</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dlnphidt~4">dlnPhidT</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dlnphidn~4">dlnPhidn</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dn~8">dn</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dp~6">dp</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dt~6">dt</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-gam">gam</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-i~86">i</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-lnphi~3">lnPhi</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-lnphi_i">lnPhi_i</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-lnphi_i_temp">lnPhi_i_temp</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-npure">npure</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-present_derivs~3">present_derivs</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-vi">vi</a>
-            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-vi_temp">vi_temp</a>
+            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-ge~2">Ge</a>
+            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-getn~2">GeTn</a>
+            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-gen~2">Gen</a>
+            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-gen2~2">Gen2</a>
+            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dn">dn</a>
+            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-dt">dt</a>
+            <a class="list-group-item" href="../proc/ln_activity_coefficient.html#variable-tt">tt</a>
         </div>
       </div>
     </div>
@@ -184,28 +172,21 @@
     </div>
     
     <div class="col-md-9" id='text'>
-    <h2>private  subroutine ln_activity_coefficient(eos, n, P, T, root_type, lngamma, dlngammadP, dlngammadT, dlngammadn)  
+    <h2>public  subroutine ln_activity_coefficient(self, n, T, lngamma, dlngammadT, dlngammadn)  
 </h2>
     
 
-    <p>Calculate natural logarithm of activity coefficients and its
-derivatives given pressure and temperature.</p>
-<h1 id="examples">Examples</h1>
-<div class="codehilite"><pre><span></span><code><span class="n">eos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">PengRobinson76</span><span class="p">(</span><span class="n">Tc</span><span class="p">,</span><span class="w"> </span><span class="n">Pc</span><span class="p">,</span><span class="w"> </span><span class="n">w</span><span class="p">)</span>
-
-<span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">1.0_pr</span><span class="p">,</span><span class="w"> </span><span class="mf">1.0_pr</span><span class="p">]</span>
-<span class="n">T</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">30</span><span class="mf">0.0_pr</span>
-<span class="n">P</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0_pr</span>
-
-<span class="k">call </span><span class="n">eos</span><span class="p">%</span><span class="n">ln_activity_coefficient</span><span class="p">(&amp;</span>
-<span class="w">   </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">P</span><span class="p">,</span><span class="w"> </span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">root_type</span><span class="o">=</span><span class="s2">&quot;stable&quot;</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
-<span class="w">   </span><span class="n">lngamma</span><span class="o">=</span><span class="n">lngamma</span><span class="p">,</span><span class="w"> </span><span class="n">dlngammadP</span><span class="o">=</span><span class="n">dlngammadP</span><span class="p">,</span><span class="w"> </span><span class="p">&amp;</span>
-<span class="w">   </span><span class="n">dlngammadT</span><span class="o">=</span><span class="n">dlngammadT</span><span class="p">,</span><span class="w"> </span><span class="n">dlngammadn</span><span class="o">=</span><span class="n">dlngammadn</span><span class="w"> </span><span class="p">&amp;</span>
-<span class="w">   </span><span class="p">)</span>
-</code></pre></div>
+    <h1 id="ln_activity_coefficient">ln_activity_coefficient</h1>
+<h1 id="description">Description</h1>
+<p>Calculate natural logarithm of activity coefficients.</p>
+<p>
+<script type="math/tex; mode=display">
+ \ln \gamma_i = \frac{1}{RT} \frac{\partial G^E}{\partial n_i}
+</script>
+</p>
 
     <h3>Type Bound</h3>
-    <p><a href='../type/armodel.html'>ArModel</a></p>
+    <p><a href='../type/gemodel.html'>GeModel</a></p>
 
     <h3>Arguments</h3>
         <table class="table table-striped varlist">
@@ -220,22 +201,22 @@ derivatives given pressure and temperature.</p>
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-eos~26"></span>
-              class(<a href='../type/armodel.html'>ArModel</a>),
+              <span class="anchor" id="variable-self~8"></span>
+              class(<a href='../type/gemodel.html'>GeModel</a>),
             </td>
 <td>intent(in)</td>
               <td></td>            <td>
               
             </td>
             <td>::</td>
-            <td><strong>eos</strong></td>
+            <td><strong>self</strong></td>
             <td>
                 <p>Model</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-n~64"></span>
+              <span class="anchor" id="variable-n~10"></span>
               real(kind=pr),
             </td>
 <td>intent(in)</td>
@@ -245,27 +226,12 @@ derivatives given pressure and temperature.</p>
             <td>::</td>
             <td><strong>n</strong>(:)</td>
             <td>
-                <p>Moles number vector</p>
+                <p>Moles vector</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-p~58"></span>
-              real(kind=pr),
-            </td>
-<td>intent(in)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>P</strong></td>
-            <td>
-                <p>Pressure [bar]</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-t~79"></span>
+              <span class="anchor" id="variable-t~27"></span>
               real(kind=pr),
             </td>
 <td>intent(in)</td>
@@ -280,22 +246,6 @@ derivatives given pressure and temperature.</p>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-root_type~12"></span>
-              character(len=*),
-            </td>
-<td>intent(in)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>root_type</strong></td>
-            <td>
-                <p>Desired root-type to solve. Options are:
-<code>["liquid", "vapor", "stable"]</code></p>
-            </td>
-        </tr>
-        <tr>
-            <td>
               <span class="anchor" id="variable-lngamma"></span>
               real(kind=pr),
             </td>
@@ -304,26 +254,9 @@ derivatives given pressure and temperature.</p>
               
             </td>
             <td>::</td>
-            <td><strong>lngamma</strong>(size(n))</td>
+            <td><strong>lngamma</strong>(:)</td>
             <td>
-                <p>Natural logarithm of activity coefficient</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dlngammadp"></span>
-              real(kind=pr),
-            </td>
-<td>intent(out),</td>
-              <td>optional</td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dlngammadP</strong>(size(n))</td>
-            <td>
-                <p>
-<script type="math/tex">\frac{d\ln\gamma}{dP}</script>
-</p>
+                <p>Natural logarithm of activity coefficients</p>
             </td>
         </tr>
         <tr>
@@ -339,7 +272,7 @@ derivatives given pressure and temperature.</p>
             <td><strong>dlngammadT</strong>(size(n))</td>
             <td>
                 <p>
-<script type="math/tex">\frac{d\ln\gamma}{dT}</script>
+<script type="math/tex">\frac{d\ln \gamma_i}{dT}</script>
 </p>
             </td>
         </tr>
@@ -356,7 +289,7 @@ derivatives given pressure and temperature.</p>
             <td><strong>dlngammadn</strong>(size(n),size(n))</td>
             <td>
                 <p>
-<script type="math/tex">\frac{d\ln\gamma}{dn}</script>
+<script type="math/tex">\frac{d\ln \gamma_i}{dn_j}</script>
 </p>
             </td>
         </tr>
@@ -375,123 +308,32 @@ derivatives given pressure and temperature.</p>
 <!-- Generated by graphviz version 14.1.2 (0)
  -->
 <!-- Title: proc~~ln_activity_coefficient~~CallsGraph Pages: 1 -->
-<svg id="procln_activity_coefficientCallsGraph" width="641pt" height="103pt"
- viewBox="0.00 0.00 641.00 103.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="proc~~ln_activity_coefficient~~CallsGraph" class="graph" transform="scale(0.881584 0.881584) rotate(0) translate(4 112.27)">
+<svg id="procln_activity_coefficientCallsGraph" width="308pt" height="32pt"
+ viewBox="0.00 0.00 308.00 32.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="proc~~ln_activity_coefficient~~CallsGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 28.27)">
 <title>proc~~ln_activity_coefficient~~CallsGraph</title>
-<polygon fill="white" stroke="none" points="-4,4 -4,-112.27 723.1,-112.27 723.1,4 -4,4"/>
+<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 303.79,-28.27 303.79,4 -4,4"/>
 <!-- proc~ln_activity_coefficient -->
 <g id="proc~~ln_activity_coefficient~~CallsGraph_node1" class="node">
 <title>proc~ln_activity_coefficient</title>
-<polygon fill="none" stroke="black" points="180.27,-87.27 0,-87.27 0,-63 180.27,-63 180.27,-87.27"/>
-<text xml:space="preserve" text-anchor="middle" x="90.13" y="-71.54" font-family="Helvetica,sans-Serif" font-size="10.50">ArModel%ln_activity_coefficient</text>
+<polygon fill="none" stroke="black" points="183.27,-24.27 0,-24.27 0,0 183.27,0 183.27,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="91.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">GeModel%ln_activity_coefficient</text>
 </g>
-<!-- proc~lnphi_pt -->
+<!-- excess_gibbs -->
 <g id="proc~~ln_activity_coefficient~~CallsGraph_node2" class="node">
-<title>proc~lnphi_pt</title>
-<g id="a_proc~~ln_activity_coefficient~~CallsGraph_node2"><a xlink:href="../proc/lnphi_pt.html" xlink:title="ArModel%lnphi_pt">
-<polygon fill="#d9534f" stroke="#d9534f" points="323.79,-87.27 216.27,-87.27 216.27,-63 323.79,-63 323.79,-87.27"/>
-<text xml:space="preserve" text-anchor="middle" x="270.03" y="-71.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%lnphi_pt</text>
-</a>
+<title>excess_gibbs</title>
+<polygon fill="#777777" stroke="#777777" points="299.79,-24.27 219.27,-24.27 219.27,0 299.79,0 299.79,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="259.53" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">excess_gibbs</text>
 </g>
-</g>
-<!-- proc~ln_activity_coefficient&#45;&gt;proc~lnphi_pt -->
+<!-- proc~ln_activity_coefficient&#45;&gt;excess_gibbs -->
 <g id="proc~~ln_activity_coefficient~~CallsGraph_edge1" class="edge">
-<title>proc~ln_activity_coefficient&#45;&gt;proc~lnphi_pt</title>
-<path fill="none" stroke="#000000" d="M180.6,-75.14C188.74,-75.14 196.87,-75.14 204.73,-75.14"/>
-<polygon fill="#000000" stroke="#000000" points="204.49,-78.64 214.49,-75.14 204.49,-71.64 204.49,-78.64"/>
-</g>
-<!-- proc~lnphi_vt -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_node3" class="node">
-<title>proc~lnphi_vt</title>
-<g id="a_proc~~ln_activity_coefficient~~CallsGraph_node3"><a xlink:href="../proc/lnphi_vt.html" xlink:title="ArModel%lnphi_vt">
-<polygon fill="#d9534f" stroke="#d9534f" points="466.56,-108.27 359.79,-108.27 359.79,-84 466.56,-84 466.56,-108.27"/>
-<text xml:space="preserve" text-anchor="middle" x="413.17" y="-92.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%lnphi_vt</text>
-</a>
-</g>
-</g>
-<!-- proc~lnphi_pt&#45;&gt;proc~lnphi_vt -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_edge2" class="edge">
-<title>proc~lnphi_pt&#45;&gt;proc~lnphi_vt</title>
-<path fill="none" stroke="#000000" d="M323.99,-83.01C331.86,-84.19 340.04,-85.4 348.11,-86.6"/>
-<polygon fill="#000000" stroke="#000000" points="347.49,-90.05 357.89,-88.06 348.52,-83.12 347.49,-90.05"/>
-</g>
-<!-- proc~volume~2 -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_node4" class="node">
-<title>proc~volume~2</title>
-<g id="a_proc~~ln_activity_coefficient~~CallsGraph_node4"><a xlink:href="../proc/volume~2.html" xlink:title="ArModel%volume">
-<polygon fill="#d9534f" stroke="#d9534f" points="465.81,-66.27 360.54,-66.27 360.54,-42 465.81,-42 465.81,-66.27"/>
-<text xml:space="preserve" text-anchor="middle" x="413.17" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%volume</text>
-</a>
-</g>
-</g>
-<!-- proc~lnphi_pt&#45;&gt;proc~volume~2 -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_edge3" class="edge">
-<title>proc~lnphi_pt&#45;&gt;proc~volume~2</title>
-<path fill="none" stroke="#000000" d="M323.99,-67.26C332.16,-66.04 340.67,-64.77 349.04,-63.53"/>
-<polygon fill="#000000" stroke="#000000" points="349.45,-67.01 358.83,-62.07 348.42,-60.08 349.45,-67.01"/>
-</g>
-<!-- residual_helmholtz -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_node7" class="node">
-<title>residual_helmholtz</title>
-<polygon fill="#777777" stroke="#777777" points="613.83,-108.27 502.56,-108.27 502.56,-84 613.83,-84 613.83,-108.27"/>
-<text xml:space="preserve" text-anchor="middle" x="558.19" y="-92.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">residual_helmholtz</text>
-</g>
-<!-- proc~lnphi_vt&#45;&gt;residual_helmholtz -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_edge4" class="edge">
-<title>proc~lnphi_vt&#45;&gt;residual_helmholtz</title>
-<path fill="none" stroke="#000000" d="M467.02,-96.14C474.72,-96.14 482.73,-96.14 490.66,-96.14"/>
-<polygon fill="#000000" stroke="#000000" points="490.65,-99.64 500.65,-96.14 490.65,-92.64 490.65,-99.64"/>
-</g>
-<!-- get_v0 -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_node5" class="node">
-<title>get_v0</title>
-<polygon fill="#777777" stroke="#777777" points="585.19,-66.27 531.19,-66.27 531.19,-42 585.19,-42 585.19,-66.27"/>
-<text xml:space="preserve" text-anchor="middle" x="558.19" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">get_v0</text>
-</g>
-<!-- proc~volume~2&#45;&gt;get_v0 -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_edge5" class="edge">
-<title>proc~volume~2&#45;&gt;get_v0</title>
-<path fill="none" stroke="#000000" d="M466.21,-54.13C483.95,-54.13 503.42,-54.13 519.78,-54.13"/>
-<polygon fill="#000000" stroke="#000000" points="519.56,-57.64 529.56,-54.14 519.56,-50.64 519.56,-57.64"/>
-</g>
-<!-- interface~newton -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_node6" class="node">
-<title>interface~newton</title>
-<g id="a_proc~~ln_activity_coefficient~~CallsGraph_node6"><a xlink:href="../interface/newton.html" xlink:title="newton">
-<polygon fill="#a7506f" stroke="#a7506f" points="585.19,-24.27 531.19,-24.27 531.19,0 585.19,0 585.19,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="558.19" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">newton</text>
-</a>
-</g>
-</g>
-<!-- proc~volume~2&#45;&gt;interface~newton -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_edge6" class="edge">
-<title>proc~volume~2&#45;&gt;interface~newton</title>
-<path fill="none" stroke="#000000" d="M457.09,-41.53C477.17,-35.64 500.86,-28.68 520.15,-23.01"/>
-<polygon fill="#000000" stroke="#000000" points="520.88,-26.45 529.48,-20.27 518.9,-19.73 520.88,-26.45"/>
-</g>
-<!-- proc~newton_1d -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_node8" class="node">
-<title>proc~newton_1d</title>
-<g id="a_proc~~ln_activity_coefficient~~CallsGraph_node8"><a xlink:href="../proc/newton_1d.html" xlink:title="newton_1d">
-<polygon fill="#d9534f" stroke="#d9534f" points="719.1,-24.27 649.83,-24.27 649.83,0 719.1,0 719.1,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="684.46" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">newton_1d</text>
-</a>
-</g>
-</g>
-<!-- interface~newton&#45;&gt;proc~newton_1d -->
-<g id="proc~~ln_activity_coefficient~~CallsGraph_edge7" class="edge">
-<title>interface~newton&#45;&gt;proc~newton_1d</title>
-<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M585.55,-12.13C600.86,-12.13 620.57,-12.13 638.29,-12.13"/>
-<polygon fill="#000000" stroke="#000000" points="638.07,-15.64 648.07,-12.14 638.07,-8.64 638.07,-15.64"/>
+<title>proc~ln_activity_coefficient&#45;&gt;excess_gibbs</title>
+<path fill="none" stroke="#000000" d="M183.35,-12.13C191.69,-12.13 199.92,-12.13 207.71,-12.13"/>
+<polygon fill="#000000" stroke="#000000" points="207.62,-15.64 217.62,-12.14 207.62,-8.64 207.62,-15.64"/>
 </g>
 </g>
 </svg>
-</div>                <script>
-                  var panprocln_activity_coefficientCallsGraph = svgPanZoom('#procln_activity_coefficientCallsGraph',
-                    {zoomEnabled: true, controlIconsEnabled: true, fit: true, center: true,}
-                  );
-                </script>          <div>
+</div>          <div>
             <a type="button" class="graph-help" data-bs-toggle="modal" href="#CallsGraph-help-text">Help</a>
           </div>
           <div class="modal fade" id="CallsGraph-help-text" tabindex="-1" role="dialog">
@@ -581,106 +423,31 @@ implementation in a submodule of an interface in a parent module.
 <!-- Generated by graphviz version 14.1.2 (0)
  -->
 <!-- Title: proc~~ln_activity_coefficient~~CalledByGraph Pages: 1 -->
-<svg id="procln_activity_coefficientCalledByGraph" width="414pt" height="242pt"
- viewBox="0.00 0.00 414.00 242.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="proc~~ln_activity_coefficient~~CalledByGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 238.27)">
+<svg id="procln_activity_coefficientCalledByGraph" width="320pt" height="32pt"
+ viewBox="0.00 0.00 320.00 32.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="proc~~ln_activity_coefficient~~CalledByGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 28.27)">
 <title>proc~~ln_activity_coefficient~~CalledByGraph</title>
-<polygon fill="white" stroke="none" points="-4,4 -4,-238.27 410.29,-238.27 410.29,4 -4,4"/>
+<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 315.79,-28.27 315.79,4 -4,4"/>
 <!-- proc~ln_activity_coefficient -->
 <g id="proc~~ln_activity_coefficient~~CalledByGraph_node1" class="node">
 <title>proc~ln_activity_coefficient</title>
-<polygon fill="none" stroke="black" points="406.29,-129.27 226.02,-129.27 226.02,-105 406.29,-105 406.29,-129.27"/>
-<text xml:space="preserve" text-anchor="middle" x="316.16" y="-113.54" font-family="Helvetica,sans-Serif" font-size="10.50">ArModel%ln_activity_coefficient</text>
+<polygon fill="none" stroke="black" points="311.79,-24.27 128.52,-24.27 128.52,0 311.79,0 311.79,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="220.16" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">GeModel%ln_activity_coefficient</text>
 </g>
-<!-- proc~enthalpy_excess -->
+<!-- proc~ge_consistency -->
 <g id="proc~~ln_activity_coefficient~~CalledByGraph_node2" class="node">
-<title>proc~enthalpy_excess</title>
-<g id="a_proc~~ln_activity_coefficient~~CalledByGraph_node2"><a xlink:href="../proc/enthalpy_excess.html" xlink:title="ArModel%enthalpy_excess">
-<polygon fill="#d9534f" stroke="#d9534f" points="171.27,-234.27 18.75,-234.27 18.75,-210 171.27,-210 171.27,-234.27"/>
-<text xml:space="preserve" text-anchor="middle" x="95.01" y="-218.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%enthalpy_excess</text>
+<title>proc~ge_consistency</title>
+<g id="a_proc~~ln_activity_coefficient~~CalledByGraph_node2"><a xlink:href="../proc/ge_consistency.html" xlink:title="ge_consistency">
+<polygon fill="#d9534f" stroke="#d9534f" points="92.52,-24.27 0,-24.27 0,0 92.52,0 92.52,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="46.26" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ge_consistency</text>
 </a>
 </g>
 </g>
-<!-- proc~enthalpy_excess&#45;&gt;proc~ln_activity_coefficient -->
+<!-- proc~ge_consistency&#45;&gt;proc~ln_activity_coefficient -->
 <g id="proc~~ln_activity_coefficient~~CalledByGraph_edge1" class="edge">
-<title>proc~enthalpy_excess&#45;&gt;proc~ln_activity_coefficient</title>
-<path fill="none" stroke="#000000" d="M165.74,-209.63C174.07,-207.24 182.34,-204.43 190.02,-201.13 228.44,-184.64 267.65,-156.01 291.7,-136.82"/>
-<polygon fill="#000000" stroke="#000000" points="293.7,-139.7 299.26,-130.68 289.29,-134.27 293.7,-139.7"/>
-</g>
-<!-- proc~entropy_excess -->
-<g id="proc~~ln_activity_coefficient~~CalledByGraph_node3" class="node">
-<title>proc~entropy_excess</title>
-<g id="a_proc~~ln_activity_coefficient~~CalledByGraph_node3"><a xlink:href="../proc/entropy_excess.html" xlink:title="ArModel%entropy_excess">
-<polygon fill="#d9534f" stroke="#d9534f" points="168.27,-192.27 21.75,-192.27 21.75,-168 168.27,-168 168.27,-192.27"/>
-<text xml:space="preserve" text-anchor="middle" x="95.01" y="-176.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%entropy_excess</text>
-</a>
-</g>
-</g>
-<!-- proc~entropy_excess&#45;&gt;proc~ln_activity_coefficient -->
-<g id="proc~~ln_activity_coefficient~~CalledByGraph_edge2" class="edge">
-<title>proc~entropy_excess&#45;&gt;proc~ln_activity_coefficient</title>
-<path fill="none" stroke="#000000" d="M156.67,-167.56C167.82,-164.97 179.31,-162.12 190.02,-159.13 216.89,-151.65 246.5,-141.78 270.17,-133.5"/>
-<polygon fill="#000000" stroke="#000000" points="271.24,-136.83 279.5,-130.2 268.91,-130.23 271.24,-136.83"/>
-</g>
-<!-- proc~gibbs_excess -->
-<g id="proc~~ln_activity_coefficient~~CalledByGraph_node4" class="node">
-<title>proc~gibbs_excess</title>
-<g id="a_proc~~ln_activity_coefficient~~CalledByGraph_node4"><a xlink:href="../proc/gibbs_excess.html" xlink:title="ArModel%gibbs_excess">
-<polygon fill="#d9534f" stroke="#d9534f" points="162.27,-150.27 27.75,-150.27 27.75,-126 162.27,-126 162.27,-150.27"/>
-<text xml:space="preserve" text-anchor="middle" x="95.01" y="-134.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%gibbs_excess</text>
-</a>
-</g>
-</g>
-<!-- proc~gibbs_excess&#45;&gt;proc~ln_activity_coefficient -->
-<g id="proc~~ln_activity_coefficient~~CalledByGraph_edge3" class="edge">
-<title>proc~gibbs_excess&#45;&gt;proc~ln_activity_coefficient</title>
-<path fill="none" stroke="#000000" d="M162.65,-131.75C178.97,-130.18 196.8,-128.48 214.33,-126.8"/>
-<polygon fill="#000000" stroke="#000000" points="214.66,-130.28 224.29,-125.84 214,-123.31 214.66,-130.28"/>
-</g>
-<!-- proc~helmholtz_excess -->
-<g id="proc~~ln_activity_coefficient~~CalledByGraph_node5" class="node">
-<title>proc~helmholtz_excess</title>
-<g id="a_proc~~ln_activity_coefficient~~CalledByGraph_node5"><a xlink:href="../proc/helmholtz_excess.html" xlink:title="ArModel%helmholtz_excess">
-<polygon fill="#d9534f" stroke="#d9534f" points="174.27,-108.27 15.75,-108.27 15.75,-84 174.27,-84 174.27,-108.27"/>
-<text xml:space="preserve" text-anchor="middle" x="95.01" y="-92.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%helmholtz_excess</text>
-</a>
-</g>
-</g>
-<!-- proc~helmholtz_excess&#45;&gt;proc~ln_activity_coefficient -->
-<g id="proc~~ln_activity_coefficient~~CalledByGraph_edge4" class="edge">
-<title>proc~helmholtz_excess&#45;&gt;proc~ln_activity_coefficient</title>
-<path fill="none" stroke="#000000" d="M174.51,-103.66C187.46,-104.9 201.05,-106.2 214.45,-107.48"/>
-<polygon fill="#000000" stroke="#000000" points="213.86,-110.94 224.15,-108.41 214.53,-103.98 213.86,-110.94"/>
-</g>
-<!-- proc~internal_energy_excess -->
-<g id="proc~~ln_activity_coefficient~~CalledByGraph_node6" class="node">
-<title>proc~internal_energy_excess</title>
-<g id="a_proc~~ln_activity_coefficient~~CalledByGraph_node6"><a xlink:href="../proc/internal_energy_excess.html" xlink:title="ArModel%internal_energy_excess">
-<polygon fill="#d9534f" stroke="#d9534f" points="190.02,-66.27 0,-66.27 0,-42 190.02,-42 190.02,-66.27"/>
-<text xml:space="preserve" text-anchor="middle" x="95.01" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%internal_energy_excess</text>
-</a>
-</g>
-</g>
-<!-- proc~internal_energy_excess&#45;&gt;proc~ln_activity_coefficient -->
-<g id="proc~~ln_activity_coefficient~~CalledByGraph_edge5" class="edge">
-<title>proc~internal_energy_excess&#45;&gt;proc~ln_activity_coefficient</title>
-<path fill="none" stroke="#000000" d="M156.67,-66.71C167.82,-69.3 179.31,-72.15 190.02,-75.14 216.89,-82.62 246.5,-92.49 270.17,-100.77"/>
-<polygon fill="#000000" stroke="#000000" points="268.91,-104.04 279.5,-104.07 271.24,-97.44 268.91,-104.04"/>
-</g>
-<!-- proc~volume_excess -->
-<g id="proc~~ln_activity_coefficient~~CalledByGraph_node7" class="node">
-<title>proc~volume_excess</title>
-<g id="a_proc~~ln_activity_coefficient~~CalledByGraph_node7"><a xlink:href="../proc/volume_excess.html" xlink:title="ArModel%volume_excess">
-<polygon fill="#d9534f" stroke="#d9534f" points="167.89,-24.27 22.12,-24.27 22.12,0 167.89,0 167.89,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="95.01" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%volume_excess</text>
-</a>
-</g>
-</g>
-<!-- proc~volume_excess&#45;&gt;proc~ln_activity_coefficient -->
-<g id="proc~~ln_activity_coefficient~~CalledByGraph_edge6" class="edge">
-<title>proc~volume_excess&#45;&gt;proc~ln_activity_coefficient</title>
-<path fill="none" stroke="#000000" d="M165.74,-24.64C174.07,-27.03 182.34,-29.84 190.02,-33.13 228.44,-49.63 267.65,-78.26 291.7,-97.45"/>
-<polygon fill="#000000" stroke="#000000" points="289.29,-100 299.26,-103.59 293.7,-94.57 289.29,-100"/>
+<title>proc~ge_consistency&#45;&gt;proc~ln_activity_coefficient</title>
+<path fill="none" stroke="#000000" d="M92.87,-12.13C100.4,-12.13 108.45,-12.13 116.72,-12.13"/>
+<polygon fill="#000000" stroke="#000000" points="116.58,-15.64 126.58,-12.14 116.58,-8.64 116.58,-15.64"/>
 </g>
 </g>
 </svg>
@@ -780,15 +547,15 @@ implementation in a submodule of an interface in a parent module.
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-dpdv~11"></span>
+              <span class="anchor" id="variable-ge~2"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>dPdV</strong></td>
+            <td><strong>Ge</strong></td>
                 <td></td>
                 <td></td>
             <td>
@@ -797,15 +564,15 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dpdn~11"></span>
+              <span class="anchor" id="variable-getn~2"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>dPdn</strong>(size(n))</td>
+            <td><strong>GeTn</strong>(size(n))</td>
                 <td></td>
                 <td></td>
             <td>
@@ -814,15 +581,15 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dvdn~6"></span>
+              <span class="anchor" id="variable-gen~2"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>dVdn</strong>(size(n))</td>
+            <td><strong>Gen</strong>(size(n))</td>
                 <td></td>
                 <td></td>
             <td>
@@ -831,15 +598,15 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dlnphi_i_dt"></span>
+              <span class="anchor" id="variable-gen2~2"></span>
               real(kind=pr),
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>dlnPhi_i_dT</strong>(size(n))</td>
+            <td><strong>Gen2</strong>(size(n),size(n))</td>
                 <td></td>
                 <td></td>
             <td>
@@ -848,61 +615,10 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dlnphi_i_dt_temp"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dlnPhi_i_dT_temp</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dlnphidt~4"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dlnPhidT</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dlnphidn~4"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dlnPhidn</strong>(size(n),size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dn~8"></span>
+              <span class="anchor" id="variable-dn"></span>
               logical,
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
@@ -916,27 +632,10 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dp~6"></span>
+              <span class="anchor" id="variable-dt"></span>
               logical,
             </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dp</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dt~6"></span>
-              logical,
-            </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
@@ -950,151 +649,15 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-gam"></span>
+              <span class="anchor" id="variable-tt"></span>
               logical,
             </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>gam</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-i~86"></span>
-              integer,
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>i</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Loop/index variable.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-lnphi~3"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>lnPhi</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Log fugacity coefficients.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-lnphi_i"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>lnPhi_i</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Logarithmic thermodynamic quantity or intermediate.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-lnphi_i_temp"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>lnPhi_i_temp</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Logarithmic thermodynamic quantity or intermediate.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-npure"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>npure</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-present_derivs~3"></span>
-              logical,
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>present_derivs</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-vi"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>vi</strong>(size(n))</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-vi_temp"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>vi_temp</strong></td>
+            <td><strong>tt</strong></td>
                 <td></td>
                 <td></td>
             <td>
@@ -1134,7 +697,7 @@ implementation in a submodule of an interface in a parent module.
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-11-18 15:31 +0000             </p>
+ on 2026-12-01 14:50 +0000             </p>
           </div>
         </div>
         <br>

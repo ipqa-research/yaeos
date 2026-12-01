@@ -1,0 +1,372 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Volume translations &mdash; yaeos 4.5.5 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="../../_static/nbsphinx-code-cells.css?v=2aa19091" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=06fc0226"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../_static/copybutton.js?v=f281be69"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+      <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="Multifluid Equations of State" href="multifluid_eos/multifluid_eos.html" />
+    <link rel="prev" title="Mixing Rules" href="cubic_eos/cubic_mixing_rules.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            yaeos
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Tutorial</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../tutorial_tree.html">Tutorial</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="../tutorial_tree.html#suggested-route">Suggested route</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../getting_started.html">Getting Started</a></li>
+<li class="toctree-l3 current"><a class="reference internal" href="equations_of_state.html">Equations of State (EoS)</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="bulk_properties.html">Bulk Properties</a></li>
+<li class="toctree-l4"><a class="reference internal" href="cubic_eos/cubic_eos.html">Cubic Equations of State</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">Volume translations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="multifluid_eos/multifluid_eos.html">Multifluid Equations of State</a></li>
+<li class="toctree-l4"><a class="reference internal" href="saft_eos/saft_eos.html">SAFT Equations of State</a></li>
+<li class="toctree-l4"><a class="reference internal" href="phase_equilibrium/phase_equilibrium.html">Phase Equilibrium Calculations</a></li>
+<li class="toctree-l4"><a class="reference internal" href="gpec/gpec.html">GPEC (Global Phase Equilibrium Calculations)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="fitting/fitting.html">Fitting Equations of State</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../gibbs_excess/gibbs_excess.html">Excess Gibbs models</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API documentation</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../core.html">Core Module</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../models/init.html">Models</a></li>
+</ul>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../gpec.html">GPEC module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../envelopes.html">Envelopes Module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../fitting/init.html">EoS Fitting Module</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tools/init.html">Tools</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">yaeos</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../tutorial_tree.html">Tutorial</a></li>
+          <li class="breadcrumb-item"><a href="equations_of_state.html">Equations of State (EoS)</a></li>
+      <li class="breadcrumb-item active">Volume translations</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../../_sources/tutorial/equations_of_state/volume_translations.ipynb.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="Volume-translations">
+<h1>Volume translations<a class="headerlink" href="#Volume-translations" title="Link to this heading"></a></h1>
+<p>An equation of state can predict phase behavior reasonably well while giving less accurate liquid densities. A volume translation changes the volume associated with a state of a base EOS. Here we construct constant, linear and Ji–Lempe translations, and compare each with its own base model.</p>
+<p>The numerical parameters below are examples, not a density fit. They illustrate the API and do not establish accuracy for methane–ethane.</p>
+<section id="Volume-convention-and-units">
+<h2>Volume convention and units<a class="headerlink" href="#Volume-convention-and-units" title="Link to this heading"></a></h2>
+<p>For component amounts <span class="math notranslate nohighlight">\(n_i\)</span> in mol, the <strong>total</strong> displacement is <span class="math notranslate nohighlight">\(C=\sum_i n_i c_i(T)\)</span> in L. The translated model at physical volume <span class="math notranslate nohighlight">\(V\)</span> evaluates the base EOS at <span class="math notranslate nohighlight">\(W=V+C\)</span>. Thus, at the same pressure, temperature, composition and corresponding root,</p>
+<div class="math notranslate nohighlight">
+\[V_{\rm translated}=V_{\rm base}-C.\]</div>
+<p>Positive <span class="math notranslate nohighlight">\(C\)</span> decreases the physical volume. Temperatures are in K, pressures in bar, molar shifts in L/mol, and volumes returned by <code class="docutils literal notranslate"><span class="pre">volume</span></code> are total volumes in L. Here the amounts do not sum to one, so the total volume is not the molar volume.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="o">%</span><span class="k">matplotlib</span> inline
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">yaeos</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">ConstantVolumeTranslation</span><span class="p">,</span>
+    <span class="n">JiLempeVolumeTranslation</span><span class="p">,</span>
+    <span class="n">LinearVolumeTranslation</span><span class="p">,</span>
+    <span class="n">PengRobinson76</span><span class="p">,</span>
+    <span class="n">SoaveRedlichKwong</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Methane, ethane: keep this order in every array.</span>
+<span class="n">tc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">190.564</span><span class="p">,</span> <span class="mf">305.32</span><span class="p">])</span>  <span class="c1"># K</span>
+<span class="n">pc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">45.99</span><span class="p">,</span> <span class="mf">48.72</span><span class="p">])</span>     <span class="c1"># bar</span>
+<span class="n">omega</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0115</span><span class="p">,</span> <span class="mf">0.0995</span><span class="p">])</span>
+<span class="n">vc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0986</span><span class="p">,</span> <span class="mf">0.1455</span><span class="p">])</span>   <span class="c1"># illustrative critical molar volumes, L/mol</span>
+
+<span class="n">n</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.8</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">])</span>         <span class="c1"># mol</span>
+<span class="n">temperature</span> <span class="o">=</span> <span class="mf">330.0</span>                <span class="c1"># K</span>
+<span class="n">pressure</span> <span class="o">=</span> <span class="mf">1.0</span>                     <span class="c1"># bar</span>
+<span class="n">root</span> <span class="o">=</span> <span class="s2">&quot;vapor&quot;</span>
+
+<span class="n">srk</span> <span class="o">=</span> <span class="n">SoaveRedlichKwong</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">omega</span><span class="p">)</span>
+<span class="n">pr</span> <span class="o">=</span> <span class="n">PengRobinson76</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">omega</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="1.-Constant-translation">
+<h2>1. Constant translation<a class="headerlink" href="#1.-Constant-translation" title="Link to this heading"></a></h2>
+<p>Supply one constant shift per component. The model copies the configured base EOS at construction: subsequent changes to <code class="docutils literal notranslate"><span class="pre">pr</span></code> do not change that copy.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">c</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.012</span><span class="p">,</span> <span class="mf">0.021</span><span class="p">])</span>  <span class="c1"># L/mol; illustrative</span>
+<span class="n">constant</span> <span class="o">=</span> <span class="n">ConstantVolumeTranslation</span><span class="p">(</span><span class="n">pr</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span>
+
+<span class="n">base_volume</span> <span class="o">=</span> <span class="n">pr</span><span class="o">.</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pressure</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+<span class="n">constant_volume</span> <span class="o">=</span> <span class="n">constant</span><span class="o">.</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pressure</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+<span class="n">expected</span> <span class="o">=</span> <span class="n">base_volume</span> <span class="o">-</span> <span class="n">n</span> <span class="o">@</span> <span class="n">c</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;PR volume:         </span><span class="si">{</span><span class="n">base_volume</span><span class="si">:</span><span class="s2">.8f</span><span class="si">}</span><span class="s2"> L&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Translated volume: </span><span class="si">{</span><span class="n">constant_volume</span><span class="si">:</span><span class="s2">.8f</span><span class="si">}</span><span class="s2"> L&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Expected V_base-C: </span><span class="si">{</span><span class="n">expected</span><span class="si">:</span><span class="s2">.8f</span><span class="si">}</span><span class="s2"> L&quot;</span><span class="p">)</span>
+<span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_allclose</span><span class="p">(</span><span class="n">constant_volume</span><span class="p">,</span> <span class="n">expected</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+PR volume:         62.83596184 L
+Translated volume: 62.79486184 L
+Expected V_base-C: 62.79486184 L
+</pre></div></div>
+</div>
+<section id="Constant-shift-correlations">
+<h3>Constant-shift correlations<a class="headerlink" href="#Constant-shift-correlations" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">psrk_correlation</span></code> estimates SRK shifts; <code class="docutils literal notranslate"><span class="pre">vtpr_correlation</span></code> estimates PR76 shifts. Both return an array of <strong>molar shifts</strong> in L/mol, not a model. Pass the returned values to the constructor with the matching base EOS. The PR76 correlation alone does not construct the full VTPR model.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[3]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">c_srk</span> <span class="o">=</span> <span class="n">ConstantVolumeTranslation</span><span class="o">.</span><span class="n">psrk_correlation</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span><span class="p">)</span>
+<span class="n">c_pr</span> <span class="o">=</span> <span class="n">ConstantVolumeTranslation</span><span class="o">.</span><span class="n">vtpr_correlation</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span><span class="p">)</span>
+
+<span class="n">srk_constant</span> <span class="o">=</span> <span class="n">ConstantVolumeTranslation</span><span class="p">(</span><span class="n">srk</span><span class="p">,</span> <span class="n">c_srk</span><span class="p">)</span>
+<span class="n">pr_constant</span> <span class="o">=</span> <span class="n">ConstantVolumeTranslation</span><span class="p">(</span><span class="n">pr</span><span class="p">,</span> <span class="n">c_pr</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;SRK shifts [L/mol]:&quot;</span><span class="p">,</span> <span class="n">c_srk</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;PR76 shifts [L/mol]:&quot;</span><span class="p">,</span> <span class="n">c_pr</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;SRK translated volume [L]:&quot;</span><span class="p">,</span> <span class="n">srk_constant</span><span class="o">.</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pressure</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;PR76 translated volume [L]:&quot;</span><span class="p">,</span> <span class="n">pr_constant</span><span class="o">.</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pressure</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+SRK shifts [L/mol]: [0.00115352 0.00322202]
+PR76 shifts [L/mol]: [0.0034482  0.00380433]
+SRK translated volume [L]: 62.87050756374349
+PR76 translated volume [L]: 62.827496790654436
+</pre></div></div>
+</div>
+</section>
+</section>
+<section id="2.-Linear-temperature-dependent-translation">
+<h2>2. Linear temperature-dependent translation<a class="headerlink" href="#2.-Linear-temperature-dependent-translation" title="Link to this heading"></a></h2>
+<p>For <code class="docutils literal notranslate"><span class="pre">LinearVolumeTranslation</span></code>, <span class="math notranslate nohighlight">\(c_i(T)=a_i+b_iT\)</span>. Intercepts are in L/mol and slopes in L/(mol K). A zero slope recovers the constant model for the same intercept.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[4]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">a</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.010</span><span class="p">,</span> <span class="mf">0.020</span><span class="p">])</span>    <span class="c1"># L/mol; illustrative</span>
+<span class="n">b</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1e-5</span><span class="p">,</span> <span class="o">-</span><span class="mf">2e-5</span><span class="p">])</span>   <span class="c1"># L/(mol K); illustrative</span>
+<span class="n">linear</span> <span class="o">=</span> <span class="n">LinearVolumeTranslation</span><span class="p">(</span><span class="n">pr</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
+
+<span class="k">for</span> <span class="n">temp</span> <span class="ow">in</span> <span class="p">[</span><span class="mf">260.0</span><span class="p">,</span> <span class="mf">330.0</span><span class="p">,</span> <span class="mf">400.0</span><span class="p">]:</span>
+    <span class="n">shift</span> <span class="o">=</span> <span class="n">n</span> <span class="o">@</span> <span class="p">(</span><span class="n">a</span> <span class="o">+</span> <span class="n">b</span> <span class="o">*</span> <span class="n">temp</span><span class="p">)</span>
+    <span class="n">base_v</span> <span class="o">=</span> <span class="n">pr</span><span class="o">.</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pressure</span><span class="p">,</span> <span class="n">temp</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+    <span class="n">translated_v</span> <span class="o">=</span> <span class="n">linear</span><span class="o">.</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pressure</span><span class="p">,</span> <span class="n">temp</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">testing</span><span class="o">.</span><span class="n">assert_allclose</span><span class="p">(</span><span class="n">translated_v</span><span class="p">,</span> <span class="n">base_v</span> <span class="o">-</span> <span class="n">shift</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;T=</span><span class="si">{</span><span class="n">temp</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> K: C=</span><span class="si">{</span><span class="n">shift</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2"> L, V=</span><span class="si">{</span><span class="n">translated_v</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2"> L&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+T=260 K: C=0.028120 L, V=49.266127 L
+T=330 K: C=0.025460 L, V=62.810502 L
+T=400 K: C=0.022800 L, V=76.293864 L
+</pre></div></div>
+</div>
+</section>
+<section id="3.-Ji–Lempe-translation">
+<h2>3. Ji–Lempe translation<a class="headerlink" href="#3.-Ji–Lempe-translation" title="Link to this heading"></a></h2>
+<p>Ji–Lempe requires a <strong>cubic</strong> base EOS. For each pure component it calculates the critical shift <span class="math notranslate nohighlight">\(c_{c,i}\)</span> from the base model’s pure volume at its stored <span class="math notranslate nohighlight">\(T_{c,i}, P_{c,i}\)</span> minus the supplied experimental molar critical volume. Its temperature function uses the configured alpha of that cubic:</p>
+<div class="math notranslate nohighlight">
+\[c_i(T)=c_{c,i}\frac{0.35}{0.35+\eta_i|\alpha_i(T/T_{c,i})-T/T_{c,i}|^{\gamma_i}}.\]</div>
+<p><code class="docutils literal notranslate"><span class="pre">srk_correlation</span></code> and <code class="docutils literal notranslate"><span class="pre">vtpr_correlation</span></code> on <strong>this class</strong> return two dimensionless arrays, <code class="docutils literal notranslate"><span class="pre">(eta,</span> <span class="pre">gamma)</span></code>, not the constant shifts returned by the similarly named constant-translation methods. The latter correlation does not construct a full VTPR model. The original Ji–Lempe correlation was fitted to SRK; using PR76 uses its own alpha function.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[5]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">eta_srk</span><span class="p">,</span> <span class="n">gamma_srk</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="o">.</span><span class="n">srk_correlation</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span><span class="p">)</span>
+<span class="n">eta_pr</span><span class="p">,</span> <span class="n">gamma_pr</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="o">.</span><span class="n">vtpr_correlation</span><span class="p">(</span><span class="n">tc</span><span class="p">,</span> <span class="n">pc</span><span class="p">,</span> <span class="n">vc</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;SRK:  eta =&quot;</span><span class="p">,</span> <span class="n">eta_srk</span><span class="p">,</span> <span class="s2">&quot;gamma =&quot;</span><span class="p">,</span> <span class="n">gamma_srk</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;PR76: eta =&quot;</span><span class="p">,</span> <span class="n">eta_pr</span><span class="p">,</span> <span class="s2">&quot;gamma =&quot;</span><span class="p">,</span> <span class="n">gamma_pr</span><span class="p">)</span>
+
+<span class="c1"># Inspect parameters before construction: eta must be &gt;= 0 and gamma &gt; 0.</span>
+<span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">eta_srk</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">gamma_srk</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
+<span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">eta_pr</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">)</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">gamma_pr</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
+
+<span class="n">ji_srk</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="p">(</span><span class="n">srk</span><span class="p">,</span> <span class="n">vc</span><span class="p">,</span> <span class="n">eta_srk</span><span class="p">,</span> <span class="n">gamma_srk</span><span class="p">)</span>
+<span class="n">ji_pr</span> <span class="o">=</span> <span class="n">JiLempeVolumeTranslation</span><span class="p">(</span><span class="n">pr</span><span class="p">,</span> <span class="n">vc</span><span class="p">,</span> <span class="n">eta_pr</span><span class="p">,</span> <span class="n">gamma_pr</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Ji–Lempe/SRK volume [L]:&quot;</span><span class="p">,</span> <span class="n">ji_srk</span><span class="o">.</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pressure</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Ji–Lempe/PR76 volume [L]:&quot;</span><span class="p">,</span> <span class="n">ji_pr</span><span class="o">.</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pressure</span><span class="p">,</span> <span class="n">temperature</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+SRK:  eta = [4.73924934 3.85379404] gamma = [1.6543061  1.31744434]
+PR76: eta = [5.65633385 6.17419465] gamma = [2.20025878 1.97540765]
+Ji–Lempe/SRK volume [L]: 62.854116927600245
+Ji–Lempe/PR76 volume [L]: 62.81934968267563
+</pre></div></div>
+</div>
+</section>
+<section id="Compare-volume-corrections-over-temperature">
+<h2>Compare volume corrections over temperature<a class="headerlink" href="#Compare-volume-corrections-over-temperature" title="Link to this heading"></a></h2>
+<p>This plot compares each translated model against the <strong>same corresponding base</strong>. At fixed <span class="math notranslate nohighlight">\(P,T,n\)</span>, the difference is <span class="math notranslate nohighlight">\(-C\)</span>. We keep the vapor root and avoid the pure-component critical temperatures in this temperature grid. A selected root is not, by itself, proof that the overall mixture is a single stable phase.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[6]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">temperatures</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">320.0</span><span class="p">,</span> <span class="mf">500.0</span><span class="p">,</span> <span class="mi">40</span><span class="p">)</span>  <span class="c1"># K</span>
+<span class="n">comparisons</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="s2">&quot;Constant / PR76&quot;</span><span class="p">,</span> <span class="n">constant</span><span class="p">,</span> <span class="n">pr</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;Linear / PR76&quot;</span><span class="p">,</span> <span class="n">linear</span><span class="p">,</span> <span class="n">pr</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;Ji–Lempe / SRK&quot;</span><span class="p">,</span> <span class="n">ji_srk</span><span class="p">,</span> <span class="n">srk</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">&quot;Ji–Lempe / PR76&quot;</span><span class="p">,</span> <span class="n">ji_pr</span><span class="p">,</span> <span class="n">pr</span><span class="p">),</span>
+<span class="p">]</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">()</span>
+<span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">translated</span><span class="p">,</span> <span class="n">base</span> <span class="ow">in</span> <span class="n">comparisons</span><span class="p">:</span>
+    <span class="n">differences</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">translated</span><span class="o">.</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pressure</span><span class="p">,</span> <span class="n">temp</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+        <span class="o">-</span> <span class="n">base</span><span class="o">.</span><span class="n">volume</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">pressure</span><span class="p">,</span> <span class="n">temp</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">temp</span> <span class="ow">in</span> <span class="n">temperatures</span>
+    <span class="p">]</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">temperatures</span><span class="p">,</span> <span class="n">differences</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">)</span>
+
+<span class="n">ax</span><span class="o">.</span><span class="n">axhline</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;black&quot;</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">xlabel</span><span class="o">=</span><span class="s2">&quot;Temperature [K]&quot;</span><span class="p">,</span> <span class="n">ylabel</span><span class="o">=</span><span class="s2">&quot;V translated − V base [L]&quot;</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<img alt="../../_images/tutorial_equations_of_state_volume_translations_12_0.png" src="../../_images/tutorial_equations_of_state_volume_translations_12_0.png" />
+</div>
+</div>
+</section>
+<section id="What-these-comparisons-do—and-do-not—show">
+<h2>What these comparisons do—and do not—show<a class="headerlink" href="#What-these-comparisons-do—and-do-not—show" title="Link to this heading"></a></h2>
+<p>The equalities above check the API’s volume convention at corresponding states, not the accuracy of the correlations against experiment. Residual energetic properties may change; a volume shift is not generally an energetic shift of zero. In contrast, for the additive composition rule used here, excess properties at the same <span class="math notranslate nohighlight">\(P,T\)</span> and composition use corresponding pure references and remain unchanged.</p>
+<p>Temperature-dependent shifts can cause pressure–volume isotherm crossings. In Ji–Lempe, temperature derivatives can be undefined where <span class="math notranslate nohighlight">\(\alpha(T_r)-T_r=0\)</span>, including at a pure critical temperature, depending on <span class="math notranslate nohighlight">\(\gamma\)</span>. The implementation does not smooth this point. Check physical volumes, derivatives and parameter validity over the range of interest, especially near criticality.</p>
+<p>See the volume-translation API documentation for the correlations and references, and the Fortran guide for the detailed derivative analysis.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="cubic_eos/cubic_mixing_rules.html" class="btn btn-neutral float-left" title="Mixing Rules" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="multifluid_eos/multifluid_eos.html" class="btn btn-neutral float-right" title="Multifluid Equations of State" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Federico E. Benelli.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
