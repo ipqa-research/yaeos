@@ -16,7 +16,12 @@ from intersect import intersection
 import numpy as np
 
 from yaeos.constants import root_kinds
-from yaeos.envelopes import PTEnvelope, PXEnvelope, TXEnvelope
+from yaeos.envelopes import (
+    EnvelopeStatus,
+    PTEnvelope,
+    PXEnvelope,
+    TXEnvelope,
+)
 from yaeos.lib import yaeos_c
 
 MAX_POINTS_ENVELOPES = 1000
@@ -3374,7 +3379,7 @@ class ArModel(ABC):
         temperature,
         kind="bubble",
         max_points=MAX_POINTS_ENVELOPES,
-        p0=10.0,
+        p0=None,
         w0=None,
         a0=1e-2,
         ns0=None,
@@ -3402,7 +3407,15 @@ class ArModel(ABC):
             Envelope's maximum points to calculate.
         p0 : float, optional
             Initial guess for pressure [bar] for the saturation point of kind:
-            `kind`, by default 10.0
+            `kind`, by default None. The first point is tried in order from:
+            the saturation point computed from `p0` (if given); the vapor
+            pressure of `z0` with infinite-dilution equilibrium ratios (when
+            `z0` is a pure component below its critical temperature); the
+            saturation points computed from 10 and 100 bar. A start whose
+            first point does not converge, or converges to the trivial
+            solution (equal phases), is discarded. If every start fails the
+            returned envelope is empty and its `end_status` is
+            :attr:`~yaeos.envelopes.EnvelopeStatus.NOT_CONVERGED`.
         w0 : array_like, optional
             Initial guess for the incipient phase, by default None
             (will use k_wilson correlation)
@@ -3432,36 +3445,91 @@ class ArModel(ABC):
             w0 = np.zeros_like(z0)
 
         z = a0 * zi + (1 - a0) * z0
-        sat = self.saturation_pressure(
-            z, temperature=temperature, kind=kind, p0=p0, y0=w0
-        )
 
         if kind == "dew":
-            w0 = sat["x"]
             kind_x = ["vapor"]
             kind_w = "liquid"
         else:
-            w0 = sat["y"]
             kind_x = ["liquid"]
             kind_w = "vapor"
 
-        p0 = sat["P"]
+        def from_saturation(p_start):
+            sat = self.saturation_pressure(
+                z, temperature=temperature, kind=kind, p0=p_start, y0=w0
+            )
+            w = sat["x"] if kind == "dew" else sat["y"]
+            return sat["P"], w
 
-        envelope = self.phase_envelope_px_mp(
-            z0,
-            zi,
-            temperature,
-            x_l0=[z],
-            w0=w0,
-            betas0=[1],
-            p0=p0,
-            alpha0=a0,
-            ns0=ns0,
-            ds0=ds0,
-            max_points=max_points,
-            kinds_x=kind_x,
-            kind_w=kind_w,
-        )
+        def from_pure_component():
+            # Pure z0 below its critical temperature: start at its vapor
+            # pressure with the infinite-dilution equilibrium ratios.
+            pure = np.flatnonzero(z0)
+            if len(pure) != 1:
+                return None
+            psat = self.pure_saturation_pressure(int(pure[0]), temperature)[
+                "P"
+            ]
+            if not (np.isfinite(psat) and psat > 0):
+                return None
+            lnphi_l = self.lnphi_pt(z0, psat, temperature, root="liquid")
+            lnphi_v = self.lnphi_pt(z0, psat, temperature, root="vapor")
+            k = np.exp(lnphi_l - lnphi_v)
+            w = z / k if kind == "dew" else k * z
+            return psat, w / np.sum(w)
+
+        starts = [] if p0 is None else [lambda: from_saturation(p0)]
+        starts += [
+            from_pure_component,
+            lambda: from_saturation(10.0),
+            lambda: from_saturation(100.0),
+        ]
+
+        envelope = None
+        for start in starts:
+            seed = start()
+            if seed is None:
+                continue
+            p_seed, w_seed = seed
+            if not (np.isfinite(p_seed) and p_seed > 0):
+                continue
+            if not np.all(np.isfinite(w_seed)):
+                continue
+            envelope = self.phase_envelope_px_mp(
+                z0,
+                zi,
+                temperature,
+                x_l0=[z],
+                w0=w_seed,
+                betas0=[1],
+                p0=p_seed,
+                alpha0=a0,
+                ns0=ns0,
+                ds0=ds0,
+                max_points=max_points,
+                kinds_x=kind_x,
+                kind_w=kind_w,
+            )
+            if envelope.end_status != EnvelopeStatus.NOT_CONVERGED:
+                break
+
+        if envelope is None:
+            # No usable start: the trivial first point gives an empty
+            # envelope with the NOT_CONVERGED status.
+            envelope = self.phase_envelope_px_mp(
+                z0,
+                zi,
+                temperature,
+                x_l0=[z],
+                w0=z,
+                betas0=[1],
+                p0=10.0,
+                alpha0=a0,
+                ns0=ns0,
+                ds0=ds0,
+                max_points=max_points,
+                kinds_x=kind_x,
+                kind_w=kind_w,
+            )
 
         return envelope
 
@@ -3935,25 +4003,36 @@ class ArModel(ABC):
             number_of_phases=number_of_phases, kinds_x=kinds_x, kind_w=kind_w
         )
 
-        x_ls, ws, betas, ps, alphas, iters, ns, x_kinds, w_kinds, pcs, acs = (
-            yaeos_c.px_mp_phase_envelope(
-                id=self.id,
-                np=number_of_phases,
-                z0=z0,
-                zi=zi,
-                x_l0=x_l0,
-                w0=w0,
-                betas0=betas0,
-                t=t,
-                beta_w=beta_w,
-                kinds_x=kinds_x,
-                kind_w=kind_w,
-                alpha0=alpha0,
-                p0=p0,
-                ns0=ns0,
-                ds0=ds0,
-                max_points=max_points,
-            )
+        (
+            x_ls,
+            ws,
+            betas,
+            ps,
+            alphas,
+            iters,
+            ns,
+            x_kinds,
+            w_kinds,
+            pcs,
+            acs,
+            status,
+        ) = yaeos_c.px_mp_phase_envelope(
+            id=self.id,
+            np=number_of_phases,
+            z0=z0,
+            zi=zi,
+            x_l0=x_l0,
+            w0=w0,
+            betas0=betas0,
+            t=t,
+            beta_w=beta_w,
+            kinds_x=kinds_x,
+            kind_w=kind_w,
+            alpha0=alpha0,
+            p0=p0,
+            ns0=ns0,
+            ds0=ds0,
+            max_points=max_points,
         )
 
         return PXEnvelope(
@@ -3971,6 +4050,7 @@ class ArModel(ABC):
             critical_alphas=acs,
             main_phases_kinds=x_kinds,
             reference_phase_kinds=w_kinds,
+            end_status=status,
         )
 
     def phase_envelope_tx_mp(

@@ -4,6 +4,8 @@ This module contains the classes that wrap the data structures used to
 represent different kinds of phase envelopes.
 """
 
+from enum import IntEnum
+
 from IPython.display import display
 
 import matplotlib.pyplot as plt
@@ -11,6 +13,48 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import pandas as pd
+
+
+class EnvelopeStatus(IntEnum):
+    """Reason why the continuation of a phase envelope ended.
+
+    The values mirror the Fortran ``yaeos__equilibria_boundaries_status``
+    enumeration.
+
+    Attributes
+    ----------
+    RUNNING : int
+        The calculation has not finished.
+    CRITICAL : int
+        The line ended at a critical point (binary Px lines).
+    COMPOSITION_LIMIT : int
+        The feed reached the boundary of the composition range (a pure
+        component in a binary system).
+    MAX_PRESSURE : int
+        The next point would exceed the maximum pressure.
+    MAX_POINTS : int
+        The maximum number of points was computed.
+    NOT_CONVERGED : int
+        The first point did not converge or converged to the trivial
+        solution; the envelope is empty.
+    STEP_REJECTED : int
+        No reduced step gave an acceptable point (non-convergence, jump to
+        another solution, or the trivial solution).
+    STALLED : int
+        The continuation step vanished.
+    USER_STOP : int
+        A user-provided stop condition ended the line.
+    """
+
+    RUNNING = 0
+    CRITICAL = 1
+    COMPOSITION_LIMIT = 2
+    MAX_PRESSURE = 3
+    MAX_POINTS = 4
+    NOT_CONVERGED = 5
+    STEP_REJECTED = 6
+    STALLED = 7
+    USER_STOP = 8
 
 
 class PTEnvelope:
@@ -273,6 +317,8 @@ class PXEnvelope:
     specified_variable : np.ndarray
         The specified variable used to compute the envelope at each point.
         Shape is (n_points,).
+    end_status : EnvelopeStatus or None
+        Why the continuation ended, None when it is not known.
     df : pd.DataFrame
         A DataFrame containing the data of the envelope. The columns are:
 
@@ -303,11 +349,15 @@ class PXEnvelope:
         critical_alphas,
         main_phases_kinds,
         reference_phase_kinds,
+        end_status=None,
     ):
 
         msk = ~np.isnan(pressures)
         msk_cp = ~np.isnan(critical_pressures)
 
+        self.end_status = (
+            None if end_status is None else EnvelopeStatus(int(end_status))
+        )
         self.temperature = temperature
         self.number_of_components = len(global_composition_0)
         self.number_of_phases = main_phases_compositions.shape[1]
@@ -415,6 +465,7 @@ class PXEnvelope:
                 reference_phase_kinds=self.reference_phase_kinds[key],
                 critical_pressures=self.critical_pressures,
                 critical_alphas=self.critical_alphas,
+                end_status=self.end_status,
             )
         elif isinstance(key, np.ndarray) or isinstance(key, list):
             return PXEnvelope(
@@ -436,6 +487,7 @@ class PXEnvelope:
                 reference_phase_kinds=self.reference_phase_kinds[key],
                 critical_pressures=self.critical_pressures,
                 critical_alphas=self.critical_alphas,
+                end_status=self.end_status,
             )
         elif key == "alpha" or key == "a":
             return self.alphas
