@@ -48,6 +48,7 @@ module yaeos__equilibria_boundaries_mp_continuation
    !! See [[px_envelope]], [[tx_envelope]] and [[pt_envelope]].
    use yaeos__constants, only: pr
    use yaeos__models_ar, only: ArModel
+   use yaeos__equilibria_equilibrium_state, only: EquilibriumState
    use yaeos__math, only: solve_system
    use yaeos__math_continuation, only: continuation_stopper
    use yaeos__equilibria_boundaries_auxiliar, only: near_critical
@@ -70,6 +71,9 @@ module yaeos__equilibria_boundaries_mp_continuation
    public :: mp_critical
    public :: mp_reseed
    public :: mp_wilson_seed
+   public :: mp_two_phase_seed
+   public :: mp_two_phase_states
+   public :: mp_two_phase_stop_args
 
    type :: MPPoint
       !! # MPPoint
@@ -325,6 +329,129 @@ contains
       end do
    end subroutine mp_wilson_seed
 
+   subroutine mp_two_phase_seed(first_point, w0, kinds_x, kind_w)
+      !! # mp_two_phase_seed
+      !! Reference phase and root kinds of a two-phase line from its first
+      !! saturation point.
+      !!
+      !! # Description
+      !! The main phase is the feed and the reference phase the incipient
+      !! one: for a `"bubble"` point the main phase is liquid and the
+      !! reference vapor (`w0 = y`), for `"dew"` the opposite (`w0 = x`), and
+      !! for any other kind (e.g. `"liquid-liquid"`) the stable roots are
+      !! used (`w0 = y`).
+      type(EquilibriumState), intent(in) :: first_point !! Saturation point.
+      real(pr), intent(out) :: w0(:) !! Reference-phase composition.
+      character(len=14), intent(out) :: kinds_x(1) !! Root kind of the main phase.
+      character(len=14), intent(out) :: kind_w !! Root kind of the reference phase.
+
+      select case(first_point%kind)
+       case("bubble")
+         w0 = first_point%y
+         kinds_x = "liquid"
+         kind_w = "vapor"
+       case("dew")
+         w0 = first_point%x
+         kinds_x = "vapor"
+         kind_w = "liquid"
+       case default
+         w0 = first_point%y
+         kinds_x = "stable"
+         kind_w = "stable"
+      end select
+   end subroutine mp_two_phase_seed
+
+   function mp_two_phase_states(model, points, critical_end) result(states)
+      !! # mp_two_phase_states
+      !! Two-phase equilibrium states from the points of a one-main-phase
+      !! line.
+      !!
+      !! # Description
+      !! Points with a liquid reference phase are dew points (`x` is the
+      !! reference phase), with a vapor reference phase bubble points, and
+      !! otherwise `"saturation"` points. With `critical_end` the last point
+      !! is labelled `"critical"`. Phase volumes are recomputed with the root
+      !! kinds of each point.
+      class(ArModel), intent(in) :: model !! Thermodynamic model.
+      type(MPPoint), intent(in) :: points(:) !! Points of the line.
+      logical, intent(in) :: critical_end !! The line ended at a critical point.
+      type(EquilibriumState) :: states(size(points)) !! Converted points.
+
+      real(pr) :: Vx !! Main-phase volume [L/mol].
+      real(pr) :: Vw !! Reference-phase volume [L/mol].
+      integer :: i !! Point index.
+
+      do i=1,size(points)
+         associate(p => points(i))
+            call model%volume(p%x_l(1, :), P=p%P, T=p%T, V=Vx, root_type=p%kinds_x(1))
+            call model%volume(p%w, P=p%P, T=p%T, V=Vw, root_type=p%kind_w)
+            if (p%kind_w == "liquid") then
+               states(i) = EquilibriumState(&
+                  kind="dew", x=p%w, Vx=Vw, y=p%x_l(1, :), Vy=Vx, &
+                  T=p%T, P=p%P, beta=0._pr, iters=p%iters)
+            else if (p%kind_w == "vapor") then
+               states(i) = EquilibriumState(&
+                  kind="bubble", x=p%x_l(1, :), Vx=Vx, y=p%w, Vy=Vw, &
+                  T=p%T, P=p%P, beta=0._pr, iters=p%iters)
+            else
+               states(i) = EquilibriumState(&
+                  kind="saturation", x=p%x_l(1, :), Vx=Vx, y=p%w, Vy=Vw, &
+                  T=p%T, P=p%P, beta=0._pr, iters=p%iters)
+            end if
+         end associate
+      end do
+      if (critical_end .and. size(points) > 0) states(size(points))%kind = "critical"
+   end function mp_two_phase_states
+
+   subroutine mp_two_phase_stop_args(nc, X, ns, dS, dXdS, X2, ns2, S2, dS2, dXdS2)
+      !! # mp_two_phase_stop_args
+      !! Continuation variables of a one-main-phase line in the two-phase
+      !! layout \([\ln K_i, X_{n-1}, X_n]\), with \(K_i\) the incipient over
+      !! the main phase composition.
+      !!
+      !! # Description
+      !! Drops \(\beta\), inverts the equilibrium ratios and converts the
+      !! specification and the tangent. A near-critical specification
+      !! (`ns < 1`) is reported as the last variable.
+      integer, intent(in) :: nc !! Number of components.
+      real(pr), intent(in) :: X(:) !! Multiphase vector of variables.
+      integer, intent(in) :: ns !! Multiphase specified variable.
+      real(pr), intent(in) :: dS !! Step in the specification.
+      real(pr), intent(in) :: dXdS(:) !! Multiphase tangent.
+      real(pr), intent(out) :: X2(nc + 2) !! Two-phase vector of variables.
+      integer, intent(out) :: ns2 !! Two-phase specified variable.
+      real(pr), intent(out) :: S2 !! Two-phase specified value.
+      real(pr), intent(out) :: dS2 !! Two-phase step.
+      real(pr), intent(out) :: dXdS2(nc + 2) !! Two-phase tangent.
+
+      real(pr) :: dX2(nc + 2) !! Two-phase step vector.
+
+      X2 = to_2ph(X)
+      dX2 = to_2ph(X + dXdS*dS) - X2
+      if (ns < 1) then
+         ns2 = nc + 2
+      else if (ns > nc) then
+         ns2 = ns - 1
+      else
+         ns2 = ns
+      end if
+      S2 = X2(ns2)
+      dS2 = dX2(ns2)
+      if (dS2 /= 0) then
+         dXdS2 = dX2/dS2
+      else
+         dXdS2 = 0
+      end if
+   contains
+      function to_2ph(Xm) result(Xt)
+         !! Two-phase variables from the multiphase ones.
+         real(pr), intent(in) :: Xm(:) !! Multiphase vector of variables.
+         real(pr) :: Xt(nc + 2) !! Two-phase vector of variables.
+         Xt(:nc) = -Xm(:nc)
+         Xt(nc + 1:nc + 2) = Xm(nc + 2:nc + 3)
+      end function to_2ph
+   end subroutine mp_two_phase_stop_args
+
    subroutine mp_phases_from_X(X, np, z, beta_w, x_l, w, betas)
       !! # mp_phases_from_X
       !! Phase compositions and fractions from the vector of variables.
@@ -360,7 +487,10 @@ contains
       !!
       !! # Description
       !! Solves the residuals of `residual` together with the linear
-      !! specification \(g \cdot X = S\). Each Newton step is damped so that no
+      !! specification \(g \cdot X = S\). The point is converged when the
+      !! residuals are below \(10^{-9}\), or, when they stop decreasing
+      !! (round-off floor), below \(10^{-6}\) with a full Newton step under
+      !! \(10^{-7}\). Each Newton step is damped so that no
       !! \(\ln K\) changes by more than 1, a logarithmic last variable by more
       !! than 0.1, a phase fraction (larger than \(10^{-3}\)) by more than half
       !! its value, and no variable leaves its bounds.
@@ -379,9 +509,14 @@ contains
       logical, intent(out) :: converged !! True if the residuals are below the tolerance.
 
       real(pr), parameter :: tol = 1e-9_pr !! Residual tolerance.
+      real(pr), parameter :: step_tol = 1e-7_pr
+      !! Newton step below which a point with residuals under `loose_tol` is converged.
+      real(pr), parameter :: loose_tol = 1e-6_pr
+      !! Residual bound for convergence by a negligible Newton step.
 
       real(pr) :: dX(size(X)) !! Newton step.
       real(pr) :: damping !! Step reduction factor.
+      real(pr) :: F_prev !! Largest residual of the previous iteration.
       integer :: nX !! Number of variables.
       integer :: nK !! Number of \(\ln K\) variables.
       integer :: k !! Variable index.
@@ -391,6 +526,7 @@ contains
 
       dX = 0
       converged = .false.
+      F_prev = huge(1._pr)
 
       do iters=1,max_iterations
          call residual(X, F(:nX-1), dF(:nX-1, :))
@@ -410,6 +546,17 @@ contains
 
          dX = solve_system(dF, -F)
          if (any(isnan(dX))) exit
+
+         ! At low pressures or with many components the residuals can stall
+         ! slightly above the tolerance by round-off. A negligible full
+         ! (undamped) Newton step that no longer reduces the residuals then
+         ! also means convergence.
+         if (maxval(abs(dX)) < step_tol .and. maxval(abs(F)) < loose_tol &
+            .and. maxval(abs(F)) > 0.5_pr*F_prev) then
+            converged = .true.
+            exit
+         end if
+         F_prev = maxval(abs(F))
 
          damping = 1
          if (maxval(abs(dX(:nK))) > 1) damping = 1/maxval(abs(dX(:nK)))
@@ -825,13 +972,14 @@ contains
 
       subroutine limit_step()
          !! Adapt the step to the iterations and limit it (see [[mp_trace]]).
-         real(pr), parameter :: max_dlnK = 0.1_pr !! Largest \(\ln K\) change.
+         real(pr), parameter :: max_dlnK = 0.1_pr !! Smallest cap of a \(\ln K\) change.
          real(pr), parameter :: critical_fraction = 0.25_pr
          !! Largest \(\ln K\) change relative to \(\max|\ln K|\).
          real(pr), parameter :: critical_floor = 2e-3_pr
          !! Smallest allowed \(\ln K\) change near critical points.
-         real(pr) :: limit !! Largest allowed \(\ln K\) change of a phase.
-         real(pr) :: change !! Predicted \(\ln K\) change of a phase.
+         real(pr) :: limit !! Largest allowed change of one \(\ln K\).
+         real(pr) :: critical_limit !! Largest \(\ln K\) change of the phase near critical points.
+         real(pr) :: change !! Predicted change of one \(\ln K\).
          real(pr) :: max_last !! Largest change allowed for a last variable.
          integer :: l !! Phase index.
          integer :: lb !! First index of the phase.
@@ -840,9 +988,14 @@ contains
 
          do l=1,np
             lb = (l-1)*nc
-            change = maxval(abs(dXdS(lb+1:lb+nc)*dS))
-            limit = min(max_dlnK, critical_fraction*maxval(abs(X_last(lb+1:lb+nc))) + critical_floor)
-            if (change > limit) dS = dS*limit/change
+            ! Each lnK may change by max(0.1, sqrt(|lnK|)/10); near a critical
+            ! point the phase is further limited relative to max|lnK|.
+            critical_limit = critical_fraction*maxval(abs(X_last(lb+1:lb+nc))) + critical_floor
+            do k=lb+1,lb+nc
+               limit = min(max(max_dlnK, sqrt(abs(X_last(k)))/10), critical_limit)
+               change = abs(dXdS(k)*dS)
+               if (change > limit) dS = dS*limit/change
+            end do
          end do
 
          do k=1,2

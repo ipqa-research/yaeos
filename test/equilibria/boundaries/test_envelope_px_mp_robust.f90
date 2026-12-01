@@ -214,7 +214,7 @@ contains
       z = [0.01_pr, 0.99_pr]
       x_l0(1, :) = z
       env = px_envelope(model, [0._pr, 1._pr], [1._pr, 0._pr], 1, 1000._pr, x_l0, z, [1._pr], &
-         10._pr, 0.01_pr, 5, 1e-3_pr, 0._pr, kinds_x=["liquid        "], kind_w="vapor")
+         10._pr, 0.01_pr, 5, 1e-3_pr, 0._pr, kinds_x=["liquid        "], kind_w="vapor         ")
       call assert(env%status == envelope_not_converged, "Px robust: trivial first point is not converged")
       call assert(size(env%points) == 0, "Px robust: trivial first point gives an empty line")
    end subroutine check_trivial_start

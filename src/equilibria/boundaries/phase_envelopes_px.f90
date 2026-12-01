@@ -23,6 +23,8 @@ module yaeos__equilibria_boundaries_phase_envelopes_px
    use yaeos__equilibria_boundaries_status, only: envelope_critical
    use yaeos__equilibria_boundaries_phase_envelopes_mp_px, only: &
       PXEnvelMP, px_envelope
+   use yaeos__equilibria_boundaries_mp_continuation, only: &
+      mp_two_phase_seed, mp_two_phase_states, mp_two_phase_stop_args
    implicit none
 
    private
@@ -129,44 +131,25 @@ contains
       ! ------------------------------------------------------------------------
 
       type(PXEnvelMP) :: line !! Line traced by the multiphase solver.
-      type(EquilibriumState) :: point !! Converted point.
 
       integer :: nc !! Number of components
       integer :: ns !! Specified variable in the multiphase vector of variables.
-      integer :: i !! Point index.
-      integer :: n !! Number of points.
+      integer :: i !! Critical point index.
 
       real(pr) :: z(size(z0)) !! Feed of the first point.
       real(pr) :: x_l0(1, size(z0)) !! First main-phase composition.
       real(pr) :: w0(size(z0)) !! First incipient-phase composition.
-      real(pr) :: Vx !! Volume of the phase `x` [L/mol].
-      real(pr) :: Vy !! Volume of the phase `y` [L/mol].
 
       character(len=14) :: kinds_x(1) !! Root kind of the main phase.
       character(len=14) :: kind_w !! Root kind of the incipient phase.
-      character(len=14) :: kind !! Label of a converted point.
 
       call get_z(alpha0, z0, z_injection, z)
       nc = size(z)
-
       ns = optval(specified_variable_0, nc + 2)
       if (ns > nc) ns = ns + 1
 
       x_l0(1, :) = z
-      select case(first_point%kind)
-       case("bubble")
-         w0 = first_point%y
-         kinds_x = "liquid"
-         kind_w = "vapor"
-       case("dew")
-         w0 = first_point%x
-         kinds_x = "vapor"
-         kind_w = "liquid"
-       case default
-         w0 = first_point%y
-         kinds_x = "stable"
-         kind_w = "stable"
-      end select
+      call mp_two_phase_seed(first_point, w0, kinds_x, kind_w)
 
       if (present(stop_conditions)) then
          line = px_envelope(&
@@ -184,54 +167,21 @@ contains
             )
       end if
 
-      n = size(line%points)
       envelopes%z0 = z0
       envelopes%z_inj = z_injection
       envelopes%alpha = line%alpha
       envelopes%status = line%status
-      allocate(envelopes%points(n))
+      envelopes%points = mp_two_phase_states(model, line%points, line%status == envelope_critical)
       allocate(envelopes%cps(size(line%Pc)))
-
       do i=1,size(line%Pc)
          envelopes%cps(i) = CriticalPoint(alpha=line%ac(i), P=line%Pc(i))
       end do
-
-      do i=1,n
-         associate(p => line%points(i))
-            call model%volume(p%x_l(1, :), P=p%P, T=p%T, V=Vx, root_type=p%kinds_x(1))
-            call model%volume(p%w, P=p%P, T=p%T, V=Vy, root_type=p%kind_w)
-
-            if (p%kind_w == "liquid") then
-               kind = "dew"
-               point = EquilibriumState(&
-                  kind=kind, x=p%w, Vx=Vy, y=p%x_l(1, :), Vy=Vx, &
-                  T=p%T, P=p%P, beta=0._pr, iters=p%iters &
-                  )
-            else
-               if (p%kind_w == "vapor") then
-                  kind = "bubble"
-               else
-                  kind = "saturation"
-               end if
-               point = EquilibriumState(&
-                  kind=kind, x=p%x_l(1, :), Vx=Vx, y=p%w, Vy=Vy, &
-                  T=p%T, P=p%P, beta=0._pr, iters=p%iters &
-                  )
-            end if
-         end associate
-         envelopes%points(i) = point
-      end do
-
-      if (envelopes%status == envelope_critical .and. n > 0) then
-         envelopes%points(n)%kind = "critical"
-      end if
 
    contains
 
       logical function stop_2ph(X, ns_mp, S, dS, dXdS, iterations)
          !! Call the user stop function with the two-phase variables
-         !! \([\ln K_i, \ln P, \alpha]\), where \(K_i\) is the incipient over
-         !! the main phase composition.
+         !! \([\ln K_i, \ln P, \alpha]\).
          real(pr), intent(in out) :: X(:) !! Multiphase vector of variables.
          integer, intent(in out) :: ns_mp !! Multiphase specified variable.
          real(pr), intent(in out) :: S !! Specification value.
@@ -240,39 +190,13 @@ contains
          integer, intent(in) :: iterations !! Iterations of the last point.
 
          real(pr) :: X2(nc + 2) !! Two-phase vector of variables.
-         real(pr) :: dX2(nc + 2) !! Two-phase step.
          real(pr) :: dXdS2(nc + 2) !! Two-phase tangent.
          real(pr) :: S2 !! Two-phase specification value.
          real(pr) :: dS2 !! Two-phase step in the specification.
          integer :: ns2 !! Two-phase specified variable.
 
-         X2 = to_2ph(X)
-         dX2 = to_2ph(X + dXdS*dS) - X2
-         if (ns_mp < 1) then
-            ! Near critical points lnK_i - lnK_j is specified: report alpha.
-            ns2 = nc + 2
-         else if (ns_mp > nc) then
-            ns2 = ns_mp - 1
-         else
-            ns2 = ns_mp
-         end if
-         S2 = X2(ns2)
-         dS2 = dX2(ns2)
-         if (dS2 /= 0) then
-            dXdS2 = dX2/dS2
-         else
-            dXdS2 = 0
-         end if
+         call mp_two_phase_stop_args(nc, X, ns_mp, dS, dXdS, X2, ns2, S2, dS2, dXdS2)
          stop_2ph = stop_conditions(X2, ns2, S2, dS2, dXdS2, iterations)
       end function stop_2ph
-
-      function to_2ph(X) result(X2)
-         !! Two-phase variables from the multiphase ones (dropping \(\beta\)
-         !! and inverting the equilibrium ratios).
-         real(pr), intent(in) :: X(:) !! Multiphase vector of variables.
-         real(pr) :: X2(nc + 2) !! Two-phase vector of variables.
-         X2(:nc) = -X(:nc)
-         X2(nc + 1:nc + 2) = X(nc + 2:nc + 3)
-      end function to_2ph
    end function px_envelope_2ph
 end module yaeos__equilibria_boundaries_phase_envelopes_px

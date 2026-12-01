@@ -177,36 +177,44 @@ contains
       n = size(env%points)
 
       call assert(n > 10 .and. n < 300, "Tx: line traced and stopped by stop_conditions")
+      call assert(env%status == envelope_user_stop, "Tx: status is user_stop")
       call assert(abs(env%points(1)%T - sat%T) < 0.01_pr, "Tx: first point is the seeding dew point")
-      call assert(env%alpha(n) > 0.0_pr .and. env%alpha(n) < 1.0_pr, "Tx: line ends inside 0 < alpha < 1")
 
-      n_dew = count(env%points%kind == "dew")
+      ! The propane + n-pentane end has Pc ~ 46 bar < 80 bar: there is no
+      ! VLE at low methane fractions. The bubble branch has a minimum alpha
+      ! and returns, through a second critical point, as a dew branch:
+      ! dew - CP - bubble - CP - dew.
+      n_dew = 0
+      do i = 2, n
+         if (env%points(i)%kind /= env%points(i-1)%kind) n_dew = n_dew + 1
+      end do
+      call assert(n_dew == 2, "Tx: two branch changes (dew-bubble-dew)")
       n_bubble = count(env%points%kind == "bubble")
-      call assert(n_dew > 0 .and. n_bubble > 0 .and. n_dew + n_bubble == n, &
-         "Tx: line has a dew and a bubble branch")
-      call assert(all(env%points(:n_dew)%kind == "dew"), "Tx: all dew points come before the bubble points")
+      call assert(n_bubble > 10, "Tx: bubble branch traced")
+      call assert(minval(env%alpha, mask=env%points%kind == "bubble") > 0.2_pr, &
+         "Tx: the bubble branch does not reach low methane fractions")
 
       do i = 1, n
          call assert(abs(env%points(i)%P - P) < 1e-10_pr, "Tx: pressure is fixed along the line")
          err = isofugacity_error(env%points(i)%x, env%points(i)%y, P, env%points(i)%T, "liquid", "vapor")
          call assert(err < 1e-4_pr, "Tx: isofugacity at every envelope point")
+         call assert(maxval(abs(env%points(i)%x - env%points(i)%y)) > 1e-4_pr, &
+            "Tx: no trivial points")
          if (i > 1) call assert(abs(env%points(i)%T - env%points(i-1)%T) < 25._pr, &
             "Tx: temperature is continuous between consecutive points")
       end do
 
-      ! Only the first critical point is checked: further spurious CPs with
-      ! alpha = 0 can be reported on the bubble branch (see the interpolation
-      ! on X(ns) in the Tx detect_critical).
-      call assert(size(env%cps) >= 1, "Tx: critical point found")
-      cp = critical_point(model, z0, zi, spec=spec_CP%P, S=log(P), max_iters=1000, &
-         a0=env%cps(1)%alpha, T0=env%cps(1)%T)
-      call assert(cp%x(1) < env%alpha(n_dew) .and. cp%x(1) > env%alpha(n_dew + 1), &
-         "Tx: the true critical alpha lies between the last dew and first bubble point")
-      call assert(abs(cp%P - P) < 1e-6_pr, "Tx: independent CP converged at the envelope pressure")
-      call assert(abs(cp%x(1) - env%cps(1)%alpha) < 0.02_pr, "Tx: critical alpha agrees with an independent CP")
-      call assert(abs(cp%T - env%cps(1)%T) < 2._pr, "Tx: critical temperature agrees with an independent CP")
+      ! Both critical points agree with independent calculations
+      call assert(size(env%cps) == 2, "Tx: two critical points found")
+      do i = 1, 2
+         cp = critical_point(model, z0, zi, spec=spec_CP%P, S=log(P), max_iters=1000, &
+            a0=env%cps(i)%alpha, T0=env%cps(i)%T)
+         call assert(abs(cp%P - P) < 1e-6_pr, "Tx: independent CP converged at the envelope pressure")
+         call assert(abs(cp%x(1) - env%cps(i)%alpha) < 1e-4_pr, "Tx: critical alpha agrees with an independent CP")
+         call assert(abs(cp%T - env%cps(i)%T) < 1e-4_pr*cp%T, "Tx: critical temperature agrees with an independent CP")
+      end do
 
-      i_bub = n_dew + (n_bubble/2)
+      i_bub = maxloc(merge(1, 0, env%points%kind == "bubble"), dim=1) + n_bubble/2
       check = saturation_temperature(model, env%points(i_bub)%x, P=P, kind="bubble", T0=env%points(i_bub)%T)
       call assert(abs(check%T - env%points(i_bub)%T) < 0.05_pr, &
          "Tx: bubble point on the line matches saturation_temperature")
