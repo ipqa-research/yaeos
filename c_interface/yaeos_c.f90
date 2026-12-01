@@ -868,12 +868,12 @@ contains
    end subroutine linear_volume_translation
 
    subroutine ji_lempe_volume_translation(base_id, vc, eta, gamma, id)
-      !! Copy a cubic EOS with Ji–Lempe component volume shifts.
+      !! Copy a cubic EOS with Ji-Lempe component volume shifts.
       use yaeos, only: CubicEoS, JiLempeVolumeTranslation
       integer(c_int), intent(in) :: base_id !! Handle of the original cubic EOS.
       real(c_double), intent(in) :: vc(:) !! Critical molar volumes [L/mol].
-      real(c_double), intent(in) :: eta(:) !! Ji–Lempe parameters.
-      real(c_double), intent(in) :: gamma(:) !! Ji–Lempe exponents.
+      real(c_double), intent(in) :: eta(:) !! Ji-Lempe parameters.
+      real(c_double), intent(in) :: gamma(:) !! Ji-Lempe exponents.
       integer(c_int), intent(out) :: id !! Model handle; zero if the base is not cubic.
 
       id = 0

@@ -196,6 +196,7 @@ contains
       real(pr) :: gradient_secant(3)
       real(pr) :: expected
       real(pr) :: side
+      real(pr) :: rounding_tolerance
       integer :: regime
       integer :: direction
       integer :: level
@@ -241,7 +242,12 @@ contains
                call model%translation([1._pr], tc + h + delta, c_plus, CT=ct_plus)
                call model%translation([1._pr], tc + h - delta, c_minus, CT=ct_minus)
 
-               call assert(abs(((c_plus-c_minus)/(2*delta) - ct)/ct) < 1.e-4_pr, &
+               ! Subtracting nearly equal shifts loses precision, especially
+               ! for gamma > 2 where CT approaches zero. Allow for roundoff
+               ! in the values as well as relative finite-difference error.
+               rounding_tolerance = 64._pr*epsilon(c)*max(abs(c_plus), abs(c_minus))/delta
+               call assert(abs((c_plus-c_minus)/(2*delta) - ct) < &
+                  1.e-4_pr*abs(ct) + rounding_tolerance, &
                   "First derivative near Tc agrees with local differences")
 
                call assert(abs(((ct_plus-ct_minus)/(2*delta) - ct2)/ct2) < 1.e-5_pr, &
