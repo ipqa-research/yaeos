@@ -83,7 +83,7 @@
     <div class="container">
   <div class="row">
     <h1>init
-      <small>Subroutine</small>
+      <small>Function</small>
       
     </h1>
       <div class="container p-2 mb-4 bg-light border rounded-3">
@@ -94,20 +94,20 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 0.1% of total for procedures.">11 statements</a>
+                 title=" 0.0% of total for procedures.">8 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
               <i class="fa fa-code"></i>
-              <a href="../src/volume_translated.f90"> Source File</a>
+              <a href="../src/nrtl.f90"> Source File</a>
             </li>
         </ul>
       </div>
       <div class="col">
         <nav aria-label="breadcrumb">
           <ol class="breadcrumb justify-content-end mb-0">
-                <li class="breadcrumb-item"><a href='../sourcefile/volume_translated.f90.html'>volume_translated.f90</a></li>
-                <li class="breadcrumb-item"><a href='../module/yaeos__models_ar_volume_translated.html'>yaeos__models_ar_volume_translated</a></li>
+                <li class="breadcrumb-item"><a href='../sourcefile/nrtl.f90.html'>nrtl.f90</a></li>
+                <li class="breadcrumb-item"><a href='../module/yaeos__models_ge_nrtl.html'>yaeos__models_ge_NRTL</a></li>
             <li class="breadcrumb-item active" aria-current="page">init</li>
           </ol>
         </nav>
@@ -155,21 +155,20 @@
     </div>
     
     <div class="col-md-9" id='text'>
-    <h2>private  subroutine init(self, base)  
+    <h2>public  function init(a, b, c)  
 </h2>
     
 
     <h1 id="init">init</h1>
-<p>Store an owned copy of the base EOS and its component metadata.</p>
+<p>Construct an NRTL model from its interaction matrices.</p>
 <h1 id="description">Description</h1>
-<p>Translation parameters belong to the concrete extension and are not
-modified here. Reinitialization replaces the base model and metadata.</p>
+<p>Stores the <script type="math/tex">A_{ij}</script> (dimensionless), <script type="math/tex">B_{ij}</script> [K], and
+non-randomness <script type="math/tex">C_{ij}</script> matrices used by the NRTL temperature and
+local-composition terms.</p>
 <h1 id="examples">Examples</h1>
-<div class="codehilite"><pre><span></span><code><span class="k">call </span><span class="n">model</span><span class="p">%</span><span class="n">init</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+<div class="codehilite"><pre><span></span><code><span class="n">model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">NRTL</span><span class="p">(</span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="n">B</span><span class="p">,</span><span class="w"> </span><span class="n">C</span><span class="p">)</span>
 </code></pre></div>
 
-    <h3>Type Bound</h3>
-    <p><a href='../type/volumetranslatedmodel.html'>VolumeTranslatedModel</a></p>
 
     <h3>Arguments</h3>
         <table class="table table-striped varlist">
@@ -184,37 +183,62 @@ modified here. Reinitialization replaces the base model and metadata.</p>
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-self~26"></span>
-              class(<a href='../type/volumetranslatedmodel.html'>VolumeTranslatedModel</a>),
-            </td>
-<td>intent(inout)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>self</strong></td>
-            <td>
-                <p>Model being initialized.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-base~2"></span>
-              class(<a href='../type/armodel.html'>ArModel</a>),
+              <span class="anchor" id="variable-a~21"></span>
+              real(kind=pr),
             </td>
 <td>intent(in)</td>
               <td></td>            <td>
               
             </td>
             <td>::</td>
-            <td><strong>base</strong></td>
+            <td><strong>a</strong>(:,:)</td>
             <td>
-                <p>Untranslated model in the same component order.</p>
+                <p>
+<script type="math/tex">A_{ij}</script> matrix</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-b~13"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>b</strong>(:,:)</td>
+            <td>
+                <p>
+<script type="math/tex">B_{ij}</script> matrix</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-c~6"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>c</strong>(:,:)</td>
+            <td>
+                <p>
+<script type="math/tex">C_{ij}</script> matrix</p>
             </td>
         </tr>
     </tbody>
   </table>
 
+      <h3>Return Value
+        <small>
+          <span class="anchor" id="variable-init~2"></span>
+          type(<a href='../type/nrtl.html'>NRTL</a>)
+        </small>
+      </h3>
+      
     <br>
     <div class="card">
       <div class="card-header">
@@ -227,106 +251,31 @@ modified here. Reinitialization replaces the base model and metadata.</p>
 <!-- Generated by graphviz version 14.1.2 (0)
  -->
 <!-- Title: proc~~init~2~~CalledByGraph Pages: 1 -->
-<svg id="procinit2CalledByGraph" width="565pt" height="116pt"
- viewBox="0.00 0.00 565.00 116.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="proc~~init~2~~CalledByGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 112.27)">
+<svg id="procinit2CalledByGraph" width="152pt" height="32pt"
+ viewBox="0.00 0.00 152.00 32.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="proc~~init~2~~CalledByGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 28.27)">
 <title>proc~~init~2~~CalledByGraph</title>
-<polygon fill="white" stroke="none" points="-4,4 -4,-112.27 561.31,-112.27 561.31,4 -4,4"/>
+<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 148,-28.27 148,4 -4,4"/>
 <!-- proc~init~2 -->
 <g id="proc~~init~2~~CalledByGraph_node1" class="node">
 <title>proc~init~2</title>
-<polygon fill="none" stroke="black" points="557.31,-66.27 392.79,-66.27 392.79,-42 557.31,-42 557.31,-66.27"/>
-<text xml:space="preserve" text-anchor="middle" x="475.05" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50">VolumeTranslatedModel%init</text>
+<polygon fill="none" stroke="black" points="144,-24.27 90,-24.27 90,0 144,0 144,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="117" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">init</text>
 </g>
-<!-- proc~constant_volume_translation -->
+<!-- interface~nrtl -->
 <g id="proc~~init~2~~CalledByGraph_node2" class="node">
-<title>proc~constant_volume_translation</title>
-<g id="a_proc~~init~2~~CalledByGraph_node2"><a xlink:href="../proc/constant_volume_translation.html" xlink:title="constant_volume_translation">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="356.79,-108.27 192.27,-108.27 192.27,-84 356.79,-84 356.79,-108.27"/>
-<text xml:space="preserve" text-anchor="middle" x="274.53" y="-92.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">constant_volume_translation</text>
+<title>interface~nrtl</title>
+<g id="a_proc~~init~2~~CalledByGraph_node2"><a xlink:href="../interface/nrtl.html" xlink:title="NRTL">
+<polygon fill="#a7506f" stroke="#a7506f" points="54,-24.27 0,-24.27 0,0 54,0 54,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="27" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">NRTL</text>
 </a>
 </g>
 </g>
-<!-- proc~constant_volume_translation&#45;&gt;proc~init~2 -->
+<!-- interface~nrtl&#45;&gt;proc~init~2 -->
 <g id="proc~~init~2~~CalledByGraph_edge1" class="edge">
-<title>proc~constant_volume_translation&#45;&gt;proc~init~2</title>
-<path fill="none" stroke="#000000" d="M335.09,-83.53C356.59,-78.99 381.06,-73.81 403.41,-69.08"/>
-<polygon fill="#000000" stroke="#000000" points="403.99,-72.53 413.05,-67.04 402.54,-65.69 403.99,-72.53"/>
-</g>
-<!-- proc~linear_volume_translation -->
-<g id="proc~~init~2~~CalledByGraph_node3" class="node">
-<title>proc~linear_volume_translation</title>
-<g id="a_proc~~init~2~~CalledByGraph_node3"><a xlink:href="../proc/linear_volume_translation.html" xlink:title="linear_volume_translation">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="349.29,-66.27 199.77,-66.27 199.77,-42 349.29,-42 349.29,-66.27"/>
-<text xml:space="preserve" text-anchor="middle" x="274.53" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">linear_volume_translation</text>
-</a>
-</g>
-</g>
-<!-- proc~linear_volume_translation&#45;&gt;proc~init~2 -->
-<g id="proc~~init~2~~CalledByGraph_edge2" class="edge">
-<title>proc~linear_volume_translation&#45;&gt;proc~init~2</title>
-<path fill="none" stroke="#000000" d="M349.73,-54.13C360.01,-54.13 370.66,-54.13 381.22,-54.13"/>
-<polygon fill="#000000" stroke="#000000" points="381.1,-57.64 391.1,-54.14 381.1,-50.64 381.1,-57.64"/>
-</g>
-<!-- proc~new_ji_lempe -->
-<g id="proc~~init~2~~CalledByGraph_node4" class="node">
-<title>proc~new_ji_lempe</title>
-<g id="a_proc~~init~2~~CalledByGraph_node4"><a xlink:href="../proc/new_ji_lempe.html" xlink:title="new_ji_lempe">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="316.29,-24.27 232.77,-24.27 232.77,0 316.29,0 316.29,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="274.53" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">new_ji_lempe</text>
-</a>
-</g>
-</g>
-<!-- proc~new_ji_lempe&#45;&gt;proc~init~2 -->
-<g id="proc~~init~2~~CalledByGraph_edge3" class="edge">
-<title>proc~new_ji_lempe&#45;&gt;proc~init~2</title>
-<path fill="none" stroke="#000000" d="M316.66,-20.84C341.74,-26.14 374.46,-33.06 403.56,-39.22"/>
-<polygon fill="#000000" stroke="#000000" points="402.53,-42.58 413.03,-41.23 403.98,-35.73 402.53,-42.58"/>
-</g>
-<!-- interface~constantvolumetranslation -->
-<g id="proc~~init~2~~CalledByGraph_node5" class="node">
-<title>interface~constantvolumetranslation</title>
-<g id="a_proc~~init~2~~CalledByGraph_node5"><a xlink:href="../interface/constantvolumetranslation.html" xlink:title="ConstantVolumeTranslation">
-<polygon fill="#a7506f" stroke="#a7506f" points="156.27,-108.27 0,-108.27 0,-84 156.27,-84 156.27,-108.27"/>
-<text xml:space="preserve" text-anchor="middle" x="78.13" y="-92.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ConstantVolumeTranslation</text>
-</a>
-</g>
-</g>
-<!-- interface~constantvolumetranslation&#45;&gt;proc~constant_volume_translation -->
-<g id="proc~~init~2~~CalledByGraph_edge4" class="edge">
-<title>interface~constantvolumetranslation&#45;&gt;proc~constant_volume_translation</title>
-<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M156.52,-96.14C164.44,-96.14 172.54,-96.14 180.6,-96.14"/>
-<polygon fill="#000000" stroke="#000000" points="180.43,-99.64 190.43,-96.14 180.43,-92.64 180.43,-99.64"/>
-</g>
-<!-- interface~jilempevolumetranslation -->
-<g id="proc~~init~2~~CalledByGraph_node6" class="node">
-<title>interface~jilempevolumetranslation</title>
-<g id="a_proc~~init~2~~CalledByGraph_node6"><a xlink:href="../interface/jilempevolumetranslation.html" xlink:title="JiLempeVolumeTranslation">
-<polygon fill="#a7506f" stroke="#a7506f" points="154.02,-24.27 2.25,-24.27 2.25,0 154.02,0 154.02,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="78.13" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">JiLempeVolumeTranslation</text>
-</a>
-</g>
-</g>
-<!-- interface~jilempevolumetranslation&#45;&gt;proc~new_ji_lempe -->
-<g id="proc~~init~2~~CalledByGraph_edge6" class="edge">
-<title>interface~jilempevolumetranslation&#45;&gt;proc~new_ji_lempe</title>
-<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M154.29,-12.13C176.64,-12.13 200.62,-12.13 221.17,-12.13"/>
-<polygon fill="#000000" stroke="#000000" points="221.01,-15.64 231.01,-12.14 221.01,-8.64 221.01,-15.64"/>
-</g>
-<!-- interface~linearvolumetranslation -->
-<g id="proc~~init~2~~CalledByGraph_node7" class="node">
-<title>interface~linearvolumetranslation</title>
-<g id="a_proc~~init~2~~CalledByGraph_node7"><a xlink:href="../interface/linearvolumetranslation.html" xlink:title="LinearVolumeTranslation">
-<polygon fill="#a7506f" stroke="#a7506f" points="149.52,-66.27 6.75,-66.27 6.75,-42 149.52,-42 149.52,-66.27"/>
-<text xml:space="preserve" text-anchor="middle" x="78.13" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">LinearVolumeTranslation</text>
-</a>
-</g>
-</g>
-<!-- interface~linearvolumetranslation&#45;&gt;proc~linear_volume_translation -->
-<g id="proc~~init~2~~CalledByGraph_edge5" class="edge">
-<title>interface~linearvolumetranslation&#45;&gt;proc~linear_volume_translation</title>
-<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M149.87,-54.13C162.38,-54.13 175.52,-54.13 188.38,-54.13"/>
-<polygon fill="#000000" stroke="#000000" points="188.07,-57.64 198.07,-54.14 188.07,-50.64 188.07,-57.64"/>
+<title>interface~nrtl&#45;&gt;proc~init~2</title>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M54.4,-12.13C61.89,-12.13 70.18,-12.13 78.2,-12.13"/>
+<polygon fill="#000000" stroke="#000000" points="78.1,-15.64 88.1,-12.14 78.1,-8.64 78.1,-15.64"/>
 </g>
 </g>
 </svg>
