@@ -20,7 +20,8 @@ module yaeos__equilibria_boundaries_phase_envelopes_mp_tx
    use yaeos__equilibria_boundaries_auxiliar, only: get_z, composition_range
    use yaeos__equilibria_boundaries_status, only: envelope_running
    use yaeos__equilibria_boundaries_mp_continuation, only: &
-      MPPoint, mp_residual_core, mp_phases_from_X, mp_solve_point, mp_trace
+      MPPoint, mp_residual_core, mp_phases_from_X, mp_solve_point, mp_trace, &
+      mp_wilson_seed
 
    implicit none
 
@@ -165,12 +166,12 @@ contains
             nc, np, X, ns0, dS0, [.true., .false.], residual, save_point, &
             check_point, on_critical, optval(points, 1000), &
             optval(iterations, 100), tx_envelope%status, lower, upper, &
-            stop_conditions)
+            stop_conditions, reseed=reseed)
       else
          call mp_trace(&
             nc, np, X, ns0, dS0, [.true., .false.], residual, save_point, &
             check_point, on_critical, optval(points, 1000), &
-            optval(iterations, 100), tx_envelope%status, lower, upper)
+            optval(iterations, 100), tx_envelope%status, lower, upper, reseed=reseed)
       end if
 
       call move_alloc(env_points, tx_envelope%points)
@@ -185,6 +186,12 @@ contains
          real(pr), intent(out) :: dF(:, :) !! Jacobian.
          call tx_residual(model, z0, zi, np, P, beta_w, x_kinds, w_kind, Xr, F, dF)
       end subroutine residual
+
+      subroutine reseed(Xr)
+         !! Wilson equilibrium ratios at the initial conditions.
+         real(pr), intent(in out) :: Xr(:) !! Initial guess.
+         call mp_wilson_seed(model, nc, np, P, exp(Xr(nX - 1)), x_kinds, w_kind, Xr)
+      end subroutine reseed
 
       subroutine save_point(Xp, iters, ns, S, dS)
          !! Append an accepted point.

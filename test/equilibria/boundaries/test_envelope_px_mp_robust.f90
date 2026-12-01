@@ -202,8 +202,9 @@ contains
    end subroutine check_open_line
 
    subroutine check_trivial_start()
-      !! A first point with equal phases is the trivial solution: the line
-      !! is empty and reported as not converged.
+      !! Without a two-phase region (1000 K) a first point with equal phases
+      !! cannot be corrected, not even from Wilson equilibrium ratios: the
+      !! line is empty and reported as not converged.
       type(CubicEoS) :: model
       type(PXEnvelMP) :: env
       real(pr) :: z(2) !! Feed.
@@ -212,7 +213,7 @@ contains
       model = qmr_model(0.05_pr)
       z = [0.01_pr, 0.99_pr]
       x_l0(1, :) = z
-      env = px_envelope(model, [0._pr, 1._pr], [1._pr, 0._pr], 1, T_313, x_l0, z, [1._pr], &
+      env = px_envelope(model, [0._pr, 1._pr], [1._pr, 0._pr], 1, 1000._pr, x_l0, z, [1._pr], &
          10._pr, 0.01_pr, 5, 1e-3_pr, 0._pr, kinds_x=["liquid        "], kind_w="vapor")
       call assert(env%status == envelope_not_converged, "Px robust: trivial first point is not converged")
       call assert(size(env%points) == 0, "Px robust: trivial first point gives an empty line")

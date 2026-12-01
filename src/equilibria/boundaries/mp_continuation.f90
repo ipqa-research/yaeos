@@ -68,6 +68,8 @@ module yaeos__equilibria_boundaries_mp_continuation
    public :: mp_save
    public :: mp_check
    public :: mp_critical
+   public :: mp_reseed
+   public :: mp_wilson_seed
 
    type :: MPPoint
       !! # MPPoint
@@ -125,6 +127,12 @@ module yaeos__equilibria_boundaries_mp_continuation
          real(pr), intent(in) :: X_last(:) !! Last saved point.
          real(pr), intent(in) :: X(:) !! Accepted point.
       end function mp_check
+
+      subroutine mp_reseed(X)
+         !! Replace the initial guess when the first point fails.
+         import pr
+         real(pr), intent(in out) :: X(:) !! Initial guess.
+      end subroutine mp_reseed
 
       subroutine mp_critical(l, Xc, end_line)
          !! A critical point between main phase `l` and the reference phase
@@ -284,6 +292,39 @@ contains
       dF_dKb(nc*np + np + 1, nc*np + 1:nc*np + np) = 1
    end subroutine mp_residual_core
 
+   subroutine mp_wilson_seed(model, nc, np, P, T, kinds_x, kind_w, X)
+      !! # mp_wilson_seed
+      !! Wilson equilibrium ratios as initial guess.
+      !!
+      !! # Description
+      !! Sets \(\ln K^l\) of each main phase from Wilson's correlation at
+      !! \(P\) and \(T\): \(\ln K^W\) for a vapor main phase with a liquid
+      !! reference phase, \(-\ln K^W\) for the opposite. Phases with other
+      !! root kinds are left unchanged. Useful when a given seed is (close
+      !! to) the trivial solution.
+      use yaeos__equilibria_auxiliar, only: k_wilson
+      class(ArModel), intent(in) :: model !! Thermodynamic model.
+      integer, intent(in) :: nc !! Number of components.
+      integer, intent(in) :: np !! Number of main phases.
+      real(pr), intent(in) :: P !! Pressure [bar].
+      real(pr), intent(in) :: T !! Temperature [K].
+      character(len=14), intent(in) :: kinds_x(np) !! Root kinds of the main phases.
+      character(len=14), intent(in) :: kind_w !! Root kind of the reference phase.
+      real(pr), intent(in out) :: X(:) !! Vector of variables.
+
+      real(pr) :: lnKw(nc) !! Wilson \(\ln K\) (vapor over liquid).
+      integer :: l !! Phase index.
+
+      lnKw = log(k_wilson(model, T=T, P=P))
+      do l=1,np
+         if (kinds_x(l) == "vapor" .and. kind_w == "liquid") then
+            X((l-1)*nc + 1:l*nc) = lnKw
+         else if (kinds_x(l) == "liquid" .and. kind_w == "vapor") then
+            X((l-1)*nc + 1:l*nc) = -lnKw
+         end if
+      end do
+   end subroutine mp_wilson_seed
+
    subroutine mp_phases_from_X(X, np, z, beta_w, x_l, w, betas)
       !! # mp_phases_from_X
       !! Phase compositions and fractions from the vector of variables.
@@ -399,7 +440,7 @@ contains
    subroutine mp_trace(&
       nc, np, X, ns0, dS0, log_vars, residual, save_point, check_point, &
       on_critical, max_points, max_iterations, status, lower, upper, &
-      stop_conditions &
+      stop_conditions, reseed &
       )
       !! # mp_trace
       !! Trace a multiphase phase boundary by continuation.
@@ -444,6 +485,10 @@ contains
       !! the phase kinds, or ends the line. After a swap the point is corrected
       !! again with the new kinds.
       !!
+      !! **First point.** If it does not converge, or converges to the trivial
+      !! solution, it is retried once from the guess given by `reseed` (if
+      !! present), e.g. Wilson equilibrium ratios ([[mp_wilson_seed]]).
+      !!
       !! **Bounds.** A step that would take a variable outside `lower`/`upper`
       !! is shortened to end exactly at the bound, and the line ends there
       !! (`envelope_composition_limit`).
@@ -464,6 +509,9 @@ contains
       real(pr), optional, intent(in) :: upper(:) !! Upper bounds of the variables.
       procedure(continuation_stopper), optional :: stop_conditions
       !! User function evaluated before each step; true ends the line.
+      procedure(mp_reseed), optional :: reseed
+      !! Alternative initial guess, tried once if the first point does not
+      !! converge or converges to the trivial solution.
 
       integer, parameter :: max_halvings = 15 !! Step halvings before giving up.
       integer, parameter :: near_critical_iterations = 50
@@ -547,9 +595,17 @@ contains
       g = 0
       g(ns) = 1
       S = X(ns)
+      X_prev = X
       call mp_solve_point(&
          residual, np, g, S, X, max(max_iterations, 1000), log_vars, lo, hi, &
          F, dF, its, converged)
+      if ((.not. converged .or. trivial(X)) .and. present(reseed)) then
+         X = X_prev
+         call reseed(X)
+         call mp_solve_point(&
+            residual, np, g, S, X, max(max_iterations, 1000), log_vars, lo, hi, &
+            F, dF, its, converged)
+      end if
       if (.not. converged .or. trivial(X)) then
          status = envelope_not_converged
          return

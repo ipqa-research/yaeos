@@ -22,7 +22,8 @@ module yaeos__equilibria_boundaries_phase_envelopes_mp
       envelope_running, envelope_max_pressure, envelope_min_pressure, &
       envelope_min_temperature, envelope_phase_fraction_limit
    use yaeos__equilibria_boundaries_mp_continuation, only: &
-      MPPoint, mp_residual_core, mp_phases_from_X, mp_solve_point, mp_trace
+      MPPoint, mp_residual_core, mp_phases_from_X, mp_solve_point, mp_trace, &
+      mp_wilson_seed
 
    implicit none
 
@@ -173,12 +174,12 @@ contains
             nc, np, X, ns0, dS0, [.true., .true.], residual, save_point, &
             check_point, on_critical, optval(points, 1000), &
             optval(iterations, 10), pt_envelope%status, &
-            stop_conditions=stop_conditions)
+            stop_conditions=stop_conditions, reseed=reseed)
       else
          call mp_trace(&
             nc, np, X, ns0, dS0, [.true., .true.], residual, save_point, &
             check_point, on_critical, optval(points, 1000), &
-            optval(iterations, 10), pt_envelope%status)
+            optval(iterations, 10), pt_envelope%status, reseed=reseed)
       end if
 
       call move_alloc(env_points, pt_envelope%points)
@@ -194,6 +195,12 @@ contains
          real(pr) :: Vw !! Reference-phase volume [L/mol].
          call pt_residual(model, z, np, beta_w, x_kinds, w_kind, Xr, F, dF, Vl, Vw)
       end subroutine residual
+
+      subroutine reseed(Xr)
+         !! Wilson equilibrium ratios at the initial conditions.
+         real(pr), intent(in out) :: Xr(:) !! Initial guess.
+         call mp_wilson_seed(model, nc, np, exp(Xr(nX - 1)), exp(Xr(nX)), x_kinds, w_kind, Xr)
+      end subroutine reseed
 
       subroutine save_point(Xp, iters, ns, S, dS)
          !! Append an accepted point.
