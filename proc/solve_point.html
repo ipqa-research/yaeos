@@ -94,20 +94,20 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 0.5% of total for procedures.">93 statements</a>
+                 title=" 0.2% of total for procedures.">39 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
               <i class="fa fa-code"></i>
-              <a href="../src/pure_saturation.f90"> Source File</a>
+              <a href="../src/phase_envelopes_tx_mp.f90"> Source File</a>
             </li>
         </ul>
       </div>
       <div class="col">
         <nav aria-label="breadcrumb">
           <ol class="breadcrumb justify-content-end mb-0">
-                <li class="breadcrumb-item"><a href='../sourcefile/pure_saturation.f90.html'>pure_saturation.f90</a></li>
-                <li class="breadcrumb-item"><a href='../module/yaeos__equilibria_boundaries_pure_saturation.html'>yaeos__equilibria_boundaries_pure_saturation</a></li>
+                <li class="breadcrumb-item"><a href='../sourcefile/phase_envelopes_tx_mp.f90.html'>phase_envelopes_tx_mp.f90</a></li>
+                <li class="breadcrumb-item"><a href='../module/yaeos__equilibria_boundaries_phase_envelopes_mp_tx.html'>yaeos__equilibria_boundaries_phase_envelopes_mp_tx</a></li>
             <li class="breadcrumb-item active" aria-current="page">solve_point</li>
           </ol>
         </nav>
@@ -136,26 +136,11 @@
       </a>
       <div id="vars-0" class="collapse">
         <div class="list-group list-group-flush">
-            <a class="list-group-item" href="../proc/solve_point.html#variable-b~3">B</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-py~2">Py</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-pz">Pz</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-t~23">T</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-vy~4">Vy</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-vz">Vz</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-xnew~2">Xnew</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-dpdty">dPdTy</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-dpdtz">dPdTz</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-dpdvy">dPdVy</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-dpdvz">dPdVz</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-dx~3">dX</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-dlnfdt_y">dlnfdt_y</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-dlnfdt_z">dlnfdt_z</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-dlnfdv_y">dlnfdv_y</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-dlnfdv_z">dlnfdv_z</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-i~31">i</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-lnfug_y">lnfug_y</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-lnfug_z">lnfug_z</a>
-            <a class="list-group-item" href="../proc/solve_point.html#variable-z~17">z</a>
+            <a class="list-group-item" href="../proc/solve_point.html#variable-x0~2">X0</a>
+            <a class="list-group-item" href="../proc/solve_point.html#variable-dx~2">dX</a>
+            <a class="list-group-item" href="../proc/solve_point.html#variable-it~2">iT</a>
+            <a class="list-group-item" href="../proc/solve_point.html#variable-ia~2">ia</a>
+            <a class="list-group-item" href="../proc/solve_point.html#variable-nc~4">nc</a>
         </div>
       </div>
     </div>
@@ -170,18 +155,7 @@
   
   
   
-      <div class="card mb-4">
-      <a data-bs-toggle="collapse" href="#subs-0"
-         aria-expanded="false" aria-controls="subs-0">
-         <h4 class="card-header bg-primary text-white">Subroutines</h4>
-      </a>
-      <div id="subs-0" class="collapse">
-        <div class="list-group list-group-flush">
-            <a class="list-group-item" href="../proc/solve_point.html#proc-isofugacity">isofugacity</a>
-        </div>
-      </div>
-    </div>
-
+  
   
   
   
@@ -196,38 +170,225 @@
     </div>
     
     <div class="col-md-9" id='text'>
-    <h2>public  subroutine solve_point(model, ncomp, nc, X, ns, S, F, dF, dFdS, its)  
+    <h2>private  subroutine solve_point(model, z0, zi, np, P, beta_w, kinds_x, kind_w, X, ns, S, dXdS, F, df, iters, max_iterations)  
 </h2>
-    
+        <div class="card mb-4">
+      <h3 class="card-header card-title bg-light">Uses</h3>
+      <div class="card-body">
+        <ul class="list-group list-group-flush">
+            <li class="list-group-item">
+              <ul class="list-inline">
+                  <li class="list-inline-item"><a href='../module/yaeos__math.html'>yaeos__math</a></li>
+                  <li class="list-inline-item"><a href='http://fortranwiki.org/fortran/show/iso_fortran_env'>iso_fortran_env</a></li>
+              </ul>
+            </li>
+            <li class="list-group-item">
+              <div class="depgraph"><?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Generated by graphviz version 14.1.2 (0)
+ -->
+<!-- Title: proc~~solve_point~~UsesGraph Pages: 1 -->
+<svg id="procsolve_pointUsesGraph" width="641pt" height="84pt"
+ viewBox="0.00 0.00 641.00 84.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="proc~~solve_point~~UsesGraph" class="graph" transform="scale(0.731844 0.731844) rotate(0) translate(4 111.37)">
+<title>proc~~solve_point~~UsesGraph</title>
+<polygon fill="white" stroke="none" points="-4,4 -4,-111.37 871.87,-111.37 871.87,4 -4,4"/>
+<!-- proc~solve_point -->
+<g id="proc~~solve_point~~UsesGraph_node1" class="node">
+<title>proc~solve_point</title>
+<polygon fill="none" stroke="black" points="867.87,-80.51 728.1,-80.51 728.1,-56.24 867.87,-56.24 867.87,-80.51"/>
+<text xml:space="preserve" text-anchor="middle" x="797.99" y="-64.77" font-family="Helvetica,sans-Serif" font-size="10.50">TXEnvelMP%solve_point</text>
+</g>
+<!-- iso_fortran_env -->
+<g id="proc~~solve_point~~UsesGraph_node2" class="node">
+<title>iso_fortran_env</title>
+<g id="a_proc~~solve_point~~UsesGraph_node2"><a xlink:href="http://fortranwiki.org/fortran/show/iso_fortran_env" xlink:title="iso_fortran_env">
+<polygon fill="#337ab7" stroke="#337ab7" points="93.27,-99.51 0,-99.51 0,-75.24 93.27,-75.24 93.27,-99.51"/>
+<text xml:space="preserve" text-anchor="middle" x="46.63" y="-83.77" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">iso_fortran_env</text>
+</a>
+</g>
+</g>
+<!-- proc~solve_point&#45;&gt;iso_fortran_env -->
+<g id="proc~~solve_point~~UsesGraph_edge1" class="edge">
+<title>proc~solve_point&#45;&gt;iso_fortran_env</title>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M736.55,-80.98C676.6,-92.37 581.97,-107.37 499.2,-107.37 499.2,-107.37 499.2,-107.37 326.68,-107.37 249.66,-107.37 160.99,-99.7 104.65,-93.86"/>
+<polygon fill="#000000" stroke="#000000" points="105.3,-90.41 94.99,-92.84 104.57,-97.37 105.3,-90.41"/>
+</g>
+<!-- module~yaeos__math -->
+<g id="proc~~solve_point~~UsesGraph_node3" class="node">
+<title>module~yaeos__math</title>
+<g id="a_proc~~solve_point~~UsesGraph_node3"><a xlink:href="../module/yaeos__math.html" xlink:title="yaeos__math">
+<polygon fill="#337ab7" stroke="#337ab7" points="692.1,-60.51 610.83,-60.51 610.83,-36.24 692.1,-36.24 692.1,-60.51"/>
+<text xml:space="preserve" text-anchor="middle" x="651.47" y="-44.77" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">yaeos__math</text>
+</a>
+</g>
+</g>
+<!-- proc~solve_point&#45;&gt;module~yaeos__math -->
+<g id="proc~~solve_point~~UsesGraph_edge2" class="edge">
+<title>proc~solve_point&#45;&gt;module~yaeos__math</title>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M727.69,-58.78C719.51,-57.65 711.28,-56.51 703.43,-55.42"/>
+<polygon fill="#000000" stroke="#000000" points="704.11,-51.98 693.72,-54.08 703.15,-58.92 704.11,-51.98"/>
+</g>
+<!-- module~yaeos__constants -->
+<g id="proc~~solve_point~~UsesGraph_node4" class="node">
+<title>module~yaeos__constants</title>
+<g id="a_proc~~solve_point~~UsesGraph_node4"><a xlink:href="../module/yaeos__constants.html" xlink:title="yaeos__constants">
+<polygon fill="#337ab7" stroke="#337ab7" points="233.79,-79.51 129.27,-79.51 129.27,-55.24 233.79,-55.24 233.79,-79.51"/>
+<text xml:space="preserve" text-anchor="middle" x="181.53" y="-63.77" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">yaeos__constants</text>
+</a>
+</g>
+</g>
+<!-- module~yaeos__math&#45;&gt;module~yaeos__constants -->
+<g id="proc~~solve_point~~UsesGraph_edge3" class="edge">
+<title>module~yaeos__math&#45;&gt;module~yaeos__constants</title>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M610.35,-51.34C549.49,-55.77 430.15,-64.14 328.68,-69.37"/>
+</g>
+<!-- module~yaeos__math_continuation -->
+<g id="proc~~solve_point~~UsesGraph_node5" class="node">
+<title>module~yaeos__math_continuation</title>
+<g id="a_proc~~solve_point~~UsesGraph_node5"><a xlink:href="../module/yaeos__math_continuation.html" xlink:title="yaeos__math_continuation">
+<polygon fill="#337ab7" stroke="#337ab7" points="574.83,-41.51 421.56,-41.51 421.56,-17.24 574.83,-17.24 574.83,-41.51"/>
+<text xml:space="preserve" text-anchor="middle" x="498.2" y="-25.77" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">yaeos__math_continuation</text>
+</a>
+</g>
+</g>
+<!-- module~yaeos__math&#45;&gt;module~yaeos__math_continuation -->
+<g id="proc~~solve_point~~UsesGraph_edge4" class="edge">
+<title>module~yaeos__math&#45;&gt;module~yaeos__math_continuation</title>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M610.72,-43.38C603.11,-42.42 594.87,-41.39 586.44,-40.33"/>
+<polygon fill="#000000" stroke="#000000" points="587.13,-36.89 576.77,-39.11 586.26,-43.83 587.13,-36.89"/>
+</g>
+<!-- module~yaeos__math_linalg -->
+<g id="proc~~solve_point~~UsesGraph_node6" class="node">
+<title>module~yaeos__math_linalg</title>
+<g id="a_proc~~solve_point~~UsesGraph_node6"><a xlink:href="../module/yaeos__math_linalg.html" xlink:title="yaeos__math_linalg">
+<polygon fill="#337ab7" stroke="#337ab7" points="385.56,-41.51 269.79,-41.51 269.79,-17.24 385.56,-17.24 385.56,-41.51"/>
+<text xml:space="preserve" text-anchor="middle" x="327.68" y="-25.77" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">yaeos__math_linalg</text>
+</a>
+</g>
+</g>
+<!-- module~yaeos__math&#45;&gt;module~yaeos__math_linalg -->
+<g id="proc~~solve_point~~UsesGraph_edge5" class="edge">
+<title>module~yaeos__math&#45;&gt;module~yaeos__math_linalg</title>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M632.83,-35.85C618.11,-26.21 596.17,-13.67 574.83,-8.37 510.97,7.47 435.26,-3.21 384.83,-14.32"/>
+<polygon fill="#000000" stroke="#000000" points="384.28,-10.85 375.31,-16.5 385.84,-17.68 384.28,-10.85"/>
+</g>
+<!-- module~yaeos__constants&#45;&gt;iso_fortran_env -->
+<g id="proc~~solve_point~~UsesGraph_edge6" class="edge">
+<title>module~yaeos__constants&#45;&gt;iso_fortran_env</title>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M129.15,-75.1C121.21,-76.3 112.96,-77.54 104.9,-78.75"/>
+<polygon fill="#000000" stroke="#000000" points="104.54,-75.27 95.17,-80.22 105.58,-82.19 104.54,-75.27"/>
+</g>
+<!-- module~yaeos__math_continuation&#45;&gt;module~yaeos__constants -->
+<g id="proc~~solve_point~~UsesGraph_edge7" class="edge">
+<title>module~yaeos__math_continuation&#45;&gt;module~yaeos__constants</title>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M461.26,-41.91C427.52,-52.72 375.37,-66.96 328.68,-69.37"/>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M326.68,-69.37C300.12,-70.74 270.79,-70.63 245.55,-70.03"/>
+<polygon fill="#000000" stroke="#000000" points="245.87,-66.54 235.78,-69.76 245.68,-73.53 245.87,-66.54"/>
+</g>
+<!-- module~yaeos__math_continuation&#45;&gt;module~yaeos__math_linalg -->
+<g id="proc~~solve_point~~UsesGraph_edge8" class="edge">
+<title>module~yaeos__math_continuation&#45;&gt;module~yaeos__math_linalg</title>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M421.32,-29.37C413.33,-29.37 405.25,-29.37 397.35,-29.37"/>
+<polygon fill="#000000" stroke="#000000" points="397.47,-25.87 387.47,-29.37 397.47,-32.87 397.47,-25.87"/>
+</g>
+<!-- module~yaeos__math_linalg&#45;&gt;module~yaeos__constants -->
+<g id="proc~~solve_point~~UsesGraph_edge9" class="edge">
+<title>module~yaeos__math_linalg&#45;&gt;module~yaeos__constants</title>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M279.08,-41.92C266.9,-45.13 253.66,-48.62 241.01,-51.95"/>
+<polygon fill="#000000" stroke="#000000" points="240.32,-48.52 231.54,-54.45 242.1,-55.29 240.32,-48.52"/>
+</g>
+</g>
+</svg>
+</div>                <script>
+                  var panprocsolve_pointUsesGraph = svgPanZoom('#procsolve_pointUsesGraph',
+                    {zoomEnabled: true, controlIconsEnabled: true, fit: true, center: true,}
+                  );
+                </script>          <div>
+            <a type="button" class="graph-help" data-bs-toggle="modal" href="#UsesGraph-help-text">Help</a>
+          </div>
+          <div class="modal fade" id="UsesGraph-help-text" tabindex="-1" role="dialog">
+            <div class="modal-dialog modal-lg" role="document">
+              <div class="modal-content">
+                <div class="modal-header">
+                  <h4 class="modal-title" id="-graph-help-label">Graph Key</h4>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+<p>Nodes of different colours represent the following: </p>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Generated by graphviz version 14.1.2 (0)
+ -->
+<!-- Title: Graph Key Pages: 1 -->
+<svg width="511pt" height="32pt"
+ viewBox="0.00 0.00 511.00 32.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 28.27)">
+<title>Graph Key</title>
+<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 506.88,-28.27 506.88,4 -4,4"/>
+<!-- Module -->
+<g id="node1" class="node">
+<title>Module</title>
+<polygon fill="#337ab7" stroke="#337ab7" points="54,-24.27 0,-24.27 0,0 54,0 54,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="27" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Module</text>
+</g>
+<!-- Submodule -->
+<g id="node2" class="node">
+<title>Submodule</title>
+<polygon fill="#5bc0de" stroke="#5bc0de" points="144.13,-24.27 71.87,-24.27 71.87,0 144.13,0 144.13,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="108" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Submodule</text>
+</g>
+<!-- Subroutine -->
+<g id="node3" class="node">
+<title>Subroutine</title>
+<polygon fill="#d9534f" stroke="#d9534f" points="231.63,-24.27 162.37,-24.27 162.37,0 231.63,0 231.63,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="197" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Subroutine</text>
+</g>
+<!-- Function -->
+<g id="node4" class="node">
+<title>Function</title>
+<polygon fill="#d94e8f" stroke="#d94e8f" points="306.26,-24.27 249.74,-24.27 249.74,0 306.26,0 306.26,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="278" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Function</text>
+</g>
+<!-- Program -->
+<g id="node5" class="node">
+<title>Program</title>
+<polygon fill="#f0ad4e" stroke="#f0ad4e" points="381.26,-24.27 324.74,-24.27 324.74,0 381.26,0 381.26,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="353" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Program</text>
+</g>
+<!-- This Page&#39;s Entity -->
+<g id="node6" class="node">
+<title>This Page&#39;s Entity</title>
+<polygon fill="none" stroke="black" points="502.88,-24.27 399.12,-24.27 399.12,0 502.88,0 502.88,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="451" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">This Page&#39;s Entity</text>
+</g>
+</g>
+</svg>
 
-    <h1 id="solve-point">Solve point</h1>
-<p>Solve a saturation point for a pure component.</p>
-<h2 id="description">Description</h2>
-<p>The set of equations to solve is:</p>
-<p>
-<script type="math/tex; mode=display">
-\begin{align*}
-f_1 &= \ln f_{z}(V_z, T) - \ln f_{y}(V_y, T) \\
-f_2 &= \ln \left( \frac{P_z}{P_y} \right) \\
-f_3 &= \ln P_z - \ln P \\
-f_4 &= g(X, ns)
-\end{align*}
-</script>
+<p>Solid arrows point from a submodule to the (sub)module which it is
+descended from. Dashed arrows point from a module or program unit to 
+modules which it uses.
 </p>
-<p>Where <script type="math/tex">f_4</script> is an specification function defined as:</p>
-<p>
-<script type="math/tex; mode=display">
-g(X, ns) = \left\{
-\begin{array}{lr}
-\ln \left( \frac{V_z}{V_y} \right) - S & \text{if } ns = 1 \text{ or } ns = 2 \\
-X(ns) - S & \text{otherwise}
-\end{array}
-\right\}
-</script>
-</p>
-<p>The vector of variables <script type="math/tex">X</script> is equal to
-<script type="math/tex">[ \ln V_z, \ln V_y, \ln P, \ln T ]</script>.</p>
+ </div>
+            </div>
+          </div>
+        </div>
+            </li>
+        </ul>
+      </div>
+    </div>
 
+
+    <h1 id="solve_point">solve_point</h1>
+<p>Solve a point in the multiphase envelope.</p>
+<h1 id="description">Description</h1>
+<p>This subroutine solves a point of the system of equations for a
+multiphase isobaric line. It uses the Newton-Raphson method,.</p>
+
+    <h3>Type Bound</h3>
+    <p><a href='../type/txenvelmp.html'>TXEnvelMP</a></p>
 
     <h3>Arguments</h3>
         <table class="table table-striped varlist">
@@ -242,7 +403,7 @@ X(ns) - S & \text{otherwise}
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-model~14"></span>
+              <span class="anchor" id="variable-model~3"></span>
               class(<a href='../type/armodel.html'>ArModel</a>),
             </td>
 <td>intent(in)</td>
@@ -252,12 +413,42 @@ X(ns) - S & \text{otherwise}
             <td>::</td>
             <td><strong>model</strong></td>
             <td>
-                <p>Thermodynamic model</p>
+                <p>Model to use for the calculations.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-ncomp~3"></span>
+              <span class="anchor" id="variable-z0~4"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>z0</strong>(:)</td>
+            <td>
+                <p>Initial mixture composition.</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-zi~4"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>zi</strong>(:)</td>
+            <td>
+                <p>Second mixture composition.</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-np~4"></span>
               integer,
             </td>
 <td>intent(in)</td>
@@ -265,29 +456,74 @@ X(ns) - S & \text{otherwise}
               
             </td>
             <td>::</td>
-            <td><strong>ncomp</strong></td>
+            <td><strong>np</strong></td>
             <td>
-                <p>Component index</p>
+                <p>Number of main phases.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-nc~30"></span>
-              integer,
+              <span class="anchor" id="variable-p~4"></span>
+              real(kind=pr),
             </td>
 <td>intent(in)</td>
               <td></td>            <td>
               
             </td>
             <td>::</td>
-            <td><strong>nc</strong></td>
+            <td><strong>P</strong></td>
             <td>
-                <p>Total number of components</p>
+                <p>Presure [bar].</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-x~12"></span>
+              <span class="anchor" id="variable-beta_w~4"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>beta_w</strong></td>
+            <td>
+                <p>Fraction of the reference (incipient) phase</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-kinds_x~5"></span>
+              character(len=14),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>kinds_x</strong>(np)</td>
+            <td>
+                <p>Kinds of the main phases</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-kind_w~5"></span>
+              character(len=14),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>kind_w</strong></td>
+            <td>
+                <p>Kind of the reference phase</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-x~3"></span>
               real(kind=pr),
             </td>
 <td>intent(inout)</td>
@@ -295,15 +531,14 @@ X(ns) - S & \text{otherwise}
               
             </td>
             <td>::</td>
-            <td><strong>X</strong>(4)</td>
+            <td><strong>X</strong>(:)</td>
             <td>
-                <p>Variables <script type="math/tex">[\ln V_z, \ln V_y, \ln P, \ln T]</script>
-</p>
+                <p>Vector of variables</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-ns~9"></span>
+              <span class="anchor" id="variable-ns~4"></span>
               integer,
             </td>
 <td>intent(in)</td>
@@ -313,12 +548,12 @@ X(ns) - S & \text{otherwise}
             <td>::</td>
             <td><strong>ns</strong></td>
             <td>
-                <p>Index of the specified variable (see <script type="math/tex">g(X, ns)</script> above).</p>
+                <p>Number of specification</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-s~7"></span>
+              <span class="anchor" id="variable-s~3"></span>
               real(kind=pr),
             </td>
 <td>intent(in)</td>
@@ -328,7 +563,22 @@ X(ns) - S & \text{otherwise}
             <td>::</td>
             <td><strong>S</strong></td>
             <td>
-                <p>Variable value specified to solve</p>
+                <p>Specification value</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-dxds~2"></span>
+              real(kind=pr),
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>dXdS</strong>(size(X))</td>
+            <td>
+                <p>Tangent direction from the preceding continuation point.</p>
             </td>
         </tr>
         <tr>
@@ -341,9 +591,9 @@ X(ns) - S & \text{otherwise}
               
             </td>
             <td>::</td>
-            <td><strong>F</strong>(4)</td>
+            <td><strong>F</strong>(size(X))</td>
             <td>
-                <p>Function</p>
+                <p>Vector of functions valuated</p>
             </td>
         </tr>
         <tr>
@@ -356,29 +606,14 @@ X(ns) - S & \text{otherwise}
               
             </td>
             <td>::</td>
-            <td><strong>dF</strong>(4,4)</td>
+            <td><strong>df</strong>(size(X),size(X))</td>
             <td>
-                <p>Jacobian</p>
+                <p>Jacobian matrix</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-dfds~2"></span>
-              real(kind=pr),
-            </td>
-<td>intent(out)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dFdS</strong>(4)</td>
-            <td>
-                <p>Derivative of the function with respect to S</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-its~3"></span>
+              <span class="anchor" id="variable-iters~2"></span>
               integer,
             </td>
 <td>intent(out)</td>
@@ -386,9 +621,24 @@ X(ns) - S & \text{otherwise}
               
             </td>
             <td>::</td>
-            <td><strong>its</strong></td>
+            <td><strong>iters</strong></td>
             <td>
-                <p>Number of iterations</p>
+                <p>Number of iterations needed to converge the point.</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-max_iterations~2"></span>
+              integer,
+            </td>
+<td>intent(in)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>max_iterations</strong></td>
+            <td>
+                <p>Maximum number of iterations to solve the point.</p>
             </td>
         </tr>
     </tbody>
@@ -406,101 +656,180 @@ X(ns) - S & \text{otherwise}
 <!-- Generated by graphviz version 14.1.2 (0)
  -->
 <!-- Title: proc~~solve_point~~CallsGraph Pages: 1 -->
-<svg id="procsolve_pointCallsGraph" width="488pt" height="116pt"
- viewBox="0.00 0.00 488.00 116.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="proc~~solve_point~~CallsGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 112.27)">
+<svg id="procsolve_pointCallsGraph" width="641pt" height="143pt"
+ viewBox="0.00 0.00 641.00 143.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="proc~~solve_point~~CallsGraph" class="graph" transform="scale(0.796649 0.796649) rotate(0) translate(4 175.27)">
 <title>proc~~solve_point~~CallsGraph</title>
-<polygon fill="white" stroke="none" points="-4,4 -4,-112.27 484.33,-112.27 484.33,4 -4,4"/>
+<polygon fill="white" stroke="none" points="-4,4 -4,-175.27 800.62,-175.27 800.62,4 -4,4"/>
 <!-- proc~solve_point -->
 <g id="proc~~solve_point~~CallsGraph_node1" class="node">
 <title>proc~solve_point</title>
-<polygon fill="none" stroke="black" points="71.52,-66.27 0,-66.27 0,-42 71.52,-42 71.52,-66.27"/>
-<text xml:space="preserve" text-anchor="middle" x="35.76" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50">solve_point</text>
-</g>
-<!-- get_v0 -->
-<g id="proc~~solve_point~~CallsGraph_node2" class="node">
-<title>get_v0</title>
-<polygon fill="#777777" stroke="#777777" points="175.53,-108.27 121.53,-108.27 121.53,-84 175.53,-84 175.53,-108.27"/>
-<text xml:space="preserve" text-anchor="middle" x="148.53" y="-92.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">get_v0</text>
-</g>
-<!-- proc~solve_point&#45;&gt;get_v0 -->
-<g id="proc~~solve_point~~CallsGraph_edge1" class="edge">
-<title>proc~solve_point&#45;&gt;get_v0</title>
-<path fill="none" stroke="#000000" d="M69.99,-66.74C82.84,-71.61 97.59,-77.2 110.75,-82.19"/>
-<polygon fill="#000000" stroke="#000000" points="109.35,-85.4 119.94,-85.67 111.83,-78.86 109.35,-85.4"/>
-</g>
-<!-- none~isofugacity -->
-<g id="proc~~solve_point~~CallsGraph_node3" class="node">
-<title>none~isofugacity</title>
-<g id="a_proc~~solve_point~~CallsGraph_node3"><a xlink:href="../proc/solve_point.html#proc-isofugacity" xlink:title="isofugacity">
-<polygon fill="#d9534f" stroke="#d9534f" points="183.16,-66.27 113.89,-66.27 113.89,-42 183.16,-42 183.16,-66.27"/>
-<text xml:space="preserve" text-anchor="middle" x="148.53" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">isofugacity</text>
-</a>
-</g>
-</g>
-<!-- proc~solve_point&#45;&gt;none~isofugacity -->
-<g id="proc~~solve_point~~CallsGraph_edge2" class="edge">
-<title>proc~solve_point&#45;&gt;none~isofugacity</title>
-<path fill="none" stroke="#000000" d="M71.81,-54.13C81.48,-54.13 92.11,-54.13 102.27,-54.13"/>
-<polygon fill="#000000" stroke="#000000" points="101.95,-57.64 111.95,-54.14 101.95,-50.64 101.95,-57.64"/>
+<polygon fill="none" stroke="black" points="139.77,-150.27 0,-150.27 0,-126 139.77,-126 139.77,-150.27"/>
+<text xml:space="preserve" text-anchor="middle" x="69.88" y="-134.53" font-family="Helvetica,sans-Serif" font-size="10.50">TXEnvelMP%solve_point</text>
 </g>
 <!-- proc~solve_system -->
-<g id="proc~~solve_point~~CallsGraph_node4" class="node">
+<g id="proc~~solve_point~~CallsGraph_node2" class="node">
 <title>proc~solve_system</title>
-<g id="a_proc~~solve_point~~CallsGraph_node4"><a xlink:href="../proc/solve_system.html" xlink:title="solve_system">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="189.54,-24.27 107.52,-24.27 107.52,0 189.54,0 189.54,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="148.53" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">solve_system</text>
+<g id="a_proc~~solve_point~~CallsGraph_node2"><a xlink:href="../proc/solve_system.html" xlink:title="solve_system">
+<polygon fill="#d94e8f" stroke="#d94e8f" points="257.79,-171.27 175.77,-171.27 175.77,-147 257.79,-147 257.79,-171.27"/>
+<text xml:space="preserve" text-anchor="middle" x="216.78" y="-155.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">solve_system</text>
 </a>
 </g>
 </g>
 <!-- proc~solve_point&#45;&gt;proc~solve_system -->
-<g id="proc~~solve_point~~CallsGraph_edge3" class="edge">
+<g id="proc~~solve_point~~CallsGraph_edge1" class="edge">
 <title>proc~solve_point&#45;&gt;proc~solve_system</title>
-<path fill="none" stroke="#000000" d="M69.99,-41.53C80.62,-37.51 92.55,-32.98 103.8,-28.72"/>
-<polygon fill="#000000" stroke="#000000" points="104.79,-32.08 112.9,-25.26 102.31,-25.54 104.79,-32.08"/>
+<path fill="none" stroke="#000000" d="M139.94,-148.14C148.16,-149.34 156.45,-150.54 164.37,-151.68"/>
+<polygon fill="#000000" stroke="#000000" points="163.76,-155.13 174.16,-153.1 164.77,-148.2 163.76,-155.13"/>
 </g>
-<!-- proc~lnfug_vt -->
-<g id="proc~~solve_point~~CallsGraph_node6" class="node">
-<title>proc~lnfug_vt</title>
-<g id="a_proc~~solve_point~~CallsGraph_node6"><a xlink:href="../proc/lnfug_vt.html" xlink:title="ArModel%lnfug_vt">
-<polygon fill="#d9534f" stroke="#d9534f" points="333.06,-66.27 225.54,-66.27 225.54,-42 333.06,-42 333.06,-66.27"/>
-<text xml:space="preserve" text-anchor="middle" x="279.3" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%lnfug_vt</text>
+<!-- proc~tx_f_np -->
+<g id="proc~~solve_point~~CallsGraph_node3" class="node">
+<title>proc~tx_f_np</title>
+<g id="a_proc~~solve_point~~CallsGraph_node3"><a xlink:href="../proc/tx_f_np.html" xlink:title="tx_F_NP">
+<polygon fill="#d9534f" stroke="#d9534f" points="243.78,-129.27 189.78,-129.27 189.78,-105 243.78,-105 243.78,-129.27"/>
+<text xml:space="preserve" text-anchor="middle" x="216.78" y="-113.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">tx_F_NP</text>
 </a>
 </g>
 </g>
-<!-- none~isofugacity&#45;&gt;proc~lnfug_vt -->
-<g id="proc~~solve_point~~CallsGraph_edge4" class="edge">
-<title>none~isofugacity&#45;&gt;proc~lnfug_vt</title>
-<path fill="none" stroke="#000000" d="M183.36,-54.13C192.78,-54.13 203.32,-54.13 213.87,-54.13"/>
-<polygon fill="#000000" stroke="#000000" points="213.75,-57.64 223.75,-54.14 213.75,-50.64 213.75,-57.64"/>
+<!-- proc~solve_point&#45;&gt;proc~tx_f_np -->
+<g id="proc~~solve_point~~CallsGraph_edge2" class="edge">
+<title>proc~solve_point&#45;&gt;proc~tx_f_np</title>
+<path fill="none" stroke="#000000" d="M139.94,-128.13C153.17,-126.21 166.55,-124.27 178.31,-122.57"/>
+<polygon fill="#000000" stroke="#000000" points="178.57,-126.06 187.97,-121.17 177.57,-119.14 178.57,-126.06"/>
 </g>
 <!-- none~dgesv -->
-<g id="proc~~solve_point~~CallsGraph_node5" class="node">
+<g id="proc~~solve_point~~CallsGraph_node4" class="node">
 <title>none~dgesv</title>
-<polygon fill="#a7506f" stroke="#a7506f" points="306.3,-24.27 252.3,-24.27 252.3,0 306.3,0 306.3,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="279.3" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">dgesv</text>
+<polygon fill="#a7506f" stroke="#a7506f" points="374.55,-171.27 320.55,-171.27 320.55,-147 374.55,-147 374.55,-171.27"/>
+<text xml:space="preserve" text-anchor="middle" x="347.55" y="-155.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">dgesv</text>
 </g>
 <!-- proc~solve_system&#45;&gt;none~dgesv -->
-<g id="proc~~solve_point~~CallsGraph_edge5" class="edge">
+<g id="proc~~solve_point~~CallsGraph_edge3" class="edge">
 <title>proc~solve_system&#45;&gt;none~dgesv</title>
-<path fill="none" stroke="#000000" d="M189.92,-12.13C206.18,-12.13 224.83,-12.13 240.79,-12.13"/>
-<polygon fill="#000000" stroke="#000000" points="240.35,-15.64 250.35,-12.14 240.35,-8.64 240.35,-15.64"/>
+<path fill="none" stroke="#000000" d="M258.17,-159.13C274.43,-159.13 293.08,-159.13 309.04,-159.13"/>
+<polygon fill="#000000" stroke="#000000" points="308.6,-162.64 318.6,-159.14 308.6,-155.64 308.6,-162.64"/>
+</g>
+<!-- proc~get_z -->
+<g id="proc~~solve_point~~CallsGraph_node5" class="node">
+<title>proc~get_z</title>
+<g id="a_proc~~solve_point~~CallsGraph_node5"><a xlink:href="../proc/get_z.html" xlink:title="get_z">
+<polygon fill="#d9534f" stroke="#d9534f" points="374.55,-129.27 320.55,-129.27 320.55,-105 374.55,-105 374.55,-129.27"/>
+<text xml:space="preserve" text-anchor="middle" x="347.55" y="-113.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">get_z</text>
+</a>
+</g>
+</g>
+<!-- proc~tx_f_np&#45;&gt;proc~get_z -->
+<g id="proc~~solve_point~~CallsGraph_edge4" class="edge">
+<title>proc~tx_f_np&#45;&gt;proc~get_z</title>
+<path fill="none" stroke="#000000" d="M244.15,-117.14C262.81,-117.14 288.11,-117.14 308.9,-117.14"/>
+<polygon fill="#000000" stroke="#000000" points="308.7,-120.64 318.7,-117.14 308.7,-113.64 308.7,-120.64"/>
+</g>
+<!-- proc~lnphi_pt -->
+<g id="proc~~solve_point~~CallsGraph_node6" class="node">
+<title>proc~lnphi_pt</title>
+<g id="a_proc~~solve_point~~CallsGraph_node6"><a xlink:href="../proc/lnphi_pt.html" xlink:title="ArModel%lnphi_pt">
+<polygon fill="#d9534f" stroke="#d9534f" points="401.31,-87.27 293.79,-87.27 293.79,-63 401.31,-63 401.31,-87.27"/>
+<text xml:space="preserve" text-anchor="middle" x="347.55" y="-71.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%lnphi_pt</text>
+</a>
+</g>
+</g>
+<!-- proc~tx_f_np&#45;&gt;proc~lnphi_pt -->
+<g id="proc~~solve_point~~CallsGraph_edge5" class="edge">
+<title>proc~tx_f_np&#45;&gt;proc~lnphi_pt</title>
+<path fill="none" stroke="#000000" d="M244.15,-108.53C259.45,-103.54 279.23,-97.09 297.31,-91.2"/>
+<polygon fill="#000000" stroke="#000000" points="298.14,-94.61 306.56,-88.18 295.97,-87.95 298.14,-94.61"/>
+</g>
+<!-- proc~lnphi_vt -->
+<g id="proc~~solve_point~~CallsGraph_node7" class="node">
+<title>proc~lnphi_vt</title>
+<g id="a_proc~~solve_point~~CallsGraph_node7"><a xlink:href="../proc/lnphi_vt.html" xlink:title="ArModel%lnphi_vt">
+<polygon fill="#d9534f" stroke="#d9534f" points="544.08,-108.27 437.31,-108.27 437.31,-84 544.08,-84 544.08,-108.27"/>
+<text xml:space="preserve" text-anchor="middle" x="490.69" y="-92.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%lnphi_vt</text>
+</a>
+</g>
+</g>
+<!-- proc~lnphi_pt&#45;&gt;proc~lnphi_vt -->
+<g id="proc~~solve_point~~CallsGraph_edge6" class="edge">
+<title>proc~lnphi_pt&#45;&gt;proc~lnphi_vt</title>
+<path fill="none" stroke="#000000" d="M401.51,-83.01C409.38,-84.19 417.56,-85.4 425.63,-86.6"/>
+<polygon fill="#000000" stroke="#000000" points="425.01,-90.05 435.41,-88.06 426.04,-83.12 425.01,-90.05"/>
+</g>
+<!-- proc~volume~2 -->
+<g id="proc~~solve_point~~CallsGraph_node8" class="node">
+<title>proc~volume~2</title>
+<g id="a_proc~~solve_point~~CallsGraph_node8"><a xlink:href="../proc/volume~2.html" xlink:title="ArModel%volume">
+<polygon fill="#d9534f" stroke="#d9534f" points="543.33,-66.27 438.06,-66.27 438.06,-42 543.33,-42 543.33,-66.27"/>
+<text xml:space="preserve" text-anchor="middle" x="490.69" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">ArModel%volume</text>
+</a>
+</g>
+</g>
+<!-- proc~lnphi_pt&#45;&gt;proc~volume~2 -->
+<g id="proc~~solve_point~~CallsGraph_edge7" class="edge">
+<title>proc~lnphi_pt&#45;&gt;proc~volume~2</title>
+<path fill="none" stroke="#000000" d="M401.51,-67.26C409.68,-66.04 418.19,-64.77 426.56,-63.53"/>
+<polygon fill="#000000" stroke="#000000" points="426.97,-67.01 436.35,-62.07 425.94,-60.08 426.97,-67.01"/>
 </g>
 <!-- residual_helmholtz -->
-<g id="proc~~solve_point~~CallsGraph_node7" class="node">
+<g id="proc~~solve_point~~CallsGraph_node11" class="node">
 <title>residual_helmholtz</title>
-<polygon fill="#777777" stroke="#777777" points="480.33,-66.27 369.06,-66.27 369.06,-42 480.33,-42 480.33,-66.27"/>
-<text xml:space="preserve" text-anchor="middle" x="424.69" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">residual_helmholtz</text>
+<polygon fill="#777777" stroke="#777777" points="691.35,-108.27 580.08,-108.27 580.08,-84 691.35,-84 691.35,-108.27"/>
+<text xml:space="preserve" text-anchor="middle" x="635.71" y="-92.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">residual_helmholtz</text>
 </g>
-<!-- proc~lnfug_vt&#45;&gt;residual_helmholtz -->
-<g id="proc~~solve_point~~CallsGraph_edge6" class="edge">
-<title>proc~lnfug_vt&#45;&gt;residual_helmholtz</title>
-<path fill="none" stroke="#000000" d="M333.29,-54.13C341.2,-54.13 349.45,-54.13 357.6,-54.13"/>
-<polygon fill="#000000" stroke="#000000" points="357.49,-57.64 367.49,-54.14 357.49,-50.64 357.49,-57.64"/>
+<!-- proc~lnphi_vt&#45;&gt;residual_helmholtz -->
+<g id="proc~~solve_point~~CallsGraph_edge8" class="edge">
+<title>proc~lnphi_vt&#45;&gt;residual_helmholtz</title>
+<path fill="none" stroke="#000000" d="M544.54,-96.14C552.24,-96.14 560.25,-96.14 568.18,-96.14"/>
+<polygon fill="#000000" stroke="#000000" points="568.17,-99.64 578.17,-96.14 568.17,-92.64 568.17,-99.64"/>
+</g>
+<!-- get_v0 -->
+<g id="proc~~solve_point~~CallsGraph_node9" class="node">
+<title>get_v0</title>
+<polygon fill="#777777" stroke="#777777" points="662.71,-66.27 608.71,-66.27 608.71,-42 662.71,-42 662.71,-66.27"/>
+<text xml:space="preserve" text-anchor="middle" x="635.71" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">get_v0</text>
+</g>
+<!-- proc~volume~2&#45;&gt;get_v0 -->
+<g id="proc~~solve_point~~CallsGraph_edge9" class="edge">
+<title>proc~volume~2&#45;&gt;get_v0</title>
+<path fill="none" stroke="#000000" d="M543.73,-54.13C561.47,-54.13 580.94,-54.13 597.3,-54.13"/>
+<polygon fill="#000000" stroke="#000000" points="597.08,-57.64 607.08,-54.14 597.08,-50.64 597.08,-57.64"/>
+</g>
+<!-- interface~newton -->
+<g id="proc~~solve_point~~CallsGraph_node10" class="node">
+<title>interface~newton</title>
+<g id="a_proc~~solve_point~~CallsGraph_node10"><a xlink:href="../interface/newton.html" xlink:title="newton">
+<polygon fill="#a7506f" stroke="#a7506f" points="662.71,-24.27 608.71,-24.27 608.71,0 662.71,0 662.71,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="635.71" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">newton</text>
+</a>
+</g>
+</g>
+<!-- proc~volume~2&#45;&gt;interface~newton -->
+<g id="proc~~solve_point~~CallsGraph_edge10" class="edge">
+<title>proc~volume~2&#45;&gt;interface~newton</title>
+<path fill="none" stroke="#000000" d="M534.61,-41.53C554.69,-35.64 578.38,-28.68 597.67,-23.01"/>
+<polygon fill="#000000" stroke="#000000" points="598.4,-26.45 607,-20.27 596.42,-19.73 598.4,-26.45"/>
+</g>
+<!-- proc~newton_1d -->
+<g id="proc~~solve_point~~CallsGraph_node12" class="node">
+<title>proc~newton_1d</title>
+<g id="a_proc~~solve_point~~CallsGraph_node12"><a xlink:href="../proc/newton_1d.html" xlink:title="newton_1d">
+<polygon fill="#d9534f" stroke="#d9534f" points="796.62,-24.27 727.35,-24.27 727.35,0 796.62,0 796.62,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="761.98" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">newton_1d</text>
+</a>
+</g>
+</g>
+<!-- interface~newton&#45;&gt;proc~newton_1d -->
+<g id="proc~~solve_point~~CallsGraph_edge11" class="edge">
+<title>interface~newton&#45;&gt;proc~newton_1d</title>
+<path fill="none" stroke="#000000" stroke-dasharray="5,2" d="M663.07,-12.13C678.38,-12.13 698.09,-12.13 715.81,-12.13"/>
+<polygon fill="#000000" stroke="#000000" points="715.59,-15.64 725.59,-12.14 715.59,-8.64 715.59,-15.64"/>
 </g>
 </g>
 </svg>
-</div>          <div>
+</div>                <script>
+                  var panprocsolve_pointCallsGraph = svgPanZoom('#procsolve_pointCallsGraph',
+                    {zoomEnabled: true, controlIconsEnabled: true, fit: true, center: true,}
+                  );
+                </script>          <div>
             <a type="button" class="graph-help" data-bs-toggle="modal" href="#CallsGraph-help-text">Help</a>
           </div>
           <div class="modal fade" id="CallsGraph-help-text" tabindex="-1" role="dialog">
@@ -590,61 +919,31 @@ implementation in a submodule of an interface in a parent module.
 <!-- Generated by graphviz version 14.1.2 (0)
  -->
 <!-- Title: proc~~solve_point~~CalledByGraph Pages: 1 -->
-<svg id="procsolve_pointCalledByGraph" width="432pt" height="32pt"
- viewBox="0.00 0.00 432.00 32.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<svg id="procsolve_pointCalledByGraph" width="260pt" height="32pt"
+ viewBox="0.00 0.00 260.00 32.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
 <g id="proc~~solve_point~~CalledByGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 28.27)">
 <title>proc~~solve_point~~CalledByGraph</title>
-<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 427.81,-28.27 427.81,4 -4,4"/>
+<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 255.79,-28.27 255.79,4 -4,4"/>
 <!-- proc~solve_point -->
 <g id="proc~~solve_point~~CalledByGraph_node1" class="node">
 <title>proc~solve_point</title>
-<polygon fill="none" stroke="black" points="423.81,-24.27 352.29,-24.27 352.29,0 423.81,0 423.81,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="388.05" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">solve_point</text>
+<polygon fill="none" stroke="black" points="251.79,-24.27 112.02,-24.27 112.02,0 251.79,0 251.79,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="181.9" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">TXEnvelMP%solve_point</text>
 </g>
-<!-- proc~pure_saturation_line -->
+<!-- proc~tx_envelope -->
 <g id="proc~~solve_point~~CalledByGraph_node2" class="node">
-<title>proc~pure_saturation_line</title>
-<g id="a_proc~~solve_point~~CalledByGraph_node2"><a xlink:href="../proc/pure_saturation_line.html" xlink:title="pure_saturation_line">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="316.29,-24.27 196.77,-24.27 196.77,0 316.29,0 316.29,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="256.53" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">pure_saturation_line</text>
+<title>proc~tx_envelope</title>
+<g id="a_proc~~solve_point~~CalledByGraph_node2"><a xlink:href="../proc/tx_envelope.html" xlink:title="tx_envelope">
+<polygon fill="#d94e8f" stroke="#d94e8f" points="76.02,-24.27 0,-24.27 0,0 76.02,0 76.02,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="38.01" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">tx_envelope</text>
 </a>
 </g>
 </g>
-<!-- proc~pure_saturation_line&#45;&gt;proc~solve_point -->
+<!-- proc~tx_envelope&#45;&gt;proc~solve_point -->
 <g id="proc~~solve_point~~CalledByGraph_edge1" class="edge">
-<title>proc~pure_saturation_line&#45;&gt;proc~solve_point</title>
-<path fill="none" stroke="#000000" d="M316.6,-12.13C324.67,-12.13 332.85,-12.13 340.65,-12.13"/>
-<polygon fill="#000000" stroke="#000000" points="340.6,-15.64 350.6,-12.14 340.6,-8.64 340.6,-15.64"/>
-</g>
-<!-- proc~refit_rkpr_k -->
-<g id="proc~~solve_point~~CalledByGraph_node3" class="node">
-<title>proc~refit_rkpr_k</title>
-<g id="a_proc~~solve_point~~CalledByGraph_node3"><a xlink:href="../proc/refit_rkpr_k.html" xlink:title="refit_rkpr_k">
-<polygon fill="#d9534f" stroke="#d9534f" points="160.77,-24.27 90,-24.27 90,0 160.77,0 160.77,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="125.38" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">refit_rkpr_k</text>
-</a>
-</g>
-</g>
-<!-- proc~refit_rkpr_k&#45;&gt;proc~pure_saturation_line -->
-<g id="proc~~solve_point~~CalledByGraph_edge2" class="edge">
-<title>proc~refit_rkpr_k&#45;&gt;proc~pure_saturation_line</title>
-<path fill="none" stroke="#000000" d="M160.99,-12.13C168.49,-12.13 176.69,-12.13 185.01,-12.13"/>
-<polygon fill="#000000" stroke="#000000" points="184.88,-15.64 194.88,-12.14 184.88,-8.64 184.88,-15.64"/>
-</g>
-<!-- proc~rkpr -->
-<g id="proc~~solve_point~~CalledByGraph_node4" class="node">
-<title>proc~rkpr</title>
-<g id="a_proc~~solve_point~~CalledByGraph_node4"><a xlink:href="../proc/rkpr.html" xlink:title="RKPR">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="54,-24.27 0,-24.27 0,0 54,0 54,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="27" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">RKPR</text>
-</a>
-</g>
-</g>
-<!-- proc~rkpr&#45;&gt;proc~refit_rkpr_k -->
-<g id="proc~~solve_point~~CalledByGraph_edge3" class="edge">
-<title>proc~rkpr&#45;&gt;proc~refit_rkpr_k</title>
-<path fill="none" stroke="#000000" d="M54.34,-12.13C61.76,-12.13 70.07,-12.13 78.29,-12.13"/>
-<polygon fill="#000000" stroke="#000000" points="78.24,-15.64 88.24,-12.14 78.24,-8.64 78.24,-15.64"/>
+<title>proc~tx_envelope&#45;&gt;proc~solve_point</title>
+<path fill="none" stroke="#000000" d="M76.29,-12.13C83.8,-12.13 91.96,-12.13 100.31,-12.13"/>
+<polygon fill="#000000" stroke="#000000" points="100.24,-15.64 110.24,-12.14 100.24,-8.64 100.24,-15.64"/>
 </g>
 </g>
 </svg>
@@ -744,15 +1043,15 @@ implementation in a submodule of an interface in a parent module.
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-b~3"></span>
+              <span class="anchor" id="variable-x0~2"></span>
               real(kind=pr),
             </td>
-              <td>public</td>
+              <td>private</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>B</strong></td>
+            <td><strong>X0</strong>(size(X))</td>
                 <td></td>
                 <td></td>
             <td>
@@ -761,15 +1060,15 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-py~2"></span>
+              <span class="anchor" id="variable-dx~2"></span>
               real(kind=pr),
             </td>
-              <td>public</td>
+              <td>private</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>Py</strong></td>
+            <td><strong>dX</strong>(size(X))</td>
                 <td></td>
                 <td></td>
             <td>
@@ -778,308 +1077,53 @@ implementation in a submodule of an interface in a parent module.
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-pz"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>Pz</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-t~23"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>T</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-vy~4"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>Vy</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-vz"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>Vz</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-xnew~2"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>Xnew</strong>(4)</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dpdty"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dPdTy</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dpdtz"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dPdTz</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dpdvy"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dPdVy</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Pressure derivative with respect to the incipient-phase volume.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dpdvz"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dPdVz</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Pressure derivative with respect to the feed-phase volume.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dx~3"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dX</strong>(4)</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dlnfdt_y"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dlnfdt_y</strong>(nc)</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dlnfdt_z"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dlnfdt_z</strong>(nc)</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dlnfdv_y"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dlnfdv_y</strong>(nc)</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dlnfdv_z"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dlnfdv_z</strong>(nc)</td>
-                <td></td>
-                <td></td>
-            <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-i~31"></span>
+              <span class="anchor" id="variable-it~2"></span>
               integer,
             </td>
-              <td>public</td>
+              <td>private</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>i</strong></td>
+            <td><strong>iT</strong></td>
                 <td></td>
                 <td></td>
             <td>
-                <p>Loop/index variable.</p>
+                <p>Index of the temperature variable in the vector X</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-lnfug_y"></span>
-              real(kind=pr),
+              <span class="anchor" id="variable-ia~2"></span>
+              integer,
             </td>
-              <td>public</td>
+              <td>private</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>lnfug_y</strong>(nc)</td>
+            <td><strong>ia</strong></td>
                 <td></td>
                 <td></td>
             <td>
-                
+                <p>Index of the <script type="math/tex">\alpha</script> variable in the vector X</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-lnfug_z"></span>
-              real(kind=pr),
+              <span class="anchor" id="variable-nc~4"></span>
+              integer,
             </td>
-              <td>public</td>
+              <td>private</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>lnfug_z</strong>(nc)</td>
+            <td><strong>nc</strong></td>
                 <td></td>
                 <td></td>
             <td>
-                
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-z~17"></span>
-              real(kind=pr),
-            </td>
-              <td>public</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>z</strong>(nc)</td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Feed or overall composition.</p>
+                <p>Number of components in the mixture.</p>
             </td>
         </tr>
     </tbody>
@@ -1094,97 +1138,6 @@ implementation in a submodule of an interface in a parent module.
     
 
 
-    <section>
-    <h2>Subroutines</h2>
-      <div class="card">
-    <div class="card-header codesum"><span class="anchor" id="proc-isofugacity"></span> <h3> subroutine <a href='solve_point.html#proc-isofugacity'>isofugacity</a>(X, F, dF, dFdS)  
-</h3></div>
-    <div class="card-body">
-          
-  <p>Evaluate the pure-fluid coexistence residuals and Jacobian for continuation.
-Unknowns are <script type="math/tex">X=[\ln V_z, \ln V_y, \ln P, \ln T]</script>; the residuals
-are fugacity equality, pressure equality, <script type="math/tex">\ln P_z - \ln P</script> and
-the specification <script type="math/tex">g(X, ns)</script> (see <a href="../proc/solve_point.html">solve_point</a>).</p><a href="../proc/solve_point.html#proc-isofugacity" class="pull-right"><emph>Read more&hellip;</emph></a>
-
-  <h4>Arguments</h4>
-      <table class="table table-striped varlist">
-    <thead>
-      <tr>
-        <th scope="col">Type</th>
-<th scope="col">Intent</th><th scope="col">Optional</th>        <th scope="col">Attributes</th>
-        <th scope="col"></th>
-        <th scope="col">Name</th>
-        <th scope="col"></th>
-    </thead>
-    <tbody>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-x~13"></span>
-              real(kind=pr),
-            </td>
-<td>intent(inout)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>X</strong>(4)</td>
-            <td>
-<p>Variables <script type="math/tex">[\ln V_z, \ln V_y, \ln P, \ln T]</script>.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-f~4"></span>
-              real(kind=pr),
-            </td>
-<td>intent(out)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>F</strong>(4)</td>
-            <td>
-<p>Residuals <script type="math/tex">[f_1, f_2, f_3, f_4]</script>.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-df~3"></span>
-              real(kind=pr),
-            </td>
-<td>intent(out)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dF</strong>(4,4)</td>
-            <td>
-<p>Residual Jacobian with respect to <code>X</code>.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dfds~3"></span>
-              real(kind=pr),
-            </td>
-<td>intent(out)</td>
-              <td></td>            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dFdS</strong>(4)</td>
-            <td>
-<p>Residual derivative with respect to the continuation variable.</p>
-            </td>
-        </tr>
-    </tbody>
-  </table>
-
-
-    </div>
-  </div>
-
-    </section>    
 
     
     
@@ -1206,7 +1159,7 @@ the specification <script type="math/tex">g(X, ns)</script> (see <a href="../pro
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-12-01 14:50 +0000             </p>
+ on 2026-12-01 14:57 +0000             </p>
           </div>
         </div>
         <br>

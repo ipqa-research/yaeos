@@ -94,20 +94,20 @@
 
             <li class="list-inline-item" id="statements"><i class="fa fa-list-ol"></i>
               <a data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-html="true"
-                 title=" 0.6% of total for procedures.">123 statements</a>
+                 title=" 0.1% of total for procedures.">22 statements</a>
             </li>
 
             <li class="list-inline-item" id="source-file">
               <i class="fa fa-code"></i>
-              <a href="../src/newton.f90"> Source File</a>
+              <a href="../src/nonlineal.f90"> Source File</a>
             </li>
         </ul>
       </div>
       <div class="col">
         <nav aria-label="breadcrumb">
           <ol class="breadcrumb justify-content-end mb-0">
-                <li class="breadcrumb-item"><a href='../sourcefile/newton.f90.html'>newton.f90</a></li>
-                <li class="breadcrumb-item"><a href='../module/yaeos__newton_solver.html'>yaeos__newton_solver</a></li>
+                <li class="breadcrumb-item"><a href='../sourcefile/nonlineal.f90.html'>nonlineal.f90</a></li>
+                <li class="breadcrumb-item"><a href='../module/yaeos__math_nonlinearsolvers.html'>yaeos__math_nonlinearsolvers</a></li>
             <li class="breadcrumb-item active" aria-current="page">newton</li>
           </ol>
         </nav>
@@ -136,30 +136,11 @@
       </a>
       <div id="vars-0" class="collapse">
         <div class="list-group list-group-flush">
-            <a class="list-group-item" href="../proc/newton~2.html#variable-f~33">F</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-f_new">F_new</a>
+            <a class="list-group-item" href="../proc/newton~2.html#variable-f~30">F</a>
+            <a class="list-group-item" href="../proc/newton~2.html#variable-f2~4">F2</a>
             <a class="list-group-item" href="../proc/newton~2.html#variable-j~7">J</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-j_new">J_new</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-x_old">X_old</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-cond_est~2">cond_est</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-converged~3">converged</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-dx~15">dX</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-dx_norm~2">dx_norm</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-dx_norm_prev">dx_norm_prev</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-f_norm~3">f_norm</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-f_norm_new">f_norm_new</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-hist_buf">hist_buf</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-its~23">its</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-jscale">jscale</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-lambda~3">lambda</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-ls_failed">ls_failed</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-n~111">n</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-res~3">res</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-s~4">s</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-small_step">small_step</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-stag_count">stag_count</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-stagnated">stagnated</a>
-            <a class="list-group-item" href="../proc/newton~2.html#variable-t~35">t</a>
+            <a class="list-group-item" href="../proc/newton~2.html#variable-j2">J2</a>
+            <a class="list-group-item" href="../proc/newton~2.html#variable-dx~18">dX</a>
         </div>
       </div>
     </div>
@@ -189,20 +170,17 @@
     </div>
     
     <div class="col-md-9" id='text'>
-    <h2>public  subroutine newton(sub, x, settings, result)  
+    <h2>public  subroutine newton(sub, x, tol, max_its, its)  
 </h2>
     
 
-    <h1 id="newton">newton</h1>
-<p>Find a root of a dense nonlinear system.</p>
+    <h1 id="newton"><code>newton</code></h1>
+<p>Multidimensional Newton method with simple step damping.</p>
 <h1 id="description">Description</h1>
-<p>Solve <script type="math/tex">F(x)=0</script> with safeguarded Newton and LM fallback.
-Newton steps use Armijo backtracking; ill-conditioned Jacobians
-trigger Levenberg-Marquardt regularization. Diagnostics are returned
-even when the iteration does not converge.</p>
-<h1 id="examples">Examples</h1>
-<div class="codehilite"><pre><span></span><code><span class="k">call </span><span class="n">newton</span><span class="p">(</span><span class="n">residual_and_jacobian</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">settings</span><span class="p">,</span><span class="w"> </span><span class="k">result</span><span class="p">)</span>
-</code></pre></div>
+<p>Solves <script type="math/tex">F(X)=0</script> with Newton-Raphson. Each step is repeatedly halved
+until its largest component is at most 0.1; this limits step size but
+is not a residual-based line search. <code>its</code> is the loop count and does
+not distinguish all convergence/failure cases.</p>
 
 
     <h3>Arguments</h3>
@@ -219,7 +197,7 @@ even when the iteration does not converge.</p>
         <tr>
             <td>
               <span class="anchor" id="variable-sub~3"></span>
-              procedure(<a href='../interface/to_solve~2.html'>to_solve</a>)
+              procedure(to_solve)
             </td>
 <td></td>
               <td></td>            <td>
@@ -228,12 +206,12 @@ even when the iteration does not converge.</p>
             <td>::</td>
             <td><strong>sub</strong></td>
             <td>
-                <p>User-supplied residual/Jacobian routine (matches to_solve interface)</p>
+                <p>Callback returning residuals and the Jacobian.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-x~35"></span>
+              <span class="anchor" id="variable-x~15"></span>
               real(kind=pr),
             </td>
 <td>intent(inout)</td>
@@ -243,37 +221,52 @@ even when the iteration does not converge.</p>
             <td>::</td>
             <td><strong>x</strong>(:)</td>
             <td>
-                <p>[in]  Initial guess, length n</p>
+                <p>Initial guess, overwritten by the current solution estimate.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-settings"></span>
-              type(<a href='../type/newton_settings.html'>newton_settings</a>),
+              <span class="anchor" id="variable-tol~6"></span>
+              real(kind=pr),
             </td>
-<td>intent(in),</td>
-              <td>optional</td>            <td>
+<td>intent(in)</td>
+              <td></td>            <td>
               
             </td>
             <td>::</td>
-            <td><strong>settings</strong></td>
+            <td><strong>tol</strong></td>
             <td>
-                <p>Solver configuration; defaults are used for any absent fields</p>
+                <p>Absolute infinity-norm tolerance on the residual.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-result"></span>
-              type(<a href='../type/newton_result.html'>newton_result</a>),
+              <span class="anchor" id="variable-max_its~3"></span>
+              integer,
             </td>
-<td>intent(out),</td>
-              <td>optional</td>            <td>
+<td>intent(in)</td>
+              <td></td>            <td>
               
             </td>
             <td>::</td>
-            <td><strong>result</strong></td>
+            <td><strong>max_its</strong></td>
             <td>
-                <p>Diagnostic output: status, iteration count, norms, history</p>
+                <p>Maximum number of Newton iterations.</p>
+            </td>
+        </tr>
+        <tr>
+            <td>
+              <span class="anchor" id="variable-its~21"></span>
+              integer,
+            </td>
+<td>intent(out)</td>
+              <td></td>            <td>
+              
+            </td>
+            <td>::</td>
+            <td><strong>its</strong></td>
+            <td>
+                <p>Iteration count at exit.</p>
             </td>
         </tr>
     </tbody>
@@ -291,229 +284,43 @@ even when the iteration does not converge.</p>
 <!-- Generated by graphviz version 14.1.2 (0)
  -->
 <!-- Title: proc~~newton~2~~CallsGraph Pages: 1 -->
-<svg id="procnewton2CallsGraph" width="353pt" height="446pt"
- viewBox="0.00 0.00 353.00 446.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="proc~~newton~2~~CallsGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 441.51)">
+<svg id="procnewton2CallsGraph" width="270pt" height="32pt"
+ viewBox="0.00 0.00 270.00 32.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="proc~~newton~2~~CallsGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 28.27)">
 <title>proc~~newton~2~~CallsGraph</title>
-<polygon fill="white" stroke="none" points="-4,4 -4,-441.51 348.79,-441.51 348.79,4 -4,4"/>
+<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 266.02,-28.27 266.02,4 -4,4"/>
 <!-- proc~newton~2 -->
 <g id="proc~~newton~2~~CallsGraph_node1" class="node">
 <title>proc~newton~2</title>
-<polygon fill="none" stroke="black" points="54,-306.27 0,-306.27 0,-282 54,-282 54,-306.27"/>
-<text xml:space="preserve" text-anchor="middle" x="27" y="-290.53" font-family="Helvetica,sans-Serif" font-size="10.50">newton</text>
+<polygon fill="none" stroke="black" points="54,-24.27 0,-24.27 0,0 54,0 54,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="27" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">newton</text>
 </g>
-<!-- proc~armijo_backtrack -->
+<!-- proc~solve_system -->
 <g id="proc~~newton~2~~CallsGraph_node2" class="node">
-<title>proc~armijo_backtrack</title>
-<g id="a_proc~~newton~2~~CallsGraph_node2"><a xlink:href="../proc/armijo_backtrack.html" xlink:title="armijo_backtrack">
-<polygon fill="#d9534f" stroke="#d9534f" points="193.77,-408.27 90,-408.27 90,-384 193.77,-384 193.77,-408.27"/>
-<text xml:space="preserve" text-anchor="middle" x="141.88" y="-392.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">armijo_backtrack</text>
+<title>proc~solve_system</title>
+<g id="a_proc~~newton~2~~CallsGraph_node2"><a xlink:href="../proc/solve_system.html" xlink:title="solve_system">
+<polygon fill="#d94e8f" stroke="#d94e8f" points="172.02,-24.27 90,-24.27 90,0 172.02,0 172.02,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="131.01" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">solve_system</text>
 </a>
 </g>
 </g>
-<!-- proc~newton~2&#45;&gt;proc~armijo_backtrack -->
+<!-- proc~newton~2&#45;&gt;proc~solve_system -->
 <g id="proc~~newton~2~~CallsGraph_edge1" class="edge">
-<title>proc~newton~2&#45;&gt;proc~armijo_backtrack</title>
-<path fill="none" stroke="#000000" d="M34.79,-306.77C44.79,-324.28 64.99,-355.95 90,-375.13 91.3,-376.13 92.66,-377.1 94.06,-378.02"/>
-<polygon fill="#000000" stroke="#000000" points="92.01,-380.88 102.43,-382.79 95.48,-374.8 92.01,-380.88"/>
+<title>proc~newton~2&#45;&gt;proc~solve_system</title>
+<path fill="none" stroke="#000000" d="M54.27,-12.13C61.66,-12.13 69.96,-12.13 78.28,-12.13"/>
+<polygon fill="#000000" stroke="#000000" points="78.05,-15.64 88.05,-12.14 78.05,-8.64 78.05,-15.64"/>
 </g>
-<!-- proc~has_nan_inf -->
+<!-- none~dgesv -->
 <g id="proc~~newton~2~~CallsGraph_node3" class="node">
-<title>proc~has_nan_inf</title>
-<g id="a_proc~~newton~2~~CallsGraph_node3"><a xlink:href="../proc/has_nan_inf.html" xlink:title="has_nan_inf">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="324.54,-428.27 250.02,-428.27 250.02,-404 324.54,-404 324.54,-428.27"/>
-<text xml:space="preserve" text-anchor="middle" x="287.28" y="-412.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">has_nan_inf</text>
-</a>
+<title>none~dgesv</title>
+<polygon fill="#a7506f" stroke="#a7506f" points="262.02,-24.27 208.02,-24.27 208.02,0 262.02,0 262.02,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="235.02" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">dgesv</text>
 </g>
-</g>
-<!-- proc~newton~2&#45;&gt;proc~has_nan_inf -->
+<!-- proc~solve_system&#45;&gt;none~dgesv -->
 <g id="proc~~newton~2~~CallsGraph_edge2" class="edge">
-<title>proc~newton~2&#45;&gt;proc~has_nan_inf</title>
-<path fill="none" stroke="#000000" d="M29.9,-306.39C34.64,-332.31 49.68,-392.31 90,-417.13 134.52,-444.55 196.18,-438.74 238.44,-429.69"/>
-<polygon fill="#000000" stroke="#000000" points="239.11,-433.13 248.08,-427.48 237.55,-426.31 239.11,-433.13"/>
-</g>
-<!-- proc~jacobian_scale -->
-<g id="proc~~newton~2~~CallsGraph_node4" class="node">
-<title>proc~jacobian_scale</title>
-<g id="a_proc~~newton~2~~CallsGraph_node4"><a xlink:href="../proc/jacobian_scale.html" xlink:title="jacobian_scale">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="187.02,-366.27 96.75,-366.27 96.75,-342 187.02,-342 187.02,-366.27"/>
-<text xml:space="preserve" text-anchor="middle" x="141.88" y="-350.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">jacobian_scale</text>
-</a>
-</g>
-</g>
-<!-- proc~newton~2&#45;&gt;proc~jacobian_scale -->
-<g id="proc~~newton~2~~CallsGraph_edge3" class="edge">
-<title>proc~newton~2&#45;&gt;proc~jacobian_scale</title>
-<path fill="none" stroke="#000000" d="M50.59,-306.73C62.3,-313.21 76.87,-321.18 90,-328.13 95.13,-330.85 100.57,-333.68 105.92,-336.44"/>
-<polygon fill="#000000" stroke="#000000" points="104.12,-339.45 114.62,-340.89 107.31,-333.22 104.12,-339.45"/>
-</g>
-<!-- proc~norm_inf -->
-<g id="proc~~newton~2~~CallsGraph_node5" class="node">
-<title>proc~norm_inf</title>
-<g id="a_proc~~newton~2~~CallsGraph_node5"><a xlink:href="../proc/norm_inf.html" xlink:title="norm_inf">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="316.66,-356.27 257.89,-356.27 257.89,-332 316.66,-332 316.66,-356.27"/>
-<text xml:space="preserve" text-anchor="middle" x="287.28" y="-340.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">norm_inf</text>
-</a>
-</g>
-</g>
-<!-- proc~newton~2&#45;&gt;proc~norm_inf -->
-<g id="proc~~newton~2~~CallsGraph_edge4" class="edge">
-<title>proc~newton~2&#45;&gt;proc~norm_inf</title>
-<path fill="none" stroke="#000000" d="M54.19,-299.2C99.59,-307.99 193.17,-326.11 246.6,-336.45"/>
-<polygon fill="#000000" stroke="#000000" points="245.7,-339.84 256.19,-338.31 247.03,-332.97 245.7,-339.84"/>
-</g>
-<!-- proc~pack_result -->
-<g id="proc~~newton~2~~CallsGraph_node6" class="node">
-<title>proc~pack_result</title>
-<g id="a_proc~~newton~2~~CallsGraph_node6"><a xlink:href="../proc/pack_result.html" xlink:title="pack_result">
-<polygon fill="#d9534f" stroke="#d9534f" points="177.64,-286.27 106.12,-286.27 106.12,-262 177.64,-262 177.64,-286.27"/>
-<text xml:space="preserve" text-anchor="middle" x="141.88" y="-270.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">pack_result</text>
-</a>
-</g>
-</g>
-<!-- proc~newton~2&#45;&gt;proc~pack_result -->
-<g id="proc~~newton~2~~CallsGraph_edge5" class="edge">
-<title>proc~newton~2&#45;&gt;proc~pack_result</title>
-<path fill="none" stroke="#000000" d="M54.47,-289.45C66.48,-287.32 81.05,-284.74 94.77,-282.3"/>
-<polygon fill="#000000" stroke="#000000" points="95.3,-285.77 104.54,-280.57 94.08,-278.87 95.3,-285.77"/>
-</g>
-<!-- proc~print_header -->
-<g id="proc~~newton~2~~CallsGraph_node7" class="node">
-<title>proc~print_header</title>
-<g id="a_proc~~newton~2~~CallsGraph_node7"><a xlink:href="../proc/print_header.html" xlink:title="print_header">
-<polygon fill="#d9534f" stroke="#d9534f" points="181.77,-244.27 102,-244.27 102,-220 181.77,-220 181.77,-244.27"/>
-<text xml:space="preserve" text-anchor="middle" x="141.88" y="-228.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">print_header</text>
-</a>
-</g>
-</g>
-<!-- proc~newton~2&#45;&gt;proc~print_header -->
-<g id="proc~~newton~2~~CallsGraph_edge6" class="edge">
-<title>proc~newton~2&#45;&gt;proc~print_header</title>
-<path fill="none" stroke="#000000" d="M45.08,-281.54C57.24,-272.91 74.16,-261.54 90,-253.13 92.47,-251.82 95.05,-250.53 97.67,-249.28"/>
-<polygon fill="#000000" stroke="#000000" points="98.83,-252.6 106.5,-245.29 95.95,-246.22 98.83,-252.6"/>
-</g>
-<!-- proc~print_summary -->
-<g id="proc~~newton~2~~CallsGraph_node8" class="node">
-<title>proc~print_summary</title>
-<g id="a_proc~~newton~2~~CallsGraph_node8"><a xlink:href="../proc/print_summary.html" xlink:title="print_summary">
-<polygon fill="#d9534f" stroke="#d9534f" points="187.77,-202.27 96,-202.27 96,-178 187.77,-178 187.77,-202.27"/>
-<text xml:space="preserve" text-anchor="middle" x="141.88" y="-186.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">print_summary</text>
-</a>
-</g>
-</g>
-<!-- proc~newton~2&#45;&gt;proc~print_summary -->
-<g id="proc~~newton~2~~CallsGraph_edge7" class="edge">
-<title>proc~newton~2&#45;&gt;proc~print_summary</title>
-<path fill="none" stroke="#000000" d="M34.39,-281.78C44.17,-263.96 64.43,-230.99 90,-211.13 91.3,-210.13 92.65,-209.16 94.04,-208.23"/>
-<polygon fill="#000000" stroke="#000000" points="95.47,-211.45 102.4,-203.43 91.99,-205.38 95.47,-211.45"/>
-</g>
-<!-- proc~solve_lm -->
-<g id="proc~~newton~2~~CallsGraph_node9" class="node">
-<title>proc~solve_lm</title>
-<g id="a_proc~~newton~2~~CallsGraph_node9"><a xlink:href="../proc/solve_lm.html" xlink:title="solve_lm">
-<polygon fill="#d9534f" stroke="#d9534f" points="170.89,-129.27 112.88,-129.27 112.88,-105 170.89,-105 170.89,-129.27"/>
-<text xml:space="preserve" text-anchor="middle" x="141.88" y="-113.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">solve_lm</text>
-</a>
-</g>
-</g>
-<!-- proc~newton~2&#45;&gt;proc~solve_lm -->
-<g id="proc~~newton~2~~CallsGraph_edge8" class="edge">
-<title>proc~newton~2&#45;&gt;proc~solve_lm</title>
-<path fill="none" stroke="#000000" d="M32.64,-281.71C41.66,-258.41 63.07,-207.06 90,-169.13 98.06,-157.78 108.62,-146.56 118.02,-137.47"/>
-<polygon fill="#000000" stroke="#000000" points="120.23,-140.2 125.13,-130.81 115.44,-135.09 120.23,-140.2"/>
-</g>
-<!-- proc~armijo_backtrack&#45;&gt;proc~has_nan_inf -->
-<g id="proc~~newton~2~~CallsGraph_edge9" class="edge">
-<title>proc~armijo_backtrack&#45;&gt;proc~has_nan_inf</title>
-<path fill="none" stroke="#000000" d="M194.25,-403.3C208.71,-405.32 224.37,-407.5 238.6,-409.48"/>
-<polygon fill="#000000" stroke="#000000" points="237.77,-412.9 248.16,-410.82 238.74,-405.97 237.77,-412.9"/>
-</g>
-<!-- proc~armijo_backtrack&#45;&gt;proc~norm_inf -->
-<g id="proc~~newton~2~~CallsGraph_edge10" class="edge">
-<title>proc~armijo_backtrack&#45;&gt;proc~norm_inf</title>
-<path fill="none" stroke="#000000" d="M177.6,-383.55C198.59,-375.94 225.4,-366.21 247.14,-358.33"/>
-<polygon fill="#000000" stroke="#000000" points="248.04,-361.73 256.25,-355.03 245.65,-355.14 248.04,-361.73"/>
-</g>
-<!-- proc~newton_status_msg -->
-<g id="proc~~newton~2~~CallsGraph_node15" class="node">
-<title>proc~newton_status_msg</title>
-<g id="a_proc~~newton~2~~CallsGraph_node15"><a xlink:href="../proc/newton_status_msg.html" xlink:title="newton_status_msg">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="344.79,-234.27 229.77,-234.27 229.77,-210 344.79,-210 344.79,-234.27"/>
-<text xml:space="preserve" text-anchor="middle" x="287.28" y="-218.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">newton_status_msg</text>
-</a>
-</g>
-</g>
-<!-- proc~print_summary&#45;&gt;proc~newton_status_msg -->
-<g id="proc~~newton~2~~CallsGraph_edge11" class="edge">
-<title>proc~print_summary&#45;&gt;proc~newton_status_msg</title>
-<path fill="none" stroke="#000000" d="M188.26,-200.26C197.96,-202.42 208.41,-204.76 218.74,-207.06"/>
-<polygon fill="#000000" stroke="#000000" points="217.86,-210.45 228.39,-209.22 219.39,-203.62 217.86,-210.45"/>
-</g>
-<!-- dgecon -->
-<g id="proc~~newton~2~~CallsGraph_node10" class="node">
-<title>dgecon</title>
-<polygon fill="#777777" stroke="#777777" points="314.28,-192.27 260.28,-192.27 260.28,-168 314.28,-168 314.28,-192.27"/>
-<text xml:space="preserve" text-anchor="middle" x="287.28" y="-176.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">dgecon</text>
-</g>
-<!-- proc~solve_lm&#45;&gt;dgecon -->
-<g id="proc~~newton~2~~CallsGraph_edge12" class="edge">
-<title>proc~solve_lm&#45;&gt;dgecon</title>
-<path fill="none" stroke="#000000" d="M167.32,-129.71C184.57,-138.4 208.35,-150 229.77,-159.13 236,-161.79 242.69,-164.45 249.21,-166.93"/>
-<polygon fill="#000000" stroke="#000000" points="247.9,-170.18 258.49,-170.39 250.35,-163.62 247.9,-170.18"/>
-</g>
-<!-- dgetrf -->
-<g id="proc~~newton~2~~CallsGraph_node11" class="node">
-<title>dgetrf</title>
-<polygon fill="#777777" stroke="#777777" points="314.28,-150.27 260.28,-150.27 260.28,-126 314.28,-126 314.28,-150.27"/>
-<text xml:space="preserve" text-anchor="middle" x="287.28" y="-134.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">dgetrf</text>
-</g>
-<!-- proc~solve_lm&#45;&gt;dgetrf -->
-<g id="proc~~newton~2~~CallsGraph_edge13" class="edge">
-<title>proc~solve_lm&#45;&gt;dgetrf</title>
-<path fill="none" stroke="#000000" d="M171.22,-121.28C193.38,-124.53 224.4,-129.07 248.65,-132.62"/>
-<polygon fill="#000000" stroke="#000000" points="248.04,-136.07 258.45,-134.06 249.06,-129.15 248.04,-136.07"/>
-</g>
-<!-- dgetrs -->
-<g id="proc~~newton~2~~CallsGraph_node12" class="node">
-<title>dgetrs</title>
-<polygon fill="#777777" stroke="#777777" points="314.28,-108.27 260.28,-108.27 260.28,-84 314.28,-84 314.28,-108.27"/>
-<text xml:space="preserve" text-anchor="middle" x="287.28" y="-92.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">dgetrs</text>
-</g>
-<!-- proc~solve_lm&#45;&gt;dgetrs -->
-<g id="proc~~newton~2~~CallsGraph_edge14" class="edge">
-<title>proc~solve_lm&#45;&gt;dgetrs</title>
-<path fill="none" stroke="#000000" d="M171.22,-112.99C193.38,-109.74 224.4,-105.2 248.65,-101.65"/>
-<polygon fill="#000000" stroke="#000000" points="249.06,-105.12 258.45,-100.21 248.04,-98.2 249.06,-105.12"/>
-</g>
-<!-- proc~add_diagonal -->
-<g id="proc~~newton~2~~CallsGraph_node13" class="node">
-<title>proc~add_diagonal</title>
-<g id="a_proc~~newton~2~~CallsGraph_node13"><a xlink:href="../proc/add_diagonal.html" xlink:title="add_diagonal">
-<polygon fill="#d9534f" stroke="#d9534f" points="329.04,-66.27 245.52,-66.27 245.52,-42 329.04,-42 329.04,-66.27"/>
-<text xml:space="preserve" text-anchor="middle" x="287.28" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">add_diagonal</text>
-</a>
-</g>
-</g>
-<!-- proc~solve_lm&#45;&gt;proc~add_diagonal -->
-<g id="proc~~newton~2~~CallsGraph_edge15" class="edge">
-<title>proc~solve_lm&#45;&gt;proc~add_diagonal</title>
-<path fill="none" stroke="#000000" d="M167.32,-104.56C184.57,-95.87 208.35,-84.27 229.77,-75.14 233.14,-73.7 236.64,-72.26 240.18,-70.85"/>
-<polygon fill="#000000" stroke="#000000" points="241.34,-74.16 249.4,-67.28 238.81,-67.63 241.34,-74.16"/>
-</g>
-<!-- proc~mat1norm -->
-<g id="proc~~newton~2~~CallsGraph_node14" class="node">
-<title>proc~mat1norm</title>
-<g id="a_proc~~newton~2~~CallsGraph_node14"><a xlink:href="../proc/mat1norm.html" xlink:title="mat1norm">
-<polygon fill="#d94e8f" stroke="#d94e8f" points="321.16,-24.27 253.39,-24.27 253.39,0 321.16,0 321.16,-24.27"/>
-<text xml:space="preserve" text-anchor="middle" x="287.28" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">mat1norm</text>
-</a>
-</g>
-</g>
-<!-- proc~solve_lm&#45;&gt;proc~mat1norm -->
-<g id="proc~~newton~2~~CallsGraph_edge16" class="edge">
-<title>proc~solve_lm&#45;&gt;proc~mat1norm</title>
-<path fill="none" stroke="#000000" d="M152.86,-104.64C167.84,-86.62 197.82,-53.26 229.77,-33.13 233.76,-30.62 238.09,-28.35 242.52,-26.3"/>
-<polygon fill="#000000" stroke="#000000" points="243.66,-29.62 251.53,-22.52 240.95,-23.16 243.66,-29.62"/>
+<title>proc~solve_system&#45;&gt;none~dgesv</title>
+<path fill="none" stroke="#000000" d="M172.33,-12.13C180.24,-12.13 188.51,-12.13 196.34,-12.13"/>
+<polygon fill="#000000" stroke="#000000" points="196.25,-15.64 206.25,-12.14 196.25,-8.64 196.25,-15.64"/>
 </g>
 </g>
 </svg>
@@ -521,6 +328,169 @@ even when the iteration does not converge.</p>
             <a type="button" class="graph-help" data-bs-toggle="modal" href="#CallsGraph-help-text">Help</a>
           </div>
           <div class="modal fade" id="CallsGraph-help-text" tabindex="-1" role="dialog">
+            <div class="modal-dialog modal-lg" role="document">
+              <div class="modal-content">
+                <div class="modal-header">
+                  <h4 class="modal-title" id="-graph-help-label">Graph Key</h4>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+<p>Nodes of different colours represent the following: </p>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Generated by graphviz version 14.1.2 (0)
+ -->
+<!-- Title: Graph Key Pages: 1 -->
+<svg width="641pt" height="28pt"
+ viewBox="0.00 0.00 641.00 28.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(0.873868 0.873868) rotate(0) translate(4 28.27)">
+<title>Graph Key</title>
+<polygon fill="white" stroke="none" points="-4,4 -4,-28.27 729.52,-28.27 729.52,4 -4,4"/>
+<!-- Subroutine -->
+<g id="node1" class="node">
+<title>Subroutine</title>
+<polygon fill="#d9534f" stroke="#d9534f" points="69.27,-24.27 0,-24.27 0,0 69.27,0 69.27,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="34.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Subroutine</text>
+</g>
+<!-- Function -->
+<g id="node2" class="node">
+<title>Function</title>
+<polygon fill="#d94e8f" stroke="#d94e8f" points="143.89,-24.27 87.38,-24.27 87.38,0 143.89,0 143.89,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="115.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Function</text>
+</g>
+<!-- Interface -->
+<g id="node3" class="node">
+<title>Interface</title>
+<polygon fill="#a7506f" stroke="#a7506f" points="221.39,-24.27 161.88,-24.27 161.88,0 221.39,0 221.39,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="191.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Interface</text>
+</g>
+<!-- Type Bound Procedure -->
+<g id="node4" class="node">
+<title>Type Bound Procedure</title>
+<polygon fill="#a7506f" stroke="#a7506f" points="368.27,-24.27 239,-24.27 239,0 368.27,0 368.27,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="303.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Type Bound Procedure</text>
+</g>
+<!-- Unknown Procedure Type -->
+<g id="node5" class="node">
+<title>Unknown Procedure Type</title>
+<polygon fill="#777777" stroke="#777777" points="529.39,-24.27 385.88,-24.27 385.88,0 529.39,0 529.39,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="457.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Unknown Procedure Type</text>
+</g>
+<!-- Program -->
+<g id="node6" class="node">
+<title>Program</title>
+<polygon fill="#f0ad4e" stroke="#f0ad4e" points="603.89,-24.27 547.38,-24.27 547.38,0 603.89,0 603.89,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="575.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">Program</text>
+</g>
+<!-- This Page&#39;s Entity -->
+<g id="node7" class="node">
+<title>This Page&#39;s Entity</title>
+<polygon fill="none" stroke="black" points="725.52,-24.27 621.75,-24.27 621.75,0 725.52,0 725.52,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="673.63" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50">This Page&#39;s Entity</text>
+</g>
+</g>
+</svg>
+
+<p>Solid arrows point from a procedure to one which it calls. Dashed 
+arrows point from an interface to procedures which implement that interface.
+This could include the module procedures in a generic interface or the
+implementation in a submodule of an interface in a parent module.
+</p>
+ </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+  <h3 class="card-title">Called by</h3>
+      </div>
+      <div class="card-body">
+  <div class="depgraph"><?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Generated by graphviz version 14.1.2 (0)
+ -->
+<!-- Title: proc~~newton~2~~CalledByGraph Pages: 1 -->
+<svg id="procnewton2CalledByGraph" width="337pt" height="95pt"
+ viewBox="0.00 0.00 337.00 95.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="proc~~newton~2~~CalledByGraph" class="graph" transform="scale(1 1) rotate(0) translate(4 91.27)">
+<title>proc~~newton~2~~CalledByGraph</title>
+<polygon fill="white" stroke="none" points="-4,4 -4,-91.27 333.04,-91.27 333.04,4 -4,4"/>
+<!-- proc~newton~2 -->
+<g id="proc~~newton~2~~CalledByGraph_node1" class="node">
+<title>proc~newton~2</title>
+<polygon fill="none" stroke="black" points="329.04,-66.27 275.04,-66.27 275.04,-42 329.04,-42 329.04,-66.27"/>
+<text xml:space="preserve" text-anchor="middle" x="302.04" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50">newton</text>
+</g>
+<!-- proc~homotopy -->
+<g id="proc~~newton~2~~CalledByGraph_node2" class="node">
+<title>proc~homotopy</title>
+<g id="a_proc~~newton~2~~CalledByGraph_node2"><a xlink:href="../proc/homotopy.html" xlink:title="homotopy">
+<polygon fill="#d9534f" stroke="#d9534f" points="239.04,-87.27 173.52,-87.27 173.52,-63 239.04,-63 239.04,-87.27"/>
+<text xml:space="preserve" text-anchor="middle" x="206.28" y="-71.54" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">homotopy</text>
+</a>
+</g>
+</g>
+<!-- proc~homotopy&#45;&gt;proc~newton~2 -->
+<g id="proc~~newton~2~~CalledByGraph_edge1" class="edge">
+<title>proc~homotopy&#45;&gt;proc~newton~2</title>
+<path fill="none" stroke="#000000" d="M239.28,-67.97C247.15,-66.21 255.63,-64.31 263.71,-62.49"/>
+<polygon fill="#000000" stroke="#000000" points="264.31,-65.95 273.3,-60.35 262.78,-59.12 264.31,-65.95"/>
+</g>
+<!-- proc~solve_tp -->
+<g id="proc~~newton~2~~CalledByGraph_node3" class="node">
+<title>proc~solve_tp</title>
+<g id="a_proc~~newton~2~~CalledByGraph_node3"><a xlink:href="../proc/solve_tp.html" xlink:title="solve_TP">
+<polygon fill="#d9534f" stroke="#d9534f" points="234.91,-45.27 177.64,-45.27 177.64,-21 234.91,-21 234.91,-45.27"/>
+<text xml:space="preserve" text-anchor="middle" x="206.28" y="-29.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">solve_TP</text>
+</a>
+</g>
+</g>
+<!-- proc~solve_tp&#45;&gt;proc~newton~2 -->
+<g id="proc~~newton~2~~CalledByGraph_edge2" class="edge">
+<title>proc~solve_tp&#45;&gt;proc~newton~2</title>
+<path fill="none" stroke="#000000" d="M235.41,-39.44C244.31,-41.43 254.28,-43.66 263.72,-45.78"/>
+<polygon fill="#000000" stroke="#000000" points="262.85,-49.17 273.38,-47.94 264.38,-42.34 262.85,-49.17"/>
+</g>
+<!-- proc~saturation_pressure -->
+<g id="proc~~newton~2~~CalledByGraph_node4" class="node">
+<title>proc~saturation_pressure</title>
+<g id="a_proc~~newton~2~~CalledByGraph_node4"><a xlink:href="../proc/saturation_pressure.html" xlink:title="saturation_pressure">
+<polygon fill="#d94e8f" stroke="#d94e8f" points="126.64,-66.27 10.87,-66.27 10.87,-42 126.64,-42 126.64,-66.27"/>
+<text xml:space="preserve" text-anchor="middle" x="68.76" y="-50.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">saturation_pressure</text>
+</a>
+</g>
+</g>
+<!-- proc~saturation_pressure&#45;&gt;proc~solve_tp -->
+<g id="proc~~newton~2~~CalledByGraph_edge3" class="edge">
+<title>proc~saturation_pressure&#45;&gt;proc~solve_tp</title>
+<path fill="none" stroke="#000000" d="M126.84,-45.29C140.11,-43.23 153.93,-41.09 166.22,-39.19"/>
+<polygon fill="#000000" stroke="#000000" points="166.61,-42.67 175.95,-37.68 165.54,-35.75 166.61,-42.67"/>
+</g>
+<!-- proc~saturation_temperature -->
+<g id="proc~~newton~2~~CalledByGraph_node5" class="node">
+<title>proc~saturation_temperature</title>
+<g id="a_proc~~newton~2~~CalledByGraph_node5"><a xlink:href="../proc/saturation_temperature.html" xlink:title="saturation_temperature">
+<polygon fill="#d94e8f" stroke="#d94e8f" points="137.52,-24.27 0,-24.27 0,0 137.52,0 137.52,-24.27"/>
+<text xml:space="preserve" text-anchor="middle" x="68.76" y="-8.53" font-family="Helvetica,sans-Serif" font-size="10.50" fill="white">saturation_temperature</text>
+</a>
+</g>
+</g>
+<!-- proc~saturation_temperature&#45;&gt;proc~solve_tp -->
+<g id="proc~~newton~2~~CalledByGraph_edge4" class="edge">
+<title>proc~saturation_temperature&#45;&gt;proc~solve_tp</title>
+<path fill="none" stroke="#000000" d="M137.92,-22.7C147.63,-24.2 157.34,-25.71 166.23,-27.08"/>
+<polygon fill="#000000" stroke="#000000" points="165.48,-30.51 175.9,-28.58 166.55,-23.59 165.48,-30.51"/>
+</g>
+</g>
+</svg>
+</div>          <div>
+            <a type="button" class="graph-help" data-bs-toggle="modal" href="#CalledByGraph-help-text">Help</a>
+          </div>
+          <div class="modal fade" id="CalledByGraph-help-text" tabindex="-1" role="dialog">
             <div class="modal-dialog modal-lg" role="document">
               <div class="modal-content">
                 <div class="modal-header">
@@ -613,36 +583,36 @@ implementation in a submodule of an interface in a parent module.
     <tbody>
         <tr>
             <td>
-              <span class="anchor" id="variable-f~33"></span>
+              <span class="anchor" id="variable-f~30"></span>
               real(kind=pr),
             </td>
-              <td>private,</td>
+              <td>public</td>
             <td>
-              allocatable
+              
             </td>
             <td>::</td>
-            <td><strong>F</strong>(:)</td>
+            <td><strong>F</strong>(size(X))</td>
                 <td></td>
                 <td></td>
             <td>
-                <p>Residual at current x, size n</p>
+                
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-f_new"></span>
+              <span class="anchor" id="variable-f2~4"></span>
               real(kind=pr),
             </td>
-              <td>private,</td>
+              <td>public</td>
             <td>
-              allocatable
+              
             </td>
             <td>::</td>
-            <td><strong>F_new</strong>(:)</td>
+            <td><strong>F2</strong>(size(X))</td>
                 <td></td>
                 <td></td>
             <td>
-                <p>Residual at trial point x+t*dX</p>
+                
             </td>
         </tr>
         <tr>
@@ -650,373 +620,50 @@ implementation in a submodule of an interface in a parent module.
               <span class="anchor" id="variable-j~7"></span>
               real(kind=pr),
             </td>
-              <td>private,</td>
+              <td>public</td>
             <td>
-              allocatable
+              
             </td>
             <td>::</td>
-            <td><strong>J</strong>(:,:)</td>
+            <td><strong>J</strong>(size(X),size(X))</td>
                 <td></td>
                 <td></td>
             <td>
-                <p>Jacobian at current x, shape (n,n)</p>
+                <p>Jacobian matrix.</p>
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-j_new"></span>
+              <span class="anchor" id="variable-j2"></span>
               real(kind=pr),
             </td>
-              <td>private,</td>
+              <td>public</td>
             <td>
-              allocatable
+              
             </td>
             <td>::</td>
-            <td><strong>J_new</strong>(:,:)</td>
+            <td><strong>J2</strong>(size(X),size(X))</td>
                 <td></td>
                 <td></td>
             <td>
-                <p>Jacobian at trial point x+t*dX</p>
+                
             </td>
         </tr>
         <tr>
             <td>
-              <span class="anchor" id="variable-x_old"></span>
+              <span class="anchor" id="variable-dx~18"></span>
               real(kind=pr),
             </td>
-              <td>private,</td>
-            <td>
-              allocatable
-            </td>
-            <td>::</td>
-            <td><strong>X_old</strong>(:)</td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>x saved before applying the step</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-cond_est~2"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
+              <td>public</td>
             <td>
               
             </td>
             <td>::</td>
-            <td><strong>cond_est</strong></td>
+            <td><strong>dX</strong>(size(X))</td>
                 <td></td>
                 <td></td>
             <td>
-                <p>Estimated cond(J) from dgecon</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-converged~3"></span>
-              logical,
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>converged</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>.true. when a convergence criterion is met</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dx~15"></span>
-              real(kind=pr),
-            </td>
-              <td>private,</td>
-            <td>
-              allocatable
-            </td>
-            <td>::</td>
-            <td><strong>dX</strong>(:)</td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Newton (or LM) step, size n</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dx_norm~2"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dx_norm</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>||dX||_inf of current Newton step</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-dx_norm_prev"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>dx_norm_prev</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>||dX||_inf from previous iteration</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-f_norm~3"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>f_norm</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>||F(x)||_inf at current iterate</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-f_norm_new"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>f_norm_new</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>||F(x + t*dX)||_inf after line search</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-hist_buf"></span>
-              real(kind=pr),
-            </td>
-              <td>private,</td>
-            <td>
-              allocatable
-            </td>
-            <td>::</td>
-            <td><strong>hist_buf</strong>(:)</td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Scratch buffer for f_history</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-its~23"></span>
-              integer,
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>its</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Current iteration counter</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-jscale"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>jscale</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>||J||_F^2/n; scale for lambda floor/ceiling</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-lambda~3"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>lambda</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>LM regularization parameter (absolute)</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-ls_failed"></span>
-              logical,
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>ls_failed</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>.true. when line search returned failed=.true.</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-n~111"></span>
-              integer,
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>n</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Problem size (number of unknowns)</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-res~3"></span>
-              type(<a href='../type/newton_result.html'>newton_result</a>),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>res</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Internal result accumulator</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-s~4"></span>
-              type(<a href='../type/newton_settings.html'>newton_settings</a>),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>s</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Active settings (defaults or user)</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-small_step"></span>
-              logical,
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>small_step</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>.true. when accepted t is numerically tiny</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-stag_count"></span>
-              integer,
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>stag_count</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Consecutive stagnant iterations</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-stagnated"></span>
-              logical,
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>stagnated</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>.true. when stag_count &gt;= stagnation_nits</p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-              <span class="anchor" id="variable-t~35"></span>
-              real(kind=pr),
-            </td>
-              <td>private</td>
-            <td>
-              
-            </td>
-            <td>::</td>
-            <td><strong>t</strong></td>
-                <td></td>
-                <td></td>
-            <td>
-                <p>Current line-search step length in (0,1]</p>
+                
             </td>
         </tr>
     </tbody>
@@ -1052,7 +699,7 @@ implementation in a submodule of an interface in a parent module.
             <p class="text-end">
               Documentation generated by
               <a href="https://github.com/Fortran-FOSS-Programmers/ford">FORD</a>
- on 2026-12-01 14:50 +0000             </p>
+ on 2026-12-01 14:57 +0000             </p>
           </div>
         </div>
         <br>
