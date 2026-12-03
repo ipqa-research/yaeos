@@ -3258,7 +3258,8 @@ class ArModel(ABC):
             by default None In the case of bubble and dew line calculations, it
             will use the k_wilson correlation. In the case of liquid-liquid
             envelope it will make a search for the first unstable component
-            when decreasing temperature at the given pressure.
+            when decreasing temperature at the given pressure, and use the
+            minimum of the stability analysis at that temperature.
         stop_pressure : float, optional
             Stop on pressures above stop_pressure [bar], by default 2500.0.
             If the initial guess pressure is above this value, the
@@ -3346,10 +3347,12 @@ class ArModel(ABC):
                     return None
 
                 i = np.argmax(ts)
-                t0 = ts[i]
-                w0 = np.zeros_like(z)
-                w0 += 1e-5
-                w0[i] = 1 - np.sum(w0[1:])
+                # Seed with the most unstable trial phase at the temperature
+                # where the instability was found. A nearly pure trial phase
+                # is a poor seed: the first point can then converge to
+                # the trivial solution or wander near the spinodal.
+                t0 = ts[i] + 50
+                w0 = self.stability_analysis(z, p0, t0)[0]["w"]
 
             kinds_x = ["liquid"]
             kind_w = "liquid"
