@@ -81,7 +81,11 @@ contains
       !! with the kinds of the two phases swapped. The line ends above
       !! `max_pressure`, below \(10^{-5}\) bar, when it goes below 200 K with
       !! decreasing temperature and pressure, or when a phase fraction leaves
-      !! \([0, 1]\) (unless `allow_negative_betas`).
+      !! \([0, 1]\) (unless `allow_negative_betas`). The point that meets the
+      !! end condition is kept as the last point (e.g. the first point above
+      !! `max_pressure`). With `"stable"` root kinds the line continues across
+      !! the points where the stable root of a phase switches (the residuals
+      !! are discontinuous there).
       use yaeos__auxiliar, only: optval
       use yaeos__math_continuation, only: continuation_stopper
       use yaeos__equilibria_critical, only: critical_point, spec_CP
@@ -152,6 +156,7 @@ contains
       integer :: l !! Phase index.
       character(len=14) :: x_kinds(np) !! Root kinds of the main phases.
       character(len=14) :: w_kind !! Root kind of the reference phase.
+      logical :: jumps !! Continue across discontinuities of the residuals.
 
       nc = size(z)
       nX = nc*np + np + 2
@@ -169,17 +174,23 @@ contains
 
       allocate(env_points(0), pt_envelope%Tc(0), pt_envelope%Pc(0))
 
+      ! With "stable" root kinds the residuals jump where the stable root of
+      ! a phase switches: let the line continue across those points.
+      jumps = any(kinds_x == "stable") .or. kind_w == "stable"
+
       if (present(stop_conditions)) then
          call mp_trace(&
             nc, np, X, ns0, dS0, [.true., .true.], residual, save_point, &
             check_point, on_critical, optval(points, 1000), &
             optval(iterations, 10), pt_envelope%status, &
-            stop_conditions=stop_conditions, reseed=reseed)
+            stop_conditions=stop_conditions, reseed=reseed, allow_jumps=jumps, &
+            keep_end_point=.true.)
       else
          call mp_trace(&
             nc, np, X, ns0, dS0, [.true., .true.], residual, save_point, &
             check_point, on_critical, optval(points, 1000), &
-            optval(iterations, 10), pt_envelope%status, reseed=reseed)
+            optval(iterations, 10), pt_envelope%status, reseed=reseed, &
+            allow_jumps=jumps, keep_end_point=.true.)
       end if
 
       call move_alloc(env_points, pt_envelope%points)

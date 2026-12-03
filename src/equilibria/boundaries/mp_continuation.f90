@@ -125,8 +125,10 @@ module yaeos__equilibria_boundaries_mp_continuation
 
       integer function mp_check(X_last, X)
          !! Envelope-specific end conditions for an accepted point. Returns
-         !! `envelope_running` to continue, or the status that ends the line
-         !! (the point is then not saved).
+         !! `envelope_running` to continue, or the status that ends the line.
+         !! The point that meets the condition is kept as the last point only
+         !! with `keep_end_point` in [[mp_trace]]. For the first point of the
+         !! line a stop status leaves the envelope empty.
          import pr
          real(pr), intent(in) :: X_last(:) !! Last saved point.
          real(pr), intent(in) :: X(:) !! Accepted point.
@@ -480,7 +482,7 @@ contains
 
    subroutine mp_solve_point(&
       residual, np, g, S, X, max_iterations, log_vars, lower, upper, &
-      F, dF, iters, converged &
+      F, dF, iters, converged, give_up &
       )
       !! # mp_solve_point
       !! Damped Newton corrector for a multiphase point.
@@ -490,10 +492,21 @@ contains
       !! specification \(g \cdot X = S\). The point is converged when the
       !! residuals are below \(10^{-9}\), or, when they stop decreasing
       !! (round-off floor), below \(10^{-6}\) with a full Newton step under
-      !! \(10^{-7}\). Each Newton step is damped so that no
+      !! \(10^{-7}\). In both cases the full Newton correction of the
+      !! \(\ln K\) of each phase must also be below \(10^{-5}\) times their
+      !! largest magnitude: near a spinodal the residuals of a small-amplitude
+      !! non-solution scale with the cube of \(\ln K\), so small residuals
+      !! alone do not mean convergence there. Each Newton step is damped so that no
       !! \(\ln K\) changes by more than 1, a logarithmic last variable by more
       !! than 0.1, a phase fraction (larger than \(10^{-3}\)) by more than half
       !! its value, and no variable leaves its bounds.
+      !!
+      !! With `give_up` (long solves, e.g. the first point of a line) the
+      !! iterations stop early when they are not converging: after 30 full
+      !! (undamped) Newton steps, which converge in a few steps once in the
+      !! basin of a solution, or after 20 iterations with residuals below the
+      !! tolerance but a large \(\ln K\) correction (wandering near a
+      !! spinodal, see above).
       procedure(mp_residual) :: residual !! Residuals without the specification.
       integer, intent(in) :: np !! Number of main phases.
       real(pr), intent(in) :: g(:) !! Specification gradient.
@@ -507,12 +520,19 @@ contains
       real(pr), intent(out) :: dF(size(X), size(X)) !! Jacobian at the last iterate.
       integer, intent(out) :: iters !! Newton iterations used.
       logical, intent(out) :: converged !! True if the residuals are below the tolerance.
+      logical, optional, intent(in) :: give_up !! Stop early when not converging (see above).
 
       real(pr), parameter :: tol = 1e-9_pr !! Residual tolerance.
       real(pr), parameter :: step_tol = 1e-7_pr
       !! Newton step below which a point with residuals under `loose_tol` is converged.
       real(pr), parameter :: loose_tol = 1e-6_pr
       !! Residual bound for convergence by a negligible Newton step.
+      integer, parameter :: max_full_steps = 30
+      !! Full Newton steps without convergence before giving up (with `give_up`).
+      integer, parameter :: max_small_residual = 20
+      !! Iterations with small residuals but a large correction before giving up (with `give_up`).
+      real(pr), parameter :: rel_lnK_tol = 1e-5_pr
+      !! Largest Newton correction of the \(\ln K\) of a phase, relative to their magnitude.
 
       real(pr) :: dX(size(X)) !! Newton step.
       real(pr) :: damping !! Step reduction factor.
@@ -520,9 +540,16 @@ contains
       integer :: nX !! Number of variables.
       integer :: nK !! Number of \(\ln K\) variables.
       integer :: k !! Variable index.
+      integer :: n_full !! Full (undamped) Newton steps taken.
+      integer :: n_small !! Iterations with small residuals but a large correction.
+      logical :: early !! Stop early when not converging.
 
       nX = size(X)
       nK = nX - np - 2
+      early = .false.
+      if (present(give_up)) early = give_up
+      n_full = 0
+      n_small = 0
 
       dX = 0
       converged = .false.
@@ -539,23 +566,25 @@ contains
             cycle
          end if
 
-         if (maxval(abs(F)) < tol) then
-            converged = .true.
+         dX = solve_system(dF, -F)
+         if (any(isnan(dX))) then
+            converged = maxval(abs(F)) < tol
             exit
          end if
-
-         dX = solve_system(dF, -F)
-         if (any(isnan(dX))) exit
 
          ! At low pressures or with many components the residuals can stall
          ! slightly above the tolerance by round-off. A negligible full
          ! (undamped) Newton step that no longer reduces the residuals then
          ! also means convergence.
-         if (maxval(abs(dX)) < step_tol .and. maxval(abs(F)) < loose_tol &
-            .and. maxval(abs(F)) > 0.5_pr*F_prev) then
-            converged = .true.
-            exit
+         if (maxval(abs(F)) < tol .or. (maxval(abs(dX)) < step_tol &
+            .and. maxval(abs(F)) < loose_tol .and. maxval(abs(F)) > 0.5_pr*F_prev)) then
+            if (small_lnK_correction()) then
+               converged = .true.
+               exit
+            end if
          end if
+         if (maxval(abs(F)) < tol) n_small = n_small + 1
+         if (early .and. n_small >= max_small_residual) exit
          F_prev = maxval(abs(F))
 
          damping = 1
@@ -568,6 +597,8 @@ contains
             if (log_vars(k) .and. abs(dX(nX-2+k)) > 0.1_pr) &
                damping = min(damping, 0.1_pr/abs(dX(nX-2+k)))
          end do
+         if (damping == 1) n_full = n_full + 1
+         if (early .and. n_full >= max_full_steps) exit
          dX = damping*dX
 
          do k=1,nX
@@ -582,12 +613,30 @@ contains
       end do
 
       iters = min(iters, max_iterations)
+
+   contains
+
+      logical function small_lnK_correction()
+         !! True if the Newton correction of the \(\ln K\) of every phase is
+         !! below `rel_lnK_tol` times their largest magnitude.
+         integer :: l !! Phase index.
+         integer :: nc !! Number of components.
+
+         nc = nK/np
+         small_lnK_correction = .true.
+         do l=1,np
+            if (maxval(abs(dX((l-1)*nc+1:l*nc))) &
+               > rel_lnK_tol*maxval(abs(X((l-1)*nc+1:l*nc)))) then
+               small_lnK_correction = .false.
+            end if
+         end do
+      end function small_lnK_correction
    end subroutine mp_solve_point
 
    subroutine mp_trace(&
       nc, np, X, ns0, dS0, log_vars, residual, save_point, check_point, &
       on_critical, max_points, max_iterations, status, lower, upper, &
-      stop_conditions, reseed &
+      stop_conditions, reseed, allow_jumps, keep_end_point &
       )
       !! # mp_trace
       !! Trace a multiphase phase boundary by continuation.
@@ -601,12 +650,16 @@ contains
       !!
       !! - the corrector converged,
       !! - \(\|X - X_p\|_\infty \le \|X_p - X_a\|_\infty\) (the corrector did not
-      !!   jump to another solution),
+      !!   jump to another solution; with the near-critical specification below,
+      !!   corrections up to 0.1 are accepted),
       !! - it is not the trivial solution (all \(\ln K^l\) of a phase zero),
       !! - all \(\ln K^l\) of a phase change sign only when both points are
       !!   near a critical point (otherwise it is the mirrored solution).
       !!
-      !! Otherwise the step is halved and retried from \(X_a\).
+      !! Otherwise, if the corrector converged, the step is retried once
+      !! specifying the variable it moved the most (with the same tangent
+      !! step; this passes folds of the specified variable), and then halved
+      !! and retried from \(X_a\).
       !!
       !! **Specification and step.** Away from critical points the variable
       !! with the largest tangent component is specified. The step adapts to
@@ -639,6 +692,16 @@ contains
       !! **Bounds.** A step that would take a variable outside `lower`/`upper`
       !! is shortened to end exactly at the bound, and the line ends there
       !! (`envelope_composition_limit`).
+      !!
+      !! **Discontinuities.** With `allow_jumps`, a line that would end
+      !! because no step is accepted continues instead from the last corrected
+      !! point (of this step or the previous one) that was rejected only for
+      !! landing far from its prediction (converged, changing some variable
+      !! by at least 0.1, not trivial, no phase swap), or else from the shortest rejected step corrected with up to
+      !! 200 Newton iterations. With `"stable"` root kinds
+      !! the residuals are discontinuous where the stable root of a phase
+      !! switches; the steps then shrink towards the switch and the line
+      !! continues on the other side of it.
       procedure(mp_residual) :: residual !! Residuals without the specification.
       integer, intent(in) :: nc !! Number of components.
       integer, intent(in) :: np !! Number of main phases.
@@ -659,11 +722,21 @@ contains
       procedure(mp_reseed), optional :: reseed
       !! Alternative initial guess, tried once if the first point does not
       !! converge or converges to the trivial solution.
+      logical, optional, intent(in) :: allow_jumps
+      !! Continue across discontinuities of the residuals (see above),
+      !! defaults to false.
+      logical, optional, intent(in) :: keep_end_point
+      !! Keep the point that meets an end condition of `check_point` (e.g.
+      !! the first one above the maximum pressure) as the last point of the
+      !! line, defaults to false (the line ends at the point before it).
 
       integer, parameter :: max_halvings = 15 !! Step halvings before giving up.
       integer, parameter :: near_critical_iterations = 50
       !! Minimum Newton iterations allowed near critical points.
-      real(pr), parameter :: dS_min = 1e-10_pr !! Smallest step.
+      real(pr) :: dS_min
+      !! Smallest step: \(10^{-6}\), or \(10^{-3}\) times the first step if
+      !! that is smaller. Below it the line is stalled (or, with
+      !! `allow_jumps`, tries to continue across a discontinuity).
       real(pr), parameter :: crossing_lnK = 0.1_pr
       !! Largest \(\max|\ln K|\) at both sides of a critical crossing.
       real(pr), parameter :: secant_lnK = 0.05_pr
@@ -672,6 +745,12 @@ contains
       !! Step in \(\ln K_i - \ln K_j\) near critical points.
       real(pr), parameter :: combo_jump = 0.025_pr
       !! Value of \(|\ln K_i - \ln K_j|\) after jumping over a critical point.
+      real(pr), parameter :: jump_min = 0.1_pr
+      !! Smallest change of some variable for a step to count as a jump
+      !! across a discontinuity (smaller ones are ordinary stalls).
+      integer, parameter :: jump_iterations = 200
+      !! Newton iterations to correct a step across a discontinuity (the
+      !! damped Newton may need many to reach the other side).
 
       integer :: nX !! Number of variables.
       real(pr) :: lo(size(X)) !! Lower bounds.
@@ -696,6 +775,10 @@ contains
       real(pr) :: S_s !! Copy for the user stop function.
       real(pr) :: dS_s !! Copy for the user stop function.
       real(pr) :: bound !! Bound targeted by the current step.
+      real(pr) :: X_jump(size(X)) !! Last point rejected only for its distance to the prediction.
+      real(pr) :: dF_jump(size(X), size(X)) !! Jacobian at `X_jump`.
+      real(pr) :: S_jump !! Specified value of `X_jump`.
+      real(pr) :: dS_jump !! Step that led to `X_jump`.
 
       integer :: ns !! Specified variable (`-l` near critical).
       integer :: ns_std !! Standard specified variable.
@@ -713,6 +796,9 @@ contains
       integer :: l_entry !! Near-critical phase at the last point.
       integer :: i_entry !! Component with the largest \(\ln K\) at the last point.
       integer :: j_entry !! Component with the smallest \(\ln K\) at the last point.
+      integer :: ns_jump !! Specified variable of `X_jump`.
+      integer :: its_jump !! Newton iterations of `X_jump`.
+      integer :: point_jump !! Point being traced when `X_jump` was found.
 
       logical :: converged !! The corrector converged.
       logical :: accepted !! The corrected point was accepted.
@@ -722,6 +808,10 @@ contains
       logical :: combo_failed !! The \(\ln K_i - \ln K_j\) specification failed in this region.
       logical :: end_line !! The critical point ends the line.
       logical :: pair_set !! The near-critical pair of components is fixed.
+      logical :: jumps !! Continue across discontinuities.
+      logical :: has_jump !! `X_jump` holds a candidate.
+      logical :: keep_end !! Keep the point that ends the line.
+      logical :: respecified !! The specification was changed after a rejection at this point.
 
       nX = size(X)
       lo = -huge(1._pr)
@@ -734,6 +824,12 @@ contains
       combo_failed = .false.
       pair_set = .false.
       iters_max = max_iterations
+      dS_min = min(1e-6_pr, 1e-3_pr*abs(dS0))
+      jumps = .false.
+      if (present(allow_jumps)) jumps = allow_jumps
+      has_jump = .false.
+      keep_end = .false.
+      if (present(keep_end_point)) keep_end = keep_end_point
 
       ! ========================================================================
       ! First point
@@ -745,13 +841,13 @@ contains
       X_prev = X
       call mp_solve_point(&
          residual, np, g, S, X, max(max_iterations, 1000), log_vars, lo, hi, &
-         F, dF, its, converged)
+         F, dF, its, converged, give_up=.true.)
       if ((.not. converged .or. trivial(X)) .and. present(reseed)) then
          X = X_prev
          call reseed(X)
          call mp_solve_point(&
             residual, np, g, S, X, max(max_iterations, 1000), log_vars, lo, hi, &
-            F, dF, its, converged)
+            F, dF, its, converged, give_up=.true.)
       end if
       if (.not. converged .or. trivial(X)) then
          status = envelope_not_converged
@@ -816,6 +912,7 @@ contains
 
          ! Predict, correct, accept or retry with half the step
          accepted = .false.
+         respecified = .false.
          attempt = 0
          do while (attempt <= max_halvings)
             if (abs(dS) < dS_min) exit
@@ -828,6 +925,34 @@ contains
                residual, np, g, S, X, iters_max, log_vars, lo, hi, F, dF, its, converged)
             if (converged) accepted = acceptable(X_last, X_pred, X, crossed)
             if (accepted) exit
+            if (jumps .and. converged) then
+               if (jump_candidate(X_last, X)) then
+                  has_jump = .true.
+                  X_jump = X
+                  dF_jump = dF
+                  S_jump = S
+                  dS_jump = dS
+                  ns_jump = ns
+                  its_jump = its
+                  point_jump = point
+               end if
+            end if
+
+            if (converged .and. .not. combo .and. .not. respecified) then
+               ! The corrector moved mostly a variable other than the
+               ! specified one (e.g. near a fold of the specified variable):
+               ! specify that variable instead, with the same tangent step.
+               respecified = .true.
+               k = maxloc(abs(X - X_pred), dim=1)
+               if (k /= ns .and. abs(dXdS(k)) > 1e-12_pr) then
+                  ns = k
+                  dS = dXdS(k)*dS
+                  dXdS = dXdS/dXdS(k)
+                  g = 0
+                  g(ns) = 1
+                  cycle
+               end if
+            end if
 
             if (combo) then
                ! The fixed lnK_i - lnK_j specification failed here (e.g. a
@@ -843,6 +968,39 @@ contains
             to_bound = .false.
             attempt = attempt + 1
          end do
+
+         if (has_jump .and. point - point_jump > 1) has_jump = .false.
+         if (.not. accepted .and. .not. has_jump .and. jumps .and. attempt > 0) then
+            ! The last (shortest) step may cross a discontinuity where the
+            ! corrector needs more iterations than allowed for a regular step.
+            X = X_pred
+            call mp_solve_point(&
+               residual, np, g, S, X, jump_iterations, log_vars, lo, hi, F, dF, its, converged, &
+               give_up=.true.)
+            if (converged) then
+               if (jump_candidate(X_last, X)) then
+                  has_jump = .true.
+                  X_jump = X
+                  dF_jump = dF
+                  S_jump = S
+                  dS_jump = 2*dS
+                  ns_jump = ns
+                  its_jump = its
+               end if
+            end if
+         end if
+         if (.not. accepted .and. has_jump) then
+            ! Continue on the other side of a discontinuity.
+            accepted = .true.
+            has_jump = .false.
+            crossed = 0
+            X = X_jump
+            dF = dF_jump
+            S = S_jump
+            ns = ns_jump
+            its = its_jump
+            dS = sign(max(abs(dS_jump), 1e-2_pr), dS_jump)
+         end if
 
          if (.not. accepted) then
             if (abs(dS) < dS_min) then
@@ -873,13 +1031,13 @@ contains
          end if
 
          status = check_point(X_last, X)
-         if (status /= envelope_running) exit
-
+         if (status /= envelope_running .and. .not. keep_end) exit
          call save_point(X, its, ns, S, dS)
          X_prev = X_last
          X_last = X
          dF_last = dF
          its_last = its
+         if (status /= envelope_running) exit
 
          if (to_bound) then
             status = envelope_composition_limit
@@ -1028,6 +1186,23 @@ contains
          trivial = max_lnK_phase(Xt) < 1e-6_pr
       end function trivial
 
+      logical function jump_candidate(Xa, Xb) result(ok)
+         !! A corrected point that may continue the line across a
+         !! discontinuity: far from the last point (by at least `jump_min` in
+         !! some variable), not trivial and no phase swapped with the
+         !! reference phase (all its \(\ln K\) changing sign).
+         real(pr), intent(in) :: Xa(:) !! Last accepted point.
+         real(pr), intent(in) :: Xb(:) !! Corrected point.
+         integer :: l !! Phase index.
+         integer :: lb !! First index of the phase.
+
+         ok = .not. trivial(Xb) .and. maxval(abs(Xb - Xa)) >= jump_min
+         do l=1,np
+            lb = (l-1)*nc
+            if (all(Xa(lb+1:lb+nc)*Xb(lb+1:lb+nc) < 0)) ok = .false.
+         end do
+      end function jump_candidate
+
       logical function acceptable(Xa, Xp, Xb, cross) result(ok)
          !! Acceptance test of a corrected point (see [[mp_trace]]).
          real(pr), intent(in) :: Xa(:) !! Last accepted point.
@@ -1036,11 +1211,17 @@ contains
          integer, intent(out) :: cross !! Phase that crossed a critical point (0: none).
          integer :: l !! Phase index.
          integer :: lb !! First index of the phase.
+         real(pr) :: max_offset !! Largest accepted distance to the prediction.
 
          cross = 0
          ok = .false.
          if (trivial(Xb)) return
-         if (maxval(abs(Xb - Xp)) > max(maxval(abs(Xp - Xa)), 1e-8_pr)) return
+         max_offset = max(maxval(abs(Xp - Xa)), 1e-8_pr)
+         ! Near a critical point the Jacobian is nearly singular and the
+         ! tangent predicts poorly: with the lnK_i - lnK_j specification accept
+         ! corrections of the size of the near-critical region.
+         if (combo) max_offset = max(max_offset, crossing_lnK)
+         if (maxval(abs(Xb - Xp)) > max_offset) return
          do l=1,np
             lb = (l-1)*nc
             if (all(Xa(lb+1:lb+nc)*Xb(lb+1:lb+nc) < 0)) then
