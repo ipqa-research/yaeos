@@ -22,7 +22,6 @@ module yaeos__models_ge_uniquac
    !!
    use yaeos__constants, only: pr, R
    use yaeos__models_ge, only: GeModel
-   use yaeos__math, only: derivative_dxk_dni, derivative_d2xk_dnidnj
    implicit none
 
    type, extends(GeModel) :: UNIQUAC
