@@ -74,7 +74,8 @@ MODULE YAEOS__MODELS_AR_SAFT_PCSAFT
    ! Conversion factor:
    ! Zeta must be dimensionless. V comes in Liters. Sigma in Angstroms.
    ! 1 L = 10^27 A^3. rho_num [1/A^3] = (n [mol] * N_AVO) / (V [L] * 10^27)
-   REAL(pr), PARAMETER :: units_factor = 0.000602214086_pr !! Converts mol/L and Angstrom-based packing calculations to dimensionless density.
+   REAL(pr), PARAMETER :: units_factor = 0.000602214076_pr
+   !! Converts mol/L and Angstrom-based packing calculations to dimensionless density.
 
 CONTAINS
    !  Differentiation of ar_d_d in forward (tangent) mode (with options noISIZE):
