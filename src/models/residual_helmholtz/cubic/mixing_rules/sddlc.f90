@@ -32,6 +32,21 @@ module yaeos__models_ar_cubic_mixing_sddlc
       procedure :: Dmix => ddlc_Dmix
    end type sDDLC
 
+   type :: PairSums
+      !! Scalar sums \(\sum_{km} n_k n_m (\cdot)\) of \(F = \sum_{km} n_k n_m c_{km} E_{km}\)
+      !! and of its derivatives with respect to \(S\), \(V\) and \(T\).
+      real(pr) :: F = 0 !! \(F\).
+      real(pr) :: FS = 0 !! \(\partial_S\).
+      real(pr) :: FV = 0 !! \(\partial_V\).
+      real(pr) :: FT = 0 !! \(\partial_T\).
+      real(pr) :: FSS = 0 !! \(\partial^2_S\).
+      real(pr) :: FVV = 0 !! \(\partial^2_V\).
+      real(pr) :: FTT = 0 !! \(\partial^2_T\).
+      real(pr) :: FTV = 0 !! \(\partial_T\partial_V\).
+      real(pr) :: FSV = 0 !! \(\partial_S\partial_V\).
+      real(pr) :: FST = 0 !! \(\partial_S\partial_T\).
+   end type PairSums
+
    interface sDDLC
       module procedure :: init_sddlc
    end interface sDDLC
@@ -75,6 +90,21 @@ contains
       !! where \(E_{ij} = \exp\!\left(\frac{a_{ij}\sum_k n_k q_k}{q_i q_j RTV}\right)\)
       !! and \(\Lambda = \sum_{ij} s_i s_j E_{ij}\), with segment fractions
       !! \(s_i = n_i q_i / \sum_k n_k q_k\).
+      !!
+      !! With \(S = \sum_k n_k q_k\), \(\Lambda = G/S^2\) and
+      !! \(D = N S^2/G\), where \(N\) and \(G\) are sums of the form
+      !! \(F = \sum_{km} n_k n_m c_{km}\,e^{x_{km}}\), with
+      !! \(x_{km} = r_{km} S\), \(r_{km} = a_{km}/(q_k q_m RTV)\),
+      !! \(c = a\) for \(N\) and \(c_{km} = q_k q_m\) for \(G\).
+      !! Since \(E_{km}\) depends on the composition only through \(S\),
+      !! the composition derivatives of \(F\) are
+      !! \[
+      !!   F_i = 2\sum_m n_m \phi_{im} + q_i F_S, \qquad
+      !!   F_{ij} = 2\phi_{ij} + 2(q_j w_i + q_i w_j) + q_i q_j F_{SS},
+      !! \]
+      !! with \(\phi_{km} = c_{km} e^{x_{km}}\), \(w_i = \sum_m n_m \partial_S\phi_{im}\)
+      !! and \(F_S\), \(F_{SS}\) the sums of \(n_k n_m\) times the
+      !! \(S\)-derivatives of \(\phi\). The cost is \(O(n_c^2)\).
       class(sDDLC), intent(in)  :: self !! Mixing rule object.
       real(pr),            intent(in) :: n(:) !! Component mole amounts [mol]
       real(pr),            intent(in) :: V !! Total volume [L]
@@ -93,313 +123,153 @@ contains
       real(pr),            intent(out) :: dDidV(:) !! \(\partial^2 D/\partial V \partial n_i\)
       real(pr),            intent(out) :: dDij(:,:) !! \(\partial^2 D/\partial n_i \partial n_j\)
 
-      integer :: i !! Loop index `i`.
-      integer :: j !! Loop index `j`.
-      integer :: k !! Loop index `k`.
-      integer :: m
+      integer :: i !! Component index.
+      integer :: k !! Component index of a pair.
+      integer :: m !! Component index of a pair.
       integer :: nc !! Number of components.
-      real(pr) :: RTV
-      real(pr) :: sumnq
+      real(pr) :: S !! Segment total \(S = \sum_k n_k q_k\).
+      real(pr) :: S2 !! \(S^2\).
+      real(pr) :: RTV !! \(RTV\).
+      real(pr) :: qq !! \(q_k q_m\) of the current pair.
+      real(pr) :: f !! Symmetry factor of the current pair (1 diagonal, 2 off-diagonal).
 
-      ! -- aij and its T-derivatives --
-      real(pr) :: aij(size(n),size(n))
-      real(pr) :: daijdT(size(n),size(n)) !! Temperature derivative of the pair attractive parameters.
-      real(pr) :: daijdT2(size(n),size(n)) !! Second temperature derivative of the pair attractive parameters.
+      real(pr) :: aij(size(n),size(n)) !! Pair attractive parameters \(a_{km}\).
+      real(pr) :: daijdT(size(n),size(n)) !! \(da_{km}/dT\).
+      real(pr) :: daijdT2(size(n),size(n)) !! \(d^2a_{km}/dT^2\).
 
-      ! -- Segment fractions and composition derivatives --
-      real(pr) :: sfrac(size(n))
-      real(pr) :: dsfdn(size(n),size(n))
-      real(pr) :: d2sfdn2(size(n),size(n),size(n))
+      ! Exponent x = xS*S of the current pair and its derivatives
+      real(pr) :: E !! \(E_{km} = e^{x_{km}}\).
+      real(pr) :: xS !! \(x^S_{km} = \partial x_{km}/\partial S = a_{km}/(q_k q_m RTV)\).
+      real(pr) :: xSV !! \(\partial x^S_{km}/\partial V\).
+      real(pr) :: xST !! \(\partial x^S_{km}/\partial T\).
+      real(pr) :: xV !! \(\partial x_{km}/\partial V\).
+      real(pr) :: xVV !! \(\partial^2 x_{km}/\partial V^2\).
+      real(pr) :: xT !! \(\partial x_{km}/\partial T\).
+      real(pr) :: xTT !! \(\partial^2 x_{km}/\partial T^2\).
+      real(pr) :: xTV !! \(\partial^2 x_{km}/\partial T\partial V\).
 
-      ! -- E matrix and all its derivatives --
-      real(pr) :: rata(size(n),size(n))
-      real(pr) :: E(size(n),size(n))
-      real(pr) :: dEdn(size(n),size(n),size(n))
-      real(pr) :: d2Edn2(size(n),size(n),size(n),size(n))
-      real(pr) :: dEdT(size(n),size(n))
-      real(pr) :: d2EdT2(size(n),size(n))
-      real(pr) :: dEdV(size(n),size(n))
-      real(pr) :: d2EdV2(size(n),size(n))
-      real(pr) :: d2EdnT(size(n),size(n),size(n))
-      real(pr) :: d2EdnV(size(n),size(n),size(n))
-      real(pr) :: d2EdVT(size(n),size(n))
+      ! Sums for the numerator N (c = a) and for G (c = q_k q_m)
+      type(PairSums) :: sn !! Scalar sums of \(N\).
+      type(PairSums) :: sg !! Scalar sums of \(G\).
+      real(pr) :: phiN(size(n),size(n)) !! \(a_{km}E_{km}\).
+      real(pr) :: phiG(size(n),size(n)) !! \(q_k q_m E_{km}\).
+      real(pr) :: Ni(size(n)) !! \(\sum_m n_m \phi_{im}\) during the loop, then \(\partial N/\partial n_i\).
+      real(pr) :: NSi(size(n)) !! \(\sum_m n_m \partial_S\phi_{im}\) of \(N\).
+      real(pr) :: NVi(size(n)) !! \(\sum_m n_m \partial_V\phi_{im}\) of \(N\).
+      real(pr) :: NTi(size(n)) !! \(\sum_m n_m \partial_T\phi_{im}\) of \(N\).
+      real(pr) :: Gi(size(n)) !! \(\sum_m n_m \phi_{im}\) during the loop, then \(\partial G/\partial n_i\).
+      real(pr) :: GSi(size(n)) !! \(\sum_m n_m \partial_S\phi_{im}\) of \(G\).
+      real(pr) :: GVi(size(n)) !! \(\sum_m n_m \partial_V\phi_{im}\) of \(G\).
+      real(pr) :: GTi(size(n)) !! \(\sum_m n_m \partial_T\phi_{im}\) of \(G\).
 
-      ! -- Denominator Den and its derivatives --
-      real(pr) :: Den !! Local-composition denominator \(\Lambda = \sum_{ij} s_i s_j E_{ij}\)
-      real(pr) :: dDendn(size(n))
-      real(pr) :: d2Dendn2(size(n),size(n))
-      real(pr) :: d2DendnT(size(n))
-      real(pr) :: d2DendnV(size(n))
-      real(pr) :: dDendV
-      real(pr) :: d2DendV2
-      real(pr) :: d2DendVT
-      real(pr) :: dDendT
-      real(pr) :: d2DendT2
-
-      ! -- Loop temporaries --
-      real(pr) :: aux !! Intermediate accumulator.
-      real(pr) :: auxV
-      real(pr) :: auxVV
-      real(pr) :: auxT
-      real(pr) :: auxTT
-      real(pr) :: auxVT
-      real(pr) :: auxjmi
-      real(pr) :: auxjmiT
-      real(pr) :: auxjmiV
-      real(pr) :: auxdfE
-      real(pr) :: auxd2fE
-      real(pr) :: auxdfdE
-      real(pr) :: auxfd2E
-      real(pr) :: auxd2Ek
-      real(pr) :: auxTij
-      real(pr) :: auxdE
-      real(pr) :: auxd2E
-
-      nc  = size(n)
-      RTV = R*T*V
-
-      ! -----------------------------------------------------------------------
-      ! Build aij matrix (reusing the shared helper)
-      ! -----------------------------------------------------------------------
+      nc = size(n)
       call self%aij(T, ai, daidt, daidt2, aij, daijdT, daijdT2)
 
-      ! -----------------------------------------------------------------------
-      ! Segment fractions and their n-derivatives
-      ! -----------------------------------------------------------------------
-      sumnq = sum(n*self%q)
+      S = sum(n*self%q)
+      S2 = S**2
+      RTV = R*T*V
 
-      do i = 1, nc
-         sfrac(i) = n(i)*self%q(i)/sumnq
-         do j = 1, nc
-            dsfdn(i,j) = -sfrac(i)*self%q(j)/sumnq
-            if (i == j) dsfdn(i,i) = dsfdn(i,i) + self%q(i)/sumnq
-            do k = j, nc
-               d2sfdn2(i,j,k) = 2.0_pr*sfrac(i)*self%q(j)*self%q(k)/sumnq**2
-               if (i == j) d2sfdn2(i,i,k) = d2sfdn2(i,i,k) &
-                  - self%q(i)*self%q(k)/sumnq**2
-               if (i == k) d2sfdn2(i,j,i) = d2sfdn2(i,j,i) &
-                  - self%q(i)*self%q(j)/sumnq**2
-               d2sfdn2(i,k,j) = d2sfdn2(i,j,k)
-            end do
-         end do
-      end do
-
-      ! -----------------------------------------------------------------------
-      ! E matrix, V/n/T-derivatives, and accumulation of Den
-      ! -----------------------------------------------------------------------
-      Den        = 0.0_pr
-      dDendn     = 0.0_pr
-      d2DendnT   = 0.0_pr
-      d2DendnV   = 0.0_pr
-      dDendV     = 0.0_pr
-      d2DendV2   = 0.0_pr
-      d2DendVT   = 0.0_pr
-      dDendT     = 0.0_pr
-      d2DendT2   = 0.0_pr
-      d2Edn2     = 0.0_pr
-      dEdT       = 0.0_pr
-      d2EdT2     = 0.0_pr
-      d2EdVT     = 0.0_pr
-      d2EdnT     = 0.0_pr
+      Ni = 0; NSi = 0; NVi = 0; NTi = 0
+      Gi = 0; GSi = 0; GVi = 0; GTi = 0
 
       do k = 1, nc
          do m = k, nc
-            rata(k,m) = aij(k,m)/(self%q(k)*self%q(m)*RTV)
-            E(k,m)    = exp(rata(k,m)*sumnq)
-            E(m,k)    = E(k,m)
+            qq = self%q(k)*self%q(m)
+            xS = aij(k, m)/(qq*RTV)
+            xST = (daijdT(k, m) - aij(k, m)/T)/(qq*RTV)
+            xSV = -xS/V
+            E = exp(xS*S)
+            xV = xSV*S
+            xVV = 2*xS*S/V**2
+            xT = xST*S
+            xTT = (daijdT2(k, m) - 2*daijdT(k, m)/T + 2*aij(k, m)/T**2)/(qq*RTV)*S
+            xTV = -xST*S/V
+            f = 2
+            if (k == m) f = 1
 
-            ! -- n-derivatives of E --
-            do i = 1, nc
-               dEdn(k,m,i)     = E(k,m)*rata(k,m)*self%q(i)
-               dEdn(m,k,i)     = dEdn(k,m,i)
-               d2Edn2(k,m,i,i) = dEdn(k,m,i)**2/E(k,m)
-               d2Edn2(m,k,i,i) = d2Edn2(k,m,i,i)
-               do j = 1, i-1
-                  d2Edn2(k,m,i,j) = dEdn(k,m,i)*dEdn(k,m,j)/E(k,m)
-                  d2Edn2(k,m,j,i) = d2Edn2(k,m,i,j)
-                  d2Edn2(m,k,i,j) = d2Edn2(k,m,i,j)
-                  d2Edn2(m,k,j,i) = d2Edn2(k,m,i,j)
-               end do
-            end do
-
-            ! -- V-derivatives of E --
-            dEdV(k,m)     = -E(k,m)*rata(k,m)*sumnq/V
-            d2EdV2(k,m)   =  dEdV(k,m)**2/E(k,m) - 2.0_pr*dEdV(k,m)/V
-            d2EdnV(k,m,:) =  self%q(:)*dEdV(k,m)/sumnq &
-               + dEdV(k,m)*dEdn(k,m,:)/E(k,m)
-            dEdV(m,k)     = dEdV(k,m)
-            d2EdV2(m,k)   = d2EdV2(k,m)
-            d2EdnV(m,k,:) = d2EdnV(k,m,:)
-
-            ! -- T-derivatives of E (computed only when requested) --
-            dEdT(k,m)    = E(k,m)*rata(k,m)*sumnq &
-               *(daijdT(k,m)/aij(k,m) - 1.0_pr/T)
-            d2EdT2(k,m)  = dEdT(k,m)**2/E(k,m) - 2.0_pr*dEdT(k,m)/T &
-               + E(k,m)*rata(k,m)*sumnq*daijdT2(k,m)/aij(k,m)
-            d2EdVT(k,m)  = dEdV(k,m)* &
-               (dEdT(k,m)/E(k,m) + daijdT(k,m)/aij(k,m) - 1.0_pr/T)
-            d2EdnT(k,m,:)= self%q(:)*dEdT(k,m)/sumnq &
-               + dEdT(k,m)*dEdn(k,m,:)/E(k,m)
-            dEdT(m,k)    = dEdT(k,m)
-            d2EdT2(m,k)  = d2EdT2(k,m)
-            d2EdVT(m,k)  = d2EdVT(k,m)
-            d2EdnT(m,k,:)= d2EdnT(k,m,:)
-
-            ! -- Accumulate Den and its derivatives --
-            if (k == m) then
-               Den      = Den      + sfrac(k)**2*E(k,k)
-               dDendV   = dDendV   + sfrac(k)**2*dEdV(k,k)
-               d2DendV2 = d2DendV2 + sfrac(k)**2*d2EdV2(k,k)
-               dDendT   = dDendT   + sfrac(k)**2*dEdT(k,k)
-               d2DendT2 = d2DendT2 + sfrac(k)**2*d2EdT2(k,k)
-               d2DendVT = d2DendVT + sfrac(k)**2*d2EdVT(k,k)
-               do i = 1, nc
-                  dDendn(i)   = dDendn(i) &
-                     + 2.0_pr*sfrac(k)*dsfdn(k,i)*E(k,k) &
-                     + sfrac(k)**2*dEdn(k,k,i)
-                  d2DendnV(i) = d2DendnV(i) &
-                     + 2.0_pr*sfrac(k)*dsfdn(k,i)*dEdV(k,k) &
-                     + sfrac(k)**2*d2EdnV(k,k,i)
-                  d2DendnT(i) = d2DendnT(i) &
-                     + 2.0_pr*sfrac(k)*dsfdn(k,i)*dEdT(k,k) &
-                     + sfrac(k)**2*d2EdnT(k,k,i)
-               end do
-            else
-               Den      = Den      + 2.0_pr*sfrac(k)*sfrac(m)*E(k,m)
-               dDendV   = dDendV   + 2.0_pr*sfrac(k)*sfrac(m)*dEdV(k,m)
-               d2DendV2 = d2DendV2 + 2.0_pr*sfrac(k)*sfrac(m)*d2EdV2(k,m)
-               dDendT   = dDendT   + 2.0_pr*sfrac(k)*sfrac(m)*dEdT(k,m)
-               d2DendT2 = d2DendT2 + 2.0_pr*sfrac(k)*sfrac(m)*d2EdT2(k,m)
-               d2DendVT = d2DendVT + 2.0_pr*sfrac(k)*sfrac(m)*d2EdVT(k,m)
-               do i = 1, nc
-                  dDendn(i)   = dDendn(i) &
-                     + 2.0_pr*sfrac(k)*sfrac(m)*dEdn(k,m,i) &
-                     + 2.0_pr*(sfrac(k)*dsfdn(m,i) + sfrac(m)*dsfdn(k,i))*E(k,m)
-                  d2DendnV(i) = d2DendnV(i) &
-                     + 2.0_pr*sfrac(k)*sfrac(m)*d2EdnV(k,m,i) &
-                     + 2.0_pr*(sfrac(k)*dsfdn(m,i)+sfrac(m)*dsfdn(k,i))*dEdV(k,m)
-                  d2DendnT(i) = d2DendnT(i) &
-                     + 2.0_pr*sfrac(k)*sfrac(m)*d2EdnT(k,m,i) &
-                     + 2.0_pr*(sfrac(k)*dsfdn(m,i)+sfrac(m)*dsfdn(k,i))*dEdT(k,m)
-               end do
-            end if
+            call add_pair(aij(k, m), daijdT(k, m), daijdT2(k, m), sn, phiN, Ni, NSi, NVi, NTi)
+            call add_pair(qq, 0._pr, 0._pr, sg, phiG, Gi, GSi, GVi, GTi)
          end do
       end do
 
-      ! -----------------------------------------------------------------------
-      ! Second composition derivative of Den
-      ! -----------------------------------------------------------------------
-      d2Dendn2 = 0.0_pr
+      ! Composition gradients: F_i = 2 sum_m n_m phi_im + q_i F_S
+      Ni = 2*Ni + self%q*sn%FS
+      Gi = 2*Gi + self%q*sg%FS
+
+      ! D = M/G with M = N S^2, and the quotient rule up to second order
+      D = sn%F*S2/sg%F
+      dDdV = (sn%FV*S2 - D*sg%FV)/sg%F
+      dDdT = (sn%FT*S2 - D*sg%FT)/sg%F
+      dDi = (Ni*S2 + sn%F*2*S*self%q - D*Gi)/sg%F
+
+      dDdV2 = (sn%FVV*S2 - 2*dDdV*sg%FV - D*sg%FVV)/sg%F
+      dDdT2 = (sn%FTT*S2 - 2*dDdT*sg%FT - D*sg%FTT)/sg%F
+      dDdTV = (sn%FTV*S2 - dDdT*sg%FV - dDdV*sg%FT - D*sg%FTV)/sg%F
+      dDidV = ((2*NVi + self%q*sn%FSV)*S2 + sn%FV*2*S*self%q &
+         - dDdV*Gi - dDi*sg%FV - D*(2*GVi + self%q*sg%FSV))/sg%F
+      dDidT = ((2*NTi + self%q*sn%FST)*S2 + sn%FT*2*S*self%q &
+         - dDdT*Gi - dDi*sg%FT - D*(2*GTi + self%q*sg%FST))/sg%F
       do i = 1, nc
-         do j = i, nc
-            do k = 1, nc
-               auxdfE  = 0.0_pr
-               auxd2fE = 0.0_pr
-               auxdfdE = 0.0_pr
-               auxfd2E = 0.0_pr
-               do m = 1, nc
-                  auxdfE  = auxdfE  + dsfdn(m,i)*E(k,m)
-                  auxd2fE = auxd2fE + d2sfdn2(m,i,j)*E(k,m)
-                  auxdfdE = auxdfdE &
-                     + dsfdn(m,i)*dEdn(k,m,j) + dsfdn(m,j)*dEdn(k,m,i)
-                  auxfd2E = auxfd2E + sfrac(m)*d2Edn2(k,m,i,j)
-               end do
-               d2Dendn2(i,j) = d2Dendn2(i,j) &
-                  + 2.0_pr*dsfdn(k,j)*auxdfE &
-                  + sfrac(k)*(2.0_pr*auxd2fE + 2.0_pr*auxdfdE + auxfd2E)
-            end do
-            d2Dendn2(j,i) = d2Dendn2(i,j)
-         end do
+         ! F_ij = 2 phi_ij + 2 (q_j w_i + q_i w_j) + q_i q_j F_SS
+         dDij(:, i) = ( &
+            (2*phiN(:, i) + 2*(self%q(i)*NSi + self%q*NSi(i)) + self%q*self%q(i)*sn%FSS)*S2 &
+            + Ni*2*S*self%q(i) + Ni(i)*2*S*self%q + sn%F*2*self%q*self%q(i) &
+            - dDi*Gi(i) - dDi(i)*Gi &
+            - D*(2*phiG(:, i) + 2*(self%q(i)*GSi + self%q*GSi(i)) + self%q*self%q(i)*sg%FSS) &
+            )/sg%F
       end do
 
-      ! -----------------------------------------------------------------------
-      ! Accumulate D and its n/V/T derivatives (numerator terms, before /Den)
-      ! -----------------------------------------------------------------------
-      D      = 0.0_pr
-      dDdT   = 0.0_pr
-      dDdT2  = 0.0_pr
-      dDdV     = 0.0_pr
-      dDdV2    = 0.0_pr
-      dDdTV    = 0.0_pr
-      dDi    = 0.0_pr
-      dDidV    = 0.0_pr
-      dDidT  = 0.0_pr
+   contains
 
-      do i = 1, nc
-         aux   = 0.0_pr; auxV  = 0.0_pr; auxVV = 0.0_pr
-         auxT  = 0.0_pr; auxTT = 0.0_pr; auxVT = 0.0_pr
-         do j = 1, nc
-            auxjmi  = 0.0_pr; auxjmiT = 0.0_pr; auxjmiV = 0.0_pr
-            do m = 1, nc
-               auxjmi  = auxjmi  + n(m)*dEdn(m,j,i)*aij(m,j)
-               auxjmiV = auxjmiV + n(m)*d2EdnV(m,j,i)*aij(m,j)
-               auxjmiT = auxjmiT + n(m)*( &
-                  dEdn(m,j,i)*daijdT(m,j) + d2EdnT(m,j,i)*aij(m,j))
-            end do
+      subroutine add_pair(c, cT, cTT, sums, phi, u, wS, wV, wT)
+         !! Add the current pair \((k, m)\) to the sums of
+         !! \(F = \sum_{km} n_k n_m c_{km} E_{km}\).
+         real(pr), intent(in) :: c !! Pair coefficient \(c_{km}\).
+         real(pr), intent(in) :: cT !! \(dc_{km}/dT\).
+         real(pr), intent(in) :: cTT !! \(d^2c_{km}/dT^2\).
+         type(PairSums), intent(in out) :: sums !! Scalar sums.
+         real(pr), intent(in out) :: phi(:, :) !! \(\phi_{km} = c_{km}E_{km}\).
+         real(pr), intent(in out) :: u(:) !! \(\sum_m n_m \phi_{im}\).
+         real(pr), intent(in out) :: wS(:) !! \(\sum_m n_m \partial_S\phi_{im}\).
+         real(pr), intent(in out) :: wV(:) !! \(\sum_m n_m \partial_V\phi_{im}\).
+         real(pr), intent(in out) :: wT(:) !! \(\sum_m n_m \partial_T\phi_{im}\).
 
-            dDi(i) = dDi(i) + 2.0_pr*n(j)*E(i,j)*aij(i,j) + n(j)*auxjmi
-            dDidV(i) = dDidV(i) + 2.0_pr*n(j)*dEdV(i,j)*aij(i,j) + n(j)*auxjmiV
+         real(pr) :: p !! \(\phi\).
+         real(pr) :: pS !! \(\partial_S\phi\).
+         real(pr) :: pV !! \(\partial_V\phi\).
+         real(pr) :: pT !! \(\partial_T\phi\).
+         real(pr) :: w !! Weight \(f n_k n_m\).
 
-            auxTij  = E(i,j)*daijdT(i,j) + dEdT(i,j)*aij(i,j)
-            auxT    = auxT + n(j)*auxTij
-            dDidT(i)= dDidT(i) + 2.0_pr*n(j)*auxTij + n(j)*auxjmiT
-            auxTT   = auxTT + n(j)*( &
-               E(i,j)*daijdT2(i,j) + 2.0_pr*dEdT(i,j)*daijdT(i,j) &
-               + d2EdT2(i,j)*aij(i,j))
-            auxVT   = auxVT + n(j)*( &
-               d2EdVT(i,j)*aij(i,j) + dEdV(i,j)*daijdT(i,j))
+         p = c*E
+         pS = c*xS*E
+         pV = c*xV*E
+         pT = (cT + c*xT)*E
+         phi(k, m) = p
+         phi(m, k) = p
 
-            aux   = aux   + n(j)*E(i,j)*aij(i,j)
-            auxV  = auxV  + n(j)*dEdV(i,j)*aij(i,j)
-            auxVV = auxVV + n(j)*d2EdV2(i,j)*aij(i,j)
-         end do
+         w = f*n(k)*n(m)
+         sums%F = sums%F + w*p
+         sums%FS = sums%FS + w*pS
+         sums%FV = sums%FV + w*pV
+         sums%FT = sums%FT + w*pT
+         sums%FSS = sums%FSS + w*c*xS**2*E
+         sums%FVV = sums%FVV + w*c*(xV**2 + xVV)*E
+         sums%FTT = sums%FTT + w*(cTT + 2*cT*xT + c*(xT**2 + xTT))*E
+         sums%FTV = sums%FTV + w*(cT*xV + c*(xT*xV + xTV))*E
+         sums%FSV = sums%FSV + w*c*(xSV + xS*xV)*E
+         sums%FST = sums%FST + w*(cT*xS + c*(xST + xS*xT))*E
 
-         D   = D   + n(i)*aux
-         dDdV  = dDdV  + n(i)*auxV
-         dDdV2 = dDdV2 + n(i)*auxVV
-         dDdT  = dDdT  + n(i)*auxT
-         dDdT2 = dDdT2 + n(i)*auxTT
-         dDdTV   = dDdTV   + n(i)*auxVT
-      end do
+         u(k) = u(k) + p*n(m)
+         wS(k) = wS(k) + pS*n(m)
+         wV(k) = wV(k) + pV*n(m)
+         wT(k) = wT(k) + pT*n(m)
+         if (k /= m) then
+            u(m) = u(m) + p*n(k)
+            wS(m) = wS(m) + pS*n(k)
+            wV(m) = wV(m) + pV*n(k)
+            wT(m) = wT(m) + pT*n(k)
+         end if
+      end subroutine add_pair
 
-      ! -----------------------------------------------------------------------
-      ! Complete D and its derivatives (divide by Den, apply quotient rule)
-      ! -----------------------------------------------------------------------
-      D   =  D/Den
-      dDdV  = (dDdV  - D*dDendV)/Den
-      dDdV2 = (dDdV2 - 2.0_pr*dDdV*dDendV - D*d2DendV2)/Den
-
-      dDi(1:nc) = (dDi(1:nc)  - D*dDendn(1:nc))/Den
-      dDidV(1:nc) = (dDidV(1:nc)  - dDdV*dDendn(1:nc) - D*d2DendnV(1:nc) &
-         - dDi(1:nc)*dDendV)/Den
-
-      dDdT  = (dDdT  - D*dDendT)/Den
-      dDdT2 = (dDdT2 - 2.0_pr*dDdT*dDendT - D*d2DendT2)/Den
-      dDdTV   = (dDdTV   - dDdT*dDendV - dDdV*dDendT - D*d2DendVT)/Den
-      dDidT(1:nc) = (dDidT(1:nc) - dDdT*dDendn(1:nc) - D*d2DendnT(1:nc) &
-         - dDi(1:nc)*dDendT)/Den
-
-      ! -----------------------------------------------------------------------
-      ! Second composition derivative of D (= Dij)
-      ! -----------------------------------------------------------------------
-      do i = 1, nc
-         do j = i, nc
-            auxdE  = 0.0_pr
-            auxd2E = 0.0_pr
-            do k = 1, nc
-               auxd2Ek = 0.0_pr
-               do m = 1, nc
-                  auxd2Ek = auxd2Ek + n(m)*d2Edn2(k,m,i,j)*aij(k,m)
-               end do
-               auxdE  = auxdE + n(k)*( &
-                  dEdn(i,k,j)*aij(i,k) + dEdn(k,j,i)*aij(k,j))
-               auxd2E = auxd2E + n(k)*auxd2Ek
-            end do
-            dDij(i,j) = (2.0_pr*E(i,j)*aij(i,j) + 2.0_pr*auxdE + auxd2E &
-               - dDi(j)*dDendn(i) - dDi(i)*dDendn(j) &
-               - D*d2Dendn2(i,j)) / Den
-            dDij(j,i) = dDij(i,j)
-         end do
-      end do
    end subroutine ddlc_Dmix
 end module yaeos__models_ar_cubic_mixing_sddlc
