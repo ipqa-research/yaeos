@@ -173,13 +173,16 @@ contains
       !! Calculate the mole fraction second derivatives respect to mole numbers
       !!
       real(pr), intent(in) :: n(:) !! Component mole amounts.
-      real(pr) :: d2xk_dnidnj(size(n), size(n), size(n)) !! \(\partial^2x_k/\partial n_i\partial n_j\), indexed `(k,i,j)`.
+      real(pr), allocatable :: d2xk_dnidnj(:,:,:) !! \(\partial^2x_k/\partial n_i\partial n_j\), indexed `(k,i,j)`.
 
       real(pr) :: n_tot !! Total number of moles.
       integer :: nc !! Number of components.
       integer :: k !! Loop index `k`.
       integer :: i !! Loop index `i`.
       integer :: j !! Loop index `j`.
+
+      ! O(nc^3) work arrays go on the heap, also with -fstack-arrays
+      allocate(d2xk_dnidnj(size(n), size(n), size(n)))
 
       n_tot = sum(n)
       nc = size(n)
