@@ -428,7 +428,7 @@ contains
       real(pr) :: dlambda_k_dT(self%ngroups)
       real(pr) :: dlambda_k_dT2(self%ngroups)
       real(pr) :: dlambda_k_dn(self%nmolecules, self%ngroups)
-      real(pr) :: dlambda_k_dn2(self%nmolecules, self%nmolecules, self%ngroups)
+      real(pr), allocatable :: dlambda_k_dn2(:,:,:)
       real(pr) :: dlambda_k_dndT(self%nmolecules, self%ngroups)
 
       real(pr) :: lambda_ik(self%nmolecules, self%ngroups)
@@ -469,6 +469,9 @@ contains
       logical :: dt
       logical :: dt2
       logical :: dtn
+
+      ! O(nc^3) work arrays go on the heap, also with -fstack-arrays
+      allocate(dlambda_k_dn2(self%nmolecules, self%nmolecules, self%ngroups))
 
       pge = present(Ge)
       dn = present(dGe_dn)

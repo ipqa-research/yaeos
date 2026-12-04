@@ -71,6 +71,10 @@ if not is_windows
     error('Fortran compiler version 14.1 or newer is required!')
   endif
 
+  # Local arrays on the stack: avoids a malloc/free per array in every
+  # model evaluation (~20 % faster). The O(nc^3) work arrays are allocatable,
+  # so they stay on the heap. Not on Windows, where the default stack is 1 MB.
+  fflags = fflags + ' -fstack-arrays'
   fflags = fflags + ' -ftrampoline-impl=heap -fno-tree-slp-vectorize -fno-aggressive-loop-optimizations -ffree-line-length-none -fno-strict-aliasing -fno-common -fno-inline-small-functions'
   cflags = cflags + ' -ftrampoline-impl=heap -fno-tree-slp-vectorize -fno-aggressive-loop-optimizations -ffree-line-length-none -fno-strict-aliasing -fno-common -fno-inline-small-functions'
   fpm = run_command(
