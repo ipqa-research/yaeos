@@ -43,7 +43,7 @@ module yaeos__models_association
       !!
       !! The energy interface has no site-fraction argument; a concrete
       !! implementation is responsible for obtaining the fractions it needs.
-      integer :: fixed_point_iterations = 20
+      integer :: fixed_point_iterations = 50
       !! Maximum fixed-point iterations.
       integer :: newton_iterations = 50
       !! Maximum Newton iterations.

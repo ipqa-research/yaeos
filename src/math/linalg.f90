@@ -68,6 +68,67 @@ contains
       x = b_lapack
    end function solve_system
 
+   subroutine solve_system_columns(a, rhs)
+      !! # solve_system_columns
+      !! Solve \(A X = B\) for several right-hand sides sharing the same matrix.
+      !!
+      !! # Description
+      !! LAPACK DGESV factors \(A\) once using LU with partial pivoting. For each
+      !! column \(j\), it solves \(A x_j = b_j\) using those factors. Both arrays
+      !! are overwritten. Pass copies if the original coefficients or right-hand
+      !! sides are needed later, for instance to check the residual.
+      !!
+      !! The caller must supply a nonsingular square matrix and matching row
+      !! counts. The wrapper keeps LAPACK's status local, so a singular matrix
+      !! can leave the caller without a valid solution or a failure indication.
+      !!
+      !! # Examples
+      !! Solve for two columns and check both against the original system:
+      !! ```fortran
+      !! program two_columns
+      !!    use yaeos__constants, only: pr
+      !!    use yaeos__math_linalg, only: solve_system_columns
+      !!    implicit none
+      !!    real(pr) :: a(2,2), b(2,2), factors(2,2), x(2,2)
+      !!
+      !!    a(:,1) = [3._pr, 1._pr]
+      !!    a(:,2) = [1._pr, 2._pr]
+      !!    b(:,1) = [5._pr, 5._pr]
+      !!    b(:,2) = [5._pr, 0._pr]
+      !!    factors = a
+      !!    x = b
+      !!    call solve_system_columns(factors, x)
+      !!    if (maxval(abs(matmul(a,x) - b)) > 1.e-12_pr) error stop "Residual too large"
+      !! end program two_columns
+      !! ```
+      real(pr), intent(inout) :: a(:,:)
+      !! Shape (n,n). On return, stores the packed LU factors.
+      real(pr), intent(inout) :: rhs(:,:)
+      !! Shape (n,nrhs). Column j enters as b_j and returns as x_j on success.
+      integer :: pivots(size(a,1))
+      integer :: info
+
+      interface
+         subroutine dgesv(n, nrhs, a, lda, ipiv, b, ldb, info)
+            !! # dgesv
+            !!
+            !! # Description
+            !! LAPACK interface for dense linear solves using LU factorization.
+            import pr
+            integer :: n !! Order of the square coefficient matrix.
+            integer :: nrhs !! Number of right-hand sides.
+            integer :: lda !! Leading dimension of `a`.
+            integer :: ipiv(n) !! Pivot indices from the factorization.
+            integer :: ldb !! Leading dimension of `b`.
+            real(pr) :: a(lda, *) !! Coefficient matrix; overwritten by LU factors.
+            real(pr) :: b(ldb, *) !! Right-hand sides; overwritten by the solution.
+            integer :: info !! LAPACK status code.
+         end subroutine dgesv
+      end interface
+
+      call dgesv(size(a,1), size(rhs,2), a, size(a,1), pivots, rhs, size(rhs,1), info)
+   end subroutine solve_system_columns
+
    subroutine cubic_roots(parameters, real_roots, complex_roots, flag)
       !! # cubic_roots
       !!
