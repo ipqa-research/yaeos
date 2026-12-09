@@ -294,7 +294,10 @@ contains
       !! \[
       !!  a_{ij} = \sqrt{a_i a_j} (1 - k_{ij})
       !! \]
-      use hyperdual_mod
+      !!
+      !! The temperature derivatives are evaluated analytically. Pairs with
+      !! \(k_{ij}^0 = 0\) use \(k_{ij} = k_{ij}^\infty\) without evaluating
+      !! the exponential (so \(T^*_{ij}\) is not used for them).
       class(QMRTD), intent(in) :: self !! Mixing rule object.
       real(pr), intent(in) :: T !! Temperature [K]
       real(pr), intent(in) :: a(:) !! Pure components attractive parameters \(a_i\)
@@ -304,49 +307,48 @@ contains
       real(pr), intent(out) :: daijdt(:, :) !! \(\frac{da_{ij}}{dT}\)
       real(pr), intent(out) :: daijdt2(:, :) !! \(\frac{d^2a_{ij}}{dT^2}\)
 
-      real(pr) :: k0(size(a), size(a))
-      real(pr) :: kinf(size(a), size(a))
-      real(pr) :: Tstar(size(a), size(a))
-
-      type(hyperdual) :: aij_hd(size(a), size(a))
-      type(hyperdual) :: kij_hd(size(a), size(a))
-      type(hyperdual) :: T_hd
-      type(hyperdual) :: a_hd(size(a))
+      real(pr) :: kij !! \(k_{ij}(T)\).
+      real(pr) :: dkij !! \(dk_{ij}/dT\).
+      real(pr) :: dkij2 !! \(d^2k_{ij}/dT^2\).
+      real(pr) :: expo !! \(k^0_{ij}\exp(-T/T^*_{ij})\).
+      real(pr) :: g !! \(\sqrt{a_i a_j}\).
+      real(pr) :: dg !! \(d\sqrt{a_i a_j}/dT\).
+      real(pr) :: dg2 !! \(d^2\sqrt{a_i a_j}/dT^2\).
+      real(pr) :: num !! \(d(a_i a_j)/dT\).
 
       integer :: i !! Loop index `i`.
       integer :: j !! Loop index `j`.
-      integer :: nc !! Number of components.
 
-      T_hd = T
-      T_hd%f1 = 1
-      T_hd%f2 = 1
+      do i = 1, size(a)
+         aij(i, i) = a(i)
+         daijdt(i, i) = dadt(i)
+         daijdt2(i, i) = dadt2(i)
 
-      k0 = self%k0
-      kinf = self%k
+         do j = i + 1, size(a)
+            kij = self%k(i, j)
+            dkij = 0
+            dkij2 = 0
+            if (self%k0(i, j) /= 0) then
+               expo = self%k0(i, j)*exp(-T/self%Tref(i, j))
+               kij = kij + expo
+               dkij = -expo/self%Tref(i, j)
+               dkij2 = expo/self%Tref(i, j)**2
+            end if
 
-      Tstar = self%Tref
+            g = sqrt(a(i)*a(j))
+            num = dadt(i)*a(j) + a(i)*dadt(j)
+            dg = num/(2*g)
+            dg2 = (dadt2(i)*a(j) + 2*dadt(i)*dadt(j) + a(i)*dadt2(j))/(2*g) &
+               - num**2/(4*g**3)
 
-      kij_hd = kinf + k0 * exp(-T_hd / Tstar)
+            aij(i, j) = g*(1 - kij)
+            daijdt(i, j) = dg*(1 - kij) - g*dkij
+            daijdt2(i, j) = dg2*(1 - kij) - 2*dg*dkij - g*dkij2
 
-      a_hd = a
-      
-      ! Inject the already calculated derivatives
-      a_hd%f1 = dadt
-      a_hd%f2 = dadt
-      a_hd%f12 = dadt2
-
-      nc = size(a)
-
-      do i=1,size(a)
-         aij_hd(i, i) = sqrt(a_hd(i) * a_hd(i))
-         do j=i+1,size(a)
-            aij_hd(i, j) = sqrt(a_hd(i) * a_hd(j)) * (1._pr - kij_hd(i, j))
-            aij_hd(j, i) = aij_hd(i, j)
+            aij(j, i) = aij(i, j)
+            daijdt(j, i) = daijdt(i, j)
+            daijdt2(j, i) = daijdt2(i, j)
          end do
       end do
-
-      aij = aij_hd%f0
-      daijdt = aij_hd%f1
-      daijdt2 = aij_hd%f12
    end subroutine kij_exp_tdep
 end module yaeos__models_ar_cubic_quadratic_mixing

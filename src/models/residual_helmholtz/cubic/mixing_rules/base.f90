@@ -451,9 +451,9 @@ contains
       real(pr) :: auxTij(size(n),size(n))
       real(pr) :: auxT2(size(n)) !! Second-order intermediate quantity used by this procedure.
       real(pr) :: auxT2ij(size(n),size(n))
-      real(pr) :: aijk(size(n),size(n),size(n))
-      real(pr) :: daijkdT(size(n),size(n),size(n))
-      real(pr) :: daijkdT2(size(n),size(n),size(n))
+      real(pr), allocatable :: aijk(:,:,:)
+      real(pr), allocatable :: daijkdT(:,:,:)
+      real(pr), allocatable :: daijkdT2(:,:,:)
 
       real(pr) :: totn !! Total number of moles.
       real(pr) :: cum
@@ -462,6 +462,11 @@ contains
       integer :: j !! Loop index `j`.
       integer :: k !! Loop index `k`.
       integer :: nc !! Number of components.
+
+      ! O(nc^3) work arrays go on the heap, also with -fstack-arrays
+      allocate(aijk(size(n),size(n),size(n)))
+      allocate(daijkdT(size(n),size(n),size(n)))
+      allocate(daijkdT2(size(n),size(n),size(n)))
 
       nc = size(n)
 
