@@ -97,9 +97,9 @@ contains
 
          i = maxloc(lnK, dim=1)
          j = minloc(lnK, dim=1)
-         near_crit= (maxval(exp(lnK)))/minval(exp(lnK)) - 1 < 0.2 .or. maxval(abs(lnK)) < 0.06_pr
-         near_crit= (maxval(exp(lnK)))/minval(exp(lnK)) - 1 < 0.2 .or. maxval(abs(lnK)) < 0.1
-         near_crit = maxval(lnK) - minval(lnK) < 0.5 .and. maxval(abs(lnK)) < 0.1
+         ! 0.15, not 0.1: just above max|lnK| = 0.1 the tangent
+         ! specification can stall before the line reaches the region.
+         near_crit = maxval(lnK) - minval(lnK) < 0.5 .and. maxval(abs(lnK)) < 0.15_pr
          if (near_crit) then
             return
          end if

@@ -667,12 +667,13 @@ contains
       !! in the last two variables.
       !!
       !! **Near a critical point** (some phase with
-      !! \(\max \ln K - \min \ln K < 0.5\) and \(\max|\ln K| < 0.1\)) the
+      !! \(\max \ln K - \min \ln K < 0.5\) and \(\max|\ln K| < 0.15\)) the
       !! difference \(S = \ln K_i^l - \ln K_j^l\) between the largest and the
       !! smallest \(\ln K\) at entry is specified and changed in fixed steps of
       !! 0.01; a step that would end with \(|S| < 0.01\) goes directly to
-      !! \(S = \mp 0.025\), on the other side of the critical point. If such a
-      !! step is rejected (e.g. a near-critical neck where \(S\) has a minimum
+      !! \(S = \mp 0.025\), on the other side of the critical point. A
+      !! rejected step is halved up to three times. If it is still rejected
+      !! (e.g. a near-critical neck where \(S\) has a minimum
       !! without crossing zero) the tangent specification is used until the
       !! line leaves the near-critical region, with the secant through the
       !! last two points as predictor (the trivial solution branch makes the
@@ -701,7 +702,10 @@ contains
       !! 200 Newton iterations. With `"stable"` root kinds
       !! the residuals are discontinuous where the stable root of a phase
       !! switches; the steps then shrink towards the switch and the line
-      !! continues on the other side of it.
+      !! continues on the other side of it. Jumps are not taken near a
+      !! critical point: there the corrector may converge to a distant part
+      !! of the same line (e.g. back past a fold), and the line would retrace
+      !! itself instead of crossing the critical point.
       procedure(mp_residual) :: residual !! Residuals without the specification.
       integer, intent(in) :: nc !! Number of components.
       integer, intent(in) :: np !! Number of main phases.
@@ -731,6 +735,9 @@ contains
       !! line, defaults to false (the line ends at the point before it).
 
       integer, parameter :: max_halvings = 15 !! Step halvings before giving up.
+      integer, parameter :: max_combo_halvings = 3
+      !! Halvings of a near-critical \(\ln K_i - \ln K_j\) step before using
+      !! the tangent specification.
       integer, parameter :: near_critical_iterations = 50
       !! Minimum Newton iterations allowed near critical points.
       real(pr) :: dS_min
@@ -787,6 +794,7 @@ contains
       integer :: its_last !! Newton iterations of the last point.
       integer :: point !! Point counter.
       integer :: attempt !! Halving counter.
+      integer :: combo_halvings !! Halvings of the current \(\ln K_i - \ln K_j\) step.
       integer :: crossed !! Phase that crossed a critical point (0: none).
       integer :: k !! Variable index.
       integer :: l_nc !! Near-critical phase.
@@ -914,6 +922,7 @@ contains
          accepted = .false.
          respecified = .false.
          attempt = 0
+         combo_halvings = 0
          do while (attempt <= max_halvings)
             if (abs(dS) < dS_min) exit
             X_pred = X_last + dXdS*dS
@@ -925,7 +934,7 @@ contains
                residual, np, g, S, X, iters_max, log_vars, lo, hi, F, dF, its, converged)
             if (converged) accepted = acceptable(X_last, X_pred, X, crossed)
             if (accepted) exit
-            if (jumps .and. converged) then
+            if (jumps .and. converged .and. .not. in_region) then
                if (jump_candidate(X_last, X)) then
                   has_jump = .true.
                   X_jump = X
@@ -954,6 +963,13 @@ contains
                end if
             end if
 
+            if (combo .and. combo_halvings < max_combo_halvings) then
+               ! Near the critical point the corrector may need a closer
+               ! prediction: shorten the lnK_i - lnK_j step.
+               combo_halvings = combo_halvings + 1
+               dS = dS/2
+               cycle
+            end if
             if (combo) then
                ! The fixed lnK_i - lnK_j specification failed here (e.g. a
                ! near-critical neck): use the tangent specification instead.
@@ -970,7 +986,7 @@ contains
          end do
 
          if (has_jump .and. point - point_jump > 1) has_jump = .false.
-         if (.not. accepted .and. .not. has_jump .and. jumps .and. attempt > 0) then
+         if (.not. accepted .and. .not. has_jump .and. jumps .and. attempt > 0 .and. .not. in_region) then
             ! The last (shortest) step may cross a discontinuity where the
             ! corrector needs more iterations than allowed for a regular step.
             X = X_pred
