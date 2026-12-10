@@ -58,7 +58,8 @@ contains
 
    type(PTEnvelMP) function pt_envelope(&
       model, z, np, kinds_x, kind_w, x_l0, w0, betas0, P0, T0, ns0, dS0, beta_w, points, &
-      max_pressure, allow_negative_betas, iterations, stop_conditions &
+      max_pressure, allow_negative_betas, iterations, stop_conditions, &
+      min_pressure, min_temperature &
       )
       !! # `pt_envelope`
       !! Calculation of a multiphase PT envelope.
@@ -79,13 +80,13 @@ contains
       !! Crossed critical points are recorded in `Tc` and `Pc` (refined with
       !! [[critical_point]] for two-phase boundaries) and the line continues
       !! with the kinds of the two phases swapped. The line ends above
-      !! `max_pressure`, below \(10^{-5}\) bar, when it goes below 200 K with
-      !! decreasing temperature and pressure, or when a phase fraction leaves
-      !! \([0, 1]\) (unless `allow_negative_betas`). The point that meets the
-      !! end condition is kept as the last point (e.g. the first point above
-      !! `max_pressure`). With `"stable"` root kinds the line continues across
-      !! the points where the stable root of a phase switches (the residuals
-      !! are discontinuous there).
+      !! `max_pressure`, below `min_pressure`, when it goes below
+      !! `min_temperature` with decreasing temperature and pressure, or when
+      !! a phase fraction leaves \([0, 1]\) (unless `allow_negative_betas`).
+      !! The point that meets the end condition is kept as the last point
+      !! (e.g. the first point above `max_pressure`). With `"stable"` root
+      !! kinds the line continues across the points where the stable root of
+      !! a phase switches (the residuals are discontinuous there).
       use yaeos__auxiliar, only: optval
       use yaeos__math_continuation, only: continuation_stopper
       use yaeos__equilibria_critical, only: critical_point, spec_CP
@@ -146,6 +147,12 @@ contains
       procedure(continuation_stopper), optional :: stop_conditions
       !! Optional function evaluated before each step; if it returns true
       !! the line ends with status `envelope_user_stop`.
+      real(pr), optional, intent(in) :: min_pressure
+      !! Minimum pressure [bar], defaults to \(10^{-5}\). The line ends
+      !! below this pressure.
+      real(pr), optional, intent(in) :: min_temperature
+      !! Minimum temperature [K], defaults to 200. The line ends below this
+      !! temperature when both temperature and pressure are decreasing.
 
       type(MPPoint), allocatable :: env_points(:) !! Accepted points.
       real(pr) :: X(size(z)*np + np + 2) !! Vector of variables.
@@ -158,9 +165,14 @@ contains
       character(len=14) :: w_kind !! Root kind of the reference phase.
       logical :: jumps !! Continue across discontinuities of the residuals.
 
+      real(pr) :: min_P !! Minimum pressure [bar].
+      real(pr) :: min_T !! Minimum temperature [K].
+
       nc = size(z)
       nX = nc*np + np + 2
       max_P = optval(max_pressure, 2000._pr)
+      min_P = optval(min_pressure, 1e-5_pr)
+      min_T = optval(min_temperature, 200._pr)
       anb = optval(allow_negative_betas, .false.)
       x_kinds = kinds_x
       w_kind = kind_w
@@ -247,9 +259,9 @@ contains
          check_point = envelope_running
          if (P > max_P) then
             check_point = envelope_max_pressure
-         else if (P < 1e-5_pr) then
+         else if (P < min_P) then
             check_point = envelope_min_pressure
-         else if (T < 200._pr .and. Xp(nX) < X_last(nX) .and. Xp(nX - 1) < X_last(nX - 1)) then
+         else if (T < min_T .and. Xp(nX) < X_last(nX) .and. Xp(nX - 1) < X_last(nX - 1)) then
             check_point = envelope_min_temperature
          else if (.not. anb .and. (any(betas < -1e-10_pr) .or. any(betas > 1 + 1e-10_pr))) then
             check_point = envelope_phase_fraction_limit

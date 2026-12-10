@@ -1926,7 +1926,7 @@ contains
    subroutine pt_mp_phase_envelope(&
       id, z, np, x_l0, w0, betas0, P0, T0, ns0, ds0, &
       beta_w, kinds_x, kind_w, max_points, stop_pressure, &
-      allow_negative_betas, &
+      allow_negative_betas, min_pressure, min_temperature, &
       x_ls, ws, betas, Ps, Ts, iters, ns, main_kinds, ref_kinds, &
       Pcs, Tcs, status &
       )
@@ -1944,6 +1944,8 @@ contains
       real(c_double), intent(in) :: beta_w
       real(c_double), intent(in) :: stop_pressure
       logical, intent(in) :: allow_negative_betas
+      real(c_double), intent(in) :: min_pressure
+      real(c_double), intent(in) :: min_temperature
 
       integer(c_int), intent(in) :: ns0
       real(c_double), intent(in) :: ds0
@@ -1986,7 +1988,8 @@ contains
          x_l0=x_l0, w0=w0, betas0=betas0, &
          P0=P0, T0=T0, ns0=ns0, ds0=ds0, &
          beta_w=beta_w, points=max_points, max_pressure=stop_pressure, &
-         allow_negative_betas=allow_negative_betas &
+         allow_negative_betas=allow_negative_betas, &
+         min_pressure=min_pressure, min_temperature=min_temperature &
          )
 
       do i=1,size(pt_mp%points)

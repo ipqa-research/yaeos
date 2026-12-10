@@ -3827,6 +3827,8 @@ class ArModel(ABC):
         max_points=MAX_POINTS_ENVELOPES,
         stop_pressure=2500,
         allow_negative_betas=False,
+        min_pressure=1e-5,
+        min_temperature=200,
     ) -> PTEnvelope:
         """Multi-phase PT envelope.
 
@@ -3873,6 +3875,11 @@ class ArModel(ABC):
         allow_negative_betas : bool, optional
             Allow negative main-phase molar fractions while tracing the
             envelope, by default False.
+        min_pressure : float, optional
+            Stop at pressures below min_pressure [bar], by default 1e-5.
+        min_temperature : float, optional
+            Stop at temperatures below min_temperature [K] (while both
+            temperature and pressure decrease), by default 200.
 
         Returns
         -------
@@ -3917,6 +3924,8 @@ class ArModel(ABC):
             max_points=max_points,
             stop_pressure=stop_pressure,
             allow_negative_betas=allow_negative_betas,
+            min_pressure=min_pressure,
+            min_temperature=min_temperature,
         )
 
         x_kinds = x_kinds.astype(str)
@@ -4202,6 +4211,8 @@ class ArModel(ABC):
         dbeta0=1e-5,
         max_points=MAX_POINTS_ENVELOPES,
         stop_pressure=2500,
+        min_pressure=1e-5,
+        min_temperature=200,
     ) -> list:
         """Calculate PT phase envelopes from a DSP.
 
@@ -4222,6 +4233,11 @@ class ArModel(ABC):
             Maximum number of points to calculate
         stop_pressure : float, optional
             Stop at pressures above stop_pressure [bar], by default 2500
+        min_pressure : float, optional
+            Stop at pressures below min_pressure [bar], by default 1e-5
+        min_temperature : float, optional
+            Stop at temperatures below min_temperature [K] (while both
+            temperature and pressure decrease), by default 200
 
         Returns
         -------
@@ -4288,6 +4304,8 @@ class ArModel(ABC):
                 kind_w=kind_w_1,
                 max_points=max_points,
                 stop_pressure=stop_pressure,
+                min_pressure=min_pressure,
+                min_temperature=min_temperature,
             )
 
             dsp_2 = self.phase_envelope_pt_mp(
@@ -4304,6 +4322,8 @@ class ArModel(ABC):
                 kind_w=kind_w_2,
                 max_points=max_points,
                 stop_pressure=stop_pressure,
+                min_pressure=min_pressure,
+                min_temperature=min_temperature,
             )
 
             locs_1.append(env1_loc)
