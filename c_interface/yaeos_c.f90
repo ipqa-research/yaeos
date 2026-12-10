@@ -1926,9 +1926,9 @@ contains
    subroutine pt_mp_phase_envelope(&
       id, z, np, x_l0, w0, betas0, P0, T0, ns0, ds0, &
       beta_w, kinds_x, kind_w, max_points, stop_pressure, &
-      allow_negative_betas, &
+      allow_negative_betas, min_pressure, min_temperature, &
       x_ls, ws, betas, Ps, Ts, iters, ns, main_kinds, ref_kinds, &
-      Pcs, Tcs &
+      Pcs, Tcs, status &
       )
       use yaeos, only: PTEnvelMP, pt_envelope
       integer(c_int), intent(in) :: id
@@ -1944,6 +1944,8 @@ contains
       real(c_double), intent(in) :: beta_w
       real(c_double), intent(in) :: stop_pressure
       logical, intent(in) :: allow_negative_betas
+      real(c_double), intent(in) :: min_pressure
+      real(c_double), intent(in) :: min_temperature
 
       integer(c_int), intent(in) :: ns0
       real(c_double), intent(in) :: ds0
@@ -1962,7 +1964,8 @@ contains
       character(len=14), intent(out) :: ref_kinds(max_points)
       real(c_double), intent(out) :: Tcs(max_points)
       real(c_double), intent(out) :: Pcs(max_points)
-
+      integer(c_int), intent(out) :: status
+      !! Why the line ended (`yaeos__equilibria_boundaries_status` code).
 
       integer :: i, j
 
@@ -1985,7 +1988,8 @@ contains
          x_l0=x_l0, w0=w0, betas0=betas0, &
          P0=P0, T0=T0, ns0=ns0, ds0=ds0, &
          beta_w=beta_w, points=max_points, max_pressure=stop_pressure, &
-         allow_negative_betas=allow_negative_betas &
+         allow_negative_betas=allow_negative_betas, &
+         min_pressure=min_pressure, min_temperature=min_temperature &
          )
 
       do i=1,size(pt_mp%points)
@@ -2006,12 +2010,14 @@ contains
          Tcs(i) = pt_mp%Tc(i)
          Pcs(i) = pt_mp%Pc(i)
       end do
+      status = pt_mp%status
    end subroutine pt_mp_phase_envelope
 
    subroutine px_mp_phase_envelope(&
       id, z0, zi, np, T, x_l0, w0, betas0, P0, alpha0, ns0, ds0, &
       beta_w, kinds_x, kind_w, max_points, &
-      x_ls, ws, betas, Ps, alphas, iters, ns, main_kinds, ref_kinds, Pcs, acs &
+      x_ls, ws, betas, Ps, alphas, iters, ns, main_kinds, ref_kinds, Pcs, acs, &
+      status &
       )
       use yaeos, only: PXEnvelMP, px_envelope
       integer(c_int), intent(in) :: id
@@ -2045,6 +2051,8 @@ contains
       character(len=14), intent(out) :: ref_kinds(max_points)
       real(c_double), intent(out) :: Pcs(max_points)
       real(c_double), intent(out) :: acs(max_points)
+      integer(c_int), intent(out) :: status
+      !! Why the line ended (`yaeos__equilibria_boundaries_status` code).
 
       character(len=14) :: x_kinds(np), w_kind
 
@@ -2077,8 +2085,8 @@ contains
          betas(i, :) = px_mp%points(i)%betas
          Ps(i) = px_mp%points(i)%P
          alphas(i) = px_mp%alpha(i)
-         iters = px_mp%points(i)%iters
-         ns = px_mp%points(i)%ns
+         iters(i) = px_mp%points(i)%iters
+         ns(i) = px_mp%points(i)%ns
          main_kinds(i, :) = px_mp%points(i)%kinds_x
          ref_kinds(i) = px_mp%points(i)%kind_w
       end do
@@ -2087,11 +2095,13 @@ contains
          Pcs(i) = px_mp%Pc(i)
          acs(i) = px_mp%ac(i)
       end do
+      status = px_mp%status
    end subroutine px_mp_phase_envelope
 
    subroutine tx_mp_phase_envelope(&
       id, z0, zi, np, P, beta_w, kinds_x, kind_w, x_l0, w0, betas0, T0, alpha0, ns0, ds0, max_points, &
-      x_ls, ws, betas, Ts, alphas, iters, ns, main_kinds, ref_kinds, Tcs, acs &
+      x_ls, ws, betas, Ts, alphas, iters, ns, main_kinds, ref_kinds, Tcs, acs, &
+      status &
       )
       use yaeos, only: TXEnvelMP, tx_envelope
       integer(c_int), intent(in) :: id
@@ -2124,6 +2134,8 @@ contains
       character(len=14), intent(out) :: ref_kinds(max_points)
       real(c_double), intent(out) :: Tcs(max_points)
       real(c_double), intent(out) :: acs(max_points)
+      integer(c_int), intent(out) :: status
+      !! Why the line ended (`yaeos__equilibria_boundaries_status` code).
 
       integer :: i, j
 
@@ -2156,8 +2168,8 @@ contains
          betas(i, :) = tx_mp%points(i)%betas
          Ts(i) = tx_mp%points(i)%T
          alphas(i) = tx_mp%alpha(i)
-         iters = tx_mp%points(i)%iters
-         ns = tx_mp%points(i)%ns
+         iters(i) = tx_mp%points(i)%iters
+         ns(i) = tx_mp%points(i)%ns
          main_kinds(i, :) = tx_mp%points(i)%kinds_x
          ref_kinds(i) = tx_mp%points(i)%kind_w
       end do
@@ -2166,6 +2178,7 @@ contains
          Tcs(i) = tx_mp%Tc(i)
          acs(i) = tx_mp%ac(i)
       end do
+      status = tx_mp%status
    end subroutine tx_mp_phase_envelope
 
    ! ==========================================================================

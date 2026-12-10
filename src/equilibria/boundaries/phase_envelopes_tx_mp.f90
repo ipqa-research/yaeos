@@ -4,18 +4,24 @@ module yaeos__equilibria_boundaries_phase_envelopes_mp_tx
    !!
    !! # Description
    !! The module solves multiphase equilibrium residuals along a composition
-   !! interpolation path and records the resulting equilibrium states.
+   !! interpolation path and records the resulting equilibrium states. The
+   !! residuals and the continuation are shared with the other multiphase
+   !! envelopes ([[yaeos__equilibria_boundaries_mp_continuation]]); the
+   !! variables are \(X = [\ln K_i^l, \beta^l, \ln T, \alpha]\).
    !!
    !! # Examples
    !! ```fortran
    !! env = tx_envelope(model, z0, zi, np, P, kinds_x, kind_w, &
    !!                   x_l0, w0, betas0, T0, alpha0, ns0, dS0, beta_w)
    !! ```
-   use yaeos__constants, only: pr, R
+   use yaeos__constants, only: pr
    use yaeos__equilibria_equilibrium_state, only: EquilibriumState
    use yaeos__models_ar, only: ArModel
-   use yaeos__math, only: solve_system
-   use yaeos__equilibria_boundaries_auxiliar, only: get_z, detect_critical
+   use yaeos__equilibria_boundaries_auxiliar, only: get_z, composition_range
+   use yaeos__equilibria_boundaries_status, only: envelope_running
+   use yaeos__equilibria_boundaries_mp_continuation, only: &
+      MPPoint, mp_residual_core, mp_phases_from_X, mp_solve_point, mp_trace, &
+      mp_wilson_seed
 
    implicit none
 
@@ -30,73 +36,53 @@ module yaeos__equilibria_boundaries_phase_envelopes_mp_tx
       !! Multiphase temperature-composition envelope at fixed pressure.
       !!
       !! # Description
-      !! Stores each converged multiphase point together with its feed
-      !! interpolation coordinate, critical markers, and phase-kind labels.
+      !! Stores converged multiphase states, their feed interpolation
+      !! coordinates, critical markers, and why the line ended.
       !!
       !! # Examples
-      !! ```fortran
-      !! line = tx_envelope(model, z0, zi, P, state0)
-      !! ```
-      type(MPPoint), allocatable :: points(:)
-      !! Array of converged points.
-      real(pr), allocatable :: alpha(:)
-      !! Array of \(\alpha\) values for each point in the envelope.
-      real(pr), allocatable :: z0(:)
-      !! Initial mixture composition.
-      real(pr), allocatable :: zi(:)
-      !! Second mixture composition.
+      !! Access the converged states through `line%points`.
+      type(MPPoint), allocatable :: points(:) !! Array of converged points.
+      real(pr), allocatable :: alpha(:) !! Molar relation between the two mixtures.
+      real(pr), allocatable :: z0(:) !! Original mixture mole fractions.
+      real(pr), allocatable :: zi(:) !! Other mixture mole fractions.
       real(pr), allocatable :: ac(:) !! Critical alphas.
       real(pr), allocatable :: Tc(:) !! Critical temperatures [K]
-      character(len=14), allocatable :: kinds_x(:) !! Kinds of the main phases
-      character(len=14), allocatable :: kind_w(:) !! Kind of the reference phase
-
+      character(len=14), allocatable :: kinds_x(:) !! Kinds of the main phases (unused)
+      character(len=14), allocatable :: kind_w(:) !! Kind of the reference phase (unused)
+      integer :: status
+      !! Why the line ended, see [[yaeos__equilibria_boundaries_status]].
    contains
       procedure :: write => write_envelope_Tx_MP
       procedure, nopass :: solve_point
       procedure, nopass :: get_values_from_X
    end type TXEnvelMP
 
-   type :: MPPoint
-      !! # MPPoint
-      !! One converged multiphase state on an envelope.
-      !!
-      !! # Description
-      !! Stores main-phase compositions and fractions, the reference phase,
-      !! conditions, phase kinds, and corrector diagnostics.
-      !!
-      !! # Examples
-      !! Accessed as an element of `TXEnvelMP%points`.
-      integer :: np !! Number of phases
-      integer :: nc !! Number of components
-      real(pr) :: beta_w !! Fraction of the reference (incipient) phase.
-      real(pr), allocatable :: betas(:) !! Fractions of the main phases.
-      real(pr) :: P !! Pressure [bar]
-      real(pr) :: T !! Temperature [K]
-      real(pr), allocatable :: x_l(:, :) !! Mole fractions of the main phases.
-      real(pr), allocatable :: w(:) !! Mole fractions of the incipient phase.
-      integer :: iters !! Number of iterations needed to converge the point.
-      integer :: ns !! Number of the specified variable.
-      character(len=14), allocatable :: kinds_x(:) !! Kinds of the main phases.
-      character(len=14) :: kind_w !! Kind of the reference phase.
-   end type MPPoint
-
 contains
+
    type(TXEnvelMP) function tx_envelope(&
       model, z0, zi, np, P, kinds_x, kind_w, &
-      x_l0, w0, betas0, T0, alpha0, ns0, dS0, beta_w, points &
+      x_l0, w0, betas0, T0, alpha0, ns0, dS0, beta_w, points, iterations, &
+      stop_conditions &
       )
       !! # tx_envelope
       !! Calculate the multiphase isobar of a mixture.
       !!
       !! # Description
-      !! This function calculates the multiphase isobar of a mixture. It uses
-      !! the Newton-Raphson method to solve the system of equations for each
-      !! point of the envelope. Each point is estimated using the continuation
-      !! method, where the sensitivity (vector of the derivatives of the
-      !! variables with respect to the specified variable) vector of the
-      !! previous point is used to estimate the next point.
-      !! The specification is updated at each step.
+      !! Calculates a phase boundary at constant pressure between two feeds
+      !! with the continuation method of [[mp_trace]] (step acceptance and
+      !! halving, \(\ln K_i - \ln K_j\) specification near critical points,
+      !! exact handling of crossed critical points, termination status).
+      !!
+      !! When the line has one main phase and no reference-phase fraction, a
+      !! crossed critical point is refined with [[critical_point]] at the line
+      !! pressure. In binary systems the line ends exactly at the critical
+      !! point, which is added as the last point. Otherwise the critical point
+      !! is recorded and the line continues with the phase kinds swapped. The
+      !! feed is kept in the composition range, and the line ends exactly at
+      !! its boundary.
       use yaeos__auxiliar, only: optval
+      use yaeos__math_continuation, only: continuation_stopper
+      use yaeos__equilibria_critical, only: critical_point, spec_CP
       class(ArModel), intent(in) :: model
       !!  Model to use for the calculations.
       real(pr), intent(in) :: z0(:)
@@ -138,180 +124,201 @@ contains
       integer, optional, intent(in) :: points
       !! Number of points to calculate in the envelope. If not specified,
       !! the default value is 1000.
+      integer, optional, intent(in) :: iterations
+      !! Maximum Newton iterations to correct each point, defaults to 100.
+      procedure(continuation_stopper), optional :: stop_conditions
+      !! Optional function evaluated before each step; if it returns true
+      !! the line ends with status `envelope_user_stop`.
 
-      type(MPPoint), allocatable :: env_points(:)
-      !! Array of converged points in the envelope.
-      real(pr), allocatable :: alphas(:)
-      !! Array of \(\alpha\) values for each point in the envelope.
-      type(MPPoint) :: point
-      !! Point to store the information of the current point.
-
-      real(pr) :: F(size(z0) * np + np + 2)
-      !! Vector of functions valuated at the current point.
-      real(pr) :: dF(size(z0) * np + np + 2, size(z0) * np + np + 2)
-      !! Jacobian matrix of the functions at the current point.
-      real(pr) :: dXdS(size(z0) * np + np + 2)
-      !! Sensitivity of the variables with respect to the specification.
-      real(pr) :: X(size(z0) * np + np + 2)
-      real(pr) :: dX(size(z0) * np + np + 2)
-      !! Vector of variables. It contains the \(\ln K_i^l\) of each phase,
-      !! the mole fractions of each main phase, the temperature and the
-      !! \(\alpha\) variable.
-
-      integer :: nc
-      !! Number of components in the mixture.
-
-      integer :: its
-      !! Number of iterations needed to converge the point.
-      integer :: max_iterations = 100
-      !! Maximum number of iterations to solve each point.
-      integer :: number_of_points
-      !! Number of points to calculate in the envelope.
-
-
-      real(pr) :: x_l(np, size(z0)) !! Main-phase compositions.
-      real(pr) :: w(size(z0)) !! Reference/trial phase composition.
-      real(pr) :: betas(np) !! Phase fractions for the main phases.
-      real(pr) :: T
-      real(pr) :: alpha
-
-      integer :: i !! Point calculation index
-      integer :: lb !! Lower bound, index of the first component of a phase
-      integer :: ub !! Upper bound, index of the last component of a phase
-      integer :: inner !! Number of times a failed point is retried to converge
-
-      integer :: ns !! Number of the specified variable
-      real(pr) :: dS !! Step size of the specification for the next point
-      real(pr) :: S !! Specified value
-
-      real(pr) :: X0(size(X)) !! Initial guess for the point
-
-      integer :: ia !! Index of the \(\alpha\) variable in the vector X
-      integer :: iT !! Index of the temperature variable in the vector X
-      real(pr) :: z(size(z0)) !! Feed or overall composition.
-
-      character(len=14) :: x_kinds(np) !! Kinds of the main phases
-      character(len=14) :: w_kind !! Kind of the reference phase
-      real(pr) :: X_last_converged(size(X)) !! Last converged point
-      
-      logical :: found_critical
-      !! If true, a critical point was found during the calculation.
-      real(pr) :: Xc(size(X)) !! Vector of variables at the critical point.
-      real(pr) :: Tc
-      real(pr) :: ac
-
+      type(MPPoint), allocatable :: env_points(:) !! Accepted points.
+      real(pr), allocatable :: alphas(:) !! \(\alpha\) of the accepted points.
+      real(pr) :: X(size(z0)*np + np + 2) !! Vector of variables.
+      real(pr) :: lower(size(z0)*np + np + 2) !! Lower bounds of the variables.
+      real(pr) :: upper(size(z0)*np + np + 2) !! Upper bounds of the variables.
+      integer :: nc !! Number of components.
+      integer :: nX !! Number of variables.
+      integer :: l !! Phase index.
+      character(len=14) :: x_kinds(np) !! Root kinds of the main phases.
+      character(len=14) :: w_kind !! Root kind of the reference phase.
 
       nc = size(z0)
-      iT = np*nc + np + 1
-      ia = np*nc + np + 2
-
-      number_of_points = optval(points, 1000)
-
-      do i=1,np
-         lb = (i-1)*nc + 1
-         ub = i*nc
-         X(lb:ub) = log(x_l0(i, :)/w0)
-      end do
-
-      X(np*nc + 1:np*nc + np) = betas0
-      X(np*nc + np + 1) = log(T0)
-      X(np*nc + np + 2) = alpha0
-
-      ns = ns0
-      S = X(ns)
-      dS = dS0
-
+      nX = nc*np + np + 2
       x_kinds = kinds_x
       w_kind = kind_w
 
-      allocate(env_points(0), alphas(0), tx_envelope%ac(0), tx_envelope%Tc(0))
-      call solve_point(&
-         model=model, z0=z0, zi=zi, np=np, P=P, beta_w=beta_w, kinds_x=x_kinds, kind_w=w_kind, &
-         X=X, ns=ns, S=S, dXdS=dXdS, &
-         F=F, dF=dF, iters=its, max_iterations=1000 &
-         )
-      do i=1,number_of_points
-         X0 = X
-         call solve_point(&
-            model=model, z0=z0, zi=zi, np=np, P=P, beta_w=beta_w, kinds_x=x_kinds, kind_w=w_kind, &
-            X=X, ns=ns, S=S, dXdS=dXdS, &
-            F=F, dF=dF, iters=its, max_iterations=max_iterations &
-            )
-
-         ! The point might not converge, in this case we try again with an
-         ! initial guess closer to the previous (converged) point.
-         inner = 0
-         do while(i > 1 .and. its >= max_iterations .and. inner < 10)
-            inner = inner + 1
-            X = X0 - (1 - real(inner, pr) / 10._pr) * dX
-            S = X(ns)
-            call solve_point(&
-               model=model, z0=z0, zi=zi, np=np, P=P, beta_w=beta_w, kinds_x=x_kinds, kind_w=w_kind, &
-               X=X, ns=ns, S=S, dXdS=dXdS, &
-               F=F, dF=dF, iters=its, max_iterations=5 &
-               )
-         end do
-
-         ! If the point did not converge, stop the calculation
-         if (any(isnan(F)) .or. its > max_iterations .or. abs(dS) < 1e-14) exit
-
-         ! Save the information of the converged point
-         call get_values_from_X(X, np, z0, zi, beta_w, x_l, w, betas, T, alpha)
-         point = MPPoint(&
-            np=np, nc=nc, betas=betas, P=P, T=T, x_l=x_l, w=w, beta_w=beta_w, &
-            iters=its, ns=ns, kinds_x=x_kinds, kind_w=w_kind &
-            )
-         env_points = [env_points, point]
-         alphas = [alphas, alpha]
-
-         ! Update the specification for the next point.
-         call update_specification(its, nc, np, X, dF, dXdS, ns, dS)
-
-         ! Check if the system is close to a critical point, and try to jump
-         ! over it.
-         call detect_critical(&
-            nc=nc, np=np, point=i, kinds_x=x_kinds, kind_w=w_kind, binary_stop=.true., &
-            Xold=X_last_converged, X=X, dXdS=dXdS, ns=ns, dS=dS, S=S, found_critical=found_critical, Xc=Xc &
-            )
-         if (found_critical) then
-            ac = Xc(ia)
-            Tc = exp(Xc(iT))
-            tx_envelope%Tc = [tx_envelope%Tc, Tc]
-            tx_envelope%ac = [tx_envelope%ac, ac]
-         end if
-
-
-         if (nc == 2) then
-            alpha = X(ia) + dXdS(ia)*dS
-            z = alpha * zi + (1- alpha) * z0
-
-            do while((any(z < 0) .or. any(z > 1)) .and. abs(dS) > 0)
-               dS = dS/2
-               alpha = X(ia) + dXdS(ia)*dS
-               z = alpha * zi + (1- alpha) * z0
-            end do
-         end if
-
-         ! Next point estimation.
-         dX = dXdS * dS
-
-         X_last_converged = X
-         X = X + dX
-         S = X(ns)
+      do l=1,np
+         X((l-1)*nc + 1:l*nc) = log(x_l0(l, :)/w0)
       end do
+      X(nc*np + 1:nc*np + np) = betas0
+      X(nX - 1) = log(T0)
+      X(nX) = alpha0
 
-      ! This moves the locally saved points to the output variable.
+      lower = -huge(1._pr)
+      upper = huge(1._pr)
+      call composition_range(z0, zi, lower(nX), upper(nX))
+
+      allocate(env_points(0), alphas(0), tx_envelope%ac(0), tx_envelope%Tc(0))
+      tx_envelope%z0 = z0
+      tx_envelope%zi = zi
+
+      if (present(stop_conditions)) then
+         call mp_trace(&
+            nc, np, X, ns0, dS0, [.true., .false.], residual, save_point, &
+            check_point, on_critical, optval(points, 1000), &
+            optval(iterations, 100), tx_envelope%status, lower, upper, &
+            stop_conditions, reseed=reseed)
+      else
+         call mp_trace(&
+            nc, np, X, ns0, dS0, [.true., .false.], residual, save_point, &
+            check_point, on_critical, optval(points, 1000), &
+            optval(iterations, 100), tx_envelope%status, lower, upper, reseed=reseed)
+      end if
+
       call move_alloc(env_points, tx_envelope%points)
       call move_alloc(alphas, tx_envelope%alpha)
+
+   contains
+
+      subroutine residual(Xr, F, dF)
+         !! Equilibrium residuals in terms of \([\ln K, \beta, \ln T, \alpha]\).
+         real(pr), intent(in) :: Xr(:) !! Vector of variables.
+         real(pr), intent(out) :: F(:) !! Residuals.
+         real(pr), intent(out) :: dF(:, :) !! Jacobian.
+         call tx_residual(model, z0, zi, np, P, beta_w, x_kinds, w_kind, Xr, F, dF)
+      end subroutine residual
+
+      subroutine reseed(Xr)
+         !! Wilson equilibrium ratios at the initial conditions.
+         real(pr), intent(in out) :: Xr(:) !! Initial guess.
+         call mp_wilson_seed(model, nc, np, P, exp(Xr(nX - 1)), x_kinds, w_kind, Xr)
+      end subroutine reseed
+
+      subroutine save_point(Xp, iters, ns, S, dS)
+         !! Append an accepted point.
+         real(pr), intent(in) :: Xp(:) !! Vector of variables.
+         integer, intent(in) :: iters !! Newton iterations used.
+         integer, intent(in) :: ns !! Specified variable.
+         real(pr), intent(in) :: S !! Specified value.
+         real(pr), intent(in) :: dS !! Step that led to the point.
+         real(pr) :: x_l(np, nc) !! Main-phase compositions.
+         real(pr) :: w(nc) !! Reference-phase composition.
+         real(pr) :: betas(np) !! Main-phase fractions.
+         real(pr) :: T !! Temperature [K].
+         real(pr) :: alpha !! \(\alpha\).
+
+         call get_values_from_X(Xp, np, z0, zi, beta_w, x_l, w, betas, T, alpha)
+         env_points = [env_points, MPPoint(&
+            np=np, nc=nc, betas=betas, P=P, T=T, x_l=x_l, w=w, beta_w=beta_w, &
+            iters=iters, ns=ns, kinds_x=x_kinds, kind_w=w_kind, S=S, dS=dS)]
+         alphas = [alphas, alpha]
+      end subroutine save_point
+
+      integer function check_point(X_last, Xp)
+         !! No envelope-specific end conditions.
+         real(pr), intent(in) :: X_last(:) !! Last saved point.
+         real(pr), intent(in) :: Xp(:) !! Accepted point.
+         check_point = envelope_running
+      end function check_point
+
+      subroutine on_critical(lc, Xc, end_line)
+         !! Record a crossed critical point, refined at the line pressure for
+         !! two-phase boundaries; end binary lines at it, otherwise swap the
+         !! phase kinds.
+         integer, intent(in) :: lc !! Phase that crossed the critical point.
+         real(pr), intent(in) :: Xc(:) !! Interpolated critical point.
+         logical, intent(out) :: end_line !! End the line at the critical point.
+         type(EquilibriumState) :: cp
+         real(pr) :: ac !! Critical \(\alpha\).
+         real(pr) :: Tc !! Critical temperature [K].
+         real(pr) :: a_cp !! \(\alpha\) of the refined critical point.
+         real(pr) :: dz(nc) !! \(z_i - z_0\).
+         real(pr) :: zc(nc) !! Critical composition.
+         real(pr) :: x_lc(np, nc) !! Main-phase compositions at the critical point.
+         character(len=14) :: kind_tmp !! Swap buffer.
+         integer :: j !! Phase index.
+
+         ac = Xc(nX)
+         Tc = exp(Xc(nX - 1))
+         end_line = .false.
+
+         if (np == 1 .and. beta_w == 0) then
+            cp = critical_point(&
+               model, z0, zi, spec=spec_CP%P, S=log(P), max_iters=200, T0=Tc, a0=ac, P0=P)
+            dz = zi - z0
+            a_cp = dot_product(cp%x - z0, dz)/dot_product(dz, dz)
+            if (cp%iters < 200 .and. abs(a_cp - ac) < 1e-2_pr .and. abs(log(cp%T/Tc)) < 5e-2_pr) then
+               ac = a_cp
+               Tc = cp%T
+            end if
+         end if
+
+         tx_envelope%Tc = [tx_envelope%Tc, Tc]
+         tx_envelope%ac = [tx_envelope%ac, ac]
+
+         if (nc == 2 .and. np == 1) then
+            ! The binary line ends at the critical point, x = w = z.
+            end_line = .true.
+            call get_z(ac, z0, zi, zc)
+            do j=1,np
+               x_lc(j, :) = zc
+            end do
+            env_points = [env_points, MPPoint(&
+               np=np, nc=nc, betas=Xc(nc*np + 1:nc*np + np), P=P, T=Tc, &
+               x_l=x_lc, w=zc, beta_w=beta_w, iters=0, ns=0, &
+               kinds_x=x_kinds, kind_w=w_kind)]
+            alphas = [alphas, ac]
+         else
+            kind_tmp = w_kind
+            w_kind = x_kinds(lc)
+            x_kinds(lc) = kind_tmp
+         end if
+      end subroutine on_critical
    end function tx_envelope
+
+   subroutine tx_residual(model, z0, zi, np, P, beta_w, kinds_x, kind_w, X, F, dF)
+      !! # tx_residual
+      !! Multiphase residuals at constant pressure, without the
+      !! specification, in terms of \(X = [\ln K_i^l, \beta^l, \ln T, \alpha]\).
+      class(ArModel), intent(in) :: model !! Model to use.
+      real(pr), intent(in) :: z0(:) !! First mixture composition.
+      real(pr), intent(in) :: zi(:) !! Second mixture composition.
+      integer, intent(in) :: np !! Number of main phases.
+      real(pr), intent(in) :: P !! Pressure [bar].
+      real(pr), intent(in) :: beta_w !! Fraction of the reference phase.
+      character(len=14), intent(in) :: kinds_x(np) !! Root kinds of the main phases.
+      character(len=14), intent(in) :: kind_w !! Root kind of the reference phase.
+      real(pr), intent(in) :: X(:) !! Vector of variables.
+      real(pr), intent(out) :: F(:) !! Residuals, size `size(X) - 1`.
+      real(pr), intent(out) :: dF(:, :) !! Jacobian, shape `(size(X) - 1, size(X))`.
+
+      real(pr) :: z(size(z0)) !! Feed composition.
+      real(pr) :: dzda(size(z0)) !! \(dz/d\alpha\).
+      real(pr) :: dF_dlnP(size(X) - 1) !! Derivatives wrt \(\ln P\) (unused).
+      real(pr) :: dF_dlnT(size(X) - 1) !! Derivatives wrt \(\ln T\).
+      real(pr) :: dF_dalpha(size(X) - 1) !! Derivatives wrt \(\alpha\).
+      real(pr) :: Vl(np) !! Main-phase volumes [L/mol].
+      real(pr) :: Vw !! Reference-phase volume [L/mol].
+      integer :: nc !! Number of components.
+      integer :: nX !! Number of variables.
+
+      nc = size(z0)
+      nX = size(X)
+      call get_z(X(nX), z0, zi, z, dzda)
+      call mp_residual_core(&
+         model, z, dzda, np, P, exp(X(nX - 1)), beta_w, kinds_x, kind_w, &
+         transpose(reshape(X(:nc*np), [nc, np])), X(nc*np + 1:nc*np + np), &
+         F, dF(:, :nX - 2), dF_dlnP, dF_dlnT, dF_dalpha, Vl, Vw)
+      dF(:, nX - 1) = dF_dlnT
+      dF(:, nX) = dF_dalpha
+   end subroutine tx_residual
 
    subroutine tx_F_NP(model, z0, zi, np, P, beta_w, kinds_x, kind_w, &
       X, ns, S, F, dF)
       !! # tx_F_NP
       !!
       !! # Description
-      !! Function to solve at each point of a multi-phase envelope.
-      use iso_fortran_env, only: error_unit
+      !! Multiphase equilibrium equations at constant pressure (see
+      !! [[mp_residual_core]]) closed with the specification \(X_{ns} = S\).
       class(ArModel), intent(in) :: model !! EOS used to evaluate phase properties.
       real(pr), intent(in) :: z0(:) !! First limiting feed composition.
       real(pr), intent(in) :: zi(:) !! Second limiting feed composition.
@@ -326,215 +333,23 @@ contains
       real(pr), intent(out) :: F(size(X)) !! Vector of functions valuated.
       real(pr), intent(out) :: df(size(X), size(X)) !! Jacobian matrix.
 
-      ! X variables
-      real(pr) :: K(np, size(z0))
-      real(pr) :: T
-      real(pr) :: betas(np) !! Phase fractions for the main phases.
+      integer :: nX !! Number of variables.
 
-      real(pr) :: z(size(z0)) !! Feed or overall composition.
-      real(pr) :: alpha
-      real(pr) :: dzda(size(z0))
-
-      ! Main phases variables
-      real(pr) :: moles(size(z0))
-
-      real(pr) :: Vl(np)
-      real(pr), dimension(np, size(z0)) :: x_l !! Main-phase compositions.
-      real(pr), dimension(np, size(z0)) :: lnphi_l
-      real(pr), dimension(np, size(z0)) :: dlnphi_dt_l
-      real(pr), dimension(np, size(z0), size(z0)) :: dlnphi_dn_l
-
-      real(pr) :: lnphi(size(z0)) !! Log fugacity coefficients.
-      real(pr) :: dlnphi_dt(size(z0))
-      real(pr), dimension(size(z0), size(z0)) :: dlnphi_dn
-
-      ! Incipient phase variables
-      real(pr) :: Vw
-      real(pr), dimension(size(z0)) :: w !! Reference/trial phase composition.
-      real(pr), dimension(size(z0)) :: lnphi_w
-      real(pr), dimension(size(z0)) :: dlnphi_dt_w
-      real(pr), dimension(size(z0), size(z0)) :: dlnphi_dn_w
-      real(pr) :: dwda(size(z0))
-
-      ! Derivatives of w wrt beta and K
-      real(pr) :: dwdb(np, size(z0))
-      real(pr) :: dwdlnK(np, size(z0))
-
-      real(pr) :: denom(size(z0))
-      real(pr) :: denomdlnK(np, size(z0), size(z0))
-
-
-      real(pr) :: dx_l_dlnK(np, np, size(z0))
-
-      integer :: i !! Loop index `i`.
-      integer :: j !! Loop index `j`.
-      integer :: l !! Loop index `l`.
-      integer :: phase
-      integer :: nc !! Number of components.
-      integer :: lb
-      integer :: ub
-      integer :: idx_1
-      integer :: idx_2
-
-      nc = size(z0)
-
-      ! ========================================================================
-      ! Extract variables from the vector X
-      ! ------------------------------------------------------------------------
-      T = exp(X(np*nc + np + 1))
-      alpha = X(np*nc + np + 2)
-      do l=1,np
-         lb = (l-1)*nc + 1
-         ub = l*nc
-         K(l, :) = exp(X(lb:ub))
-      end do
-      betas = X(np*nc + 1:np*nc + np)
-
-      call get_z(alpha, z0, zi, z, dzda)
-
-      denom = 0
-      denom = matmul(betas, K) + beta_w
-      denomdlnK = 0
-      do i=1,nc
-         denomdlnK(:, i, i) = betas(:)*K(:, i)
-      end do
-
-      w = z/denom
-
-      ! ========================================================================
-      ! Calculation of fugacities coeficients and their derivatives
-      ! ------------------------------------------------------------------------
-      call model%lnphi_pt(&
-         w, P, T, V=Vw, root_type=kind_w, lnphi=lnphi_w, &
-         dlnphidt=dlnphi_dt_w, dlnphidn=dlnphi_dn_w &
-         )
-
-      do l=1,np
-         x_l(l, :) = K(l, :)*w
-         call model%lnphi_pt(&
-            x_l(l, :), P, T, V=Vl(l), root_type=kinds_x(l), lnphi=lnphi, &
-            dlnphidt=dlnphi_dt, dlnphidn=dlnphi_dn &
-            )
-         lnphi_l(l, :) = lnphi
-         dlnphi_dn_l(l, :, :) = dlnphi_dn
-         dlnphi_dt_l(l, :) = dlnphi_dt
-      end do
-
-      ! ========================================================================
-      ! Calculation of the system of equations
-      ! ------------------------------------------------------------------------
-      do l=1,np
-         ! Select the limits of the function
-         lb = (l-1)*nc + 1
-         ub = l*nc
-
-         F(lb:ub) = X(lb:ub) + lnphi_l(l, :) - lnphi_w
-         F(nc * np + l) = sum(x_l(l, :) - w)
-      end do
-      F(nc * np + np + 1) = sum(betas) + beta_w - 1
-      F(nc * np + np + 2) = X(ns) - S
-      ! ========================================================================
-      ! Derivatives and Jacobian Matrix of the whole system
-      ! ------------------------------------------------------------------------
-      df = 0
-      dwdlnK = 0
-      dwda = dzda/denom
-
-      do l=1,np
-         ! Save the derivatives of w wrt beta and K of the incipient phase
-         dwdb(l, :) = -z * K(l, :)/denom**2
-         dwdlnK(l, :) = -K(l, :) * betas(l)*z/denom**2
-      end do
-
-      do l=1,np
-         do phase=1,np
-            dx_l_dlnK(phase, l, :) = dwdlnK(l, :) * K(phase, :)
-            if (phase == l) then
-               dx_l_dlnK(phase, l, :) = dx_l_dlnK(phase, l, :) + w * K(l, :)
-            end if
-         end do
-      end do
-
-      do l=1,np
-         ! Derivatives of the isofugacity equations
-
-         ! wrt lnK
-         do phase=1,np
-            do i=1, nc
-               do j=1,nc
-
-                  idx_1 = i + (phase-1)*nc
-                  idx_2 = j + (l-1)*nc
-
-                  df(idx_1, idx_2) = &
-                     dlnphi_dn_l(phase, i, j) * dx_l_dlnK(phase, l, j) &
-                     - dlnphi_dn_w(i, j) * dwdlnK(l, j)
-
-                  if (i == j .and. phase == l) then
-                     df(idx_1, idx_2) = df(idx_1, idx_2) + 1
-                  end if
-
-               end do
-            end do
-         end do
-
-         ! wrt betas
-         do j=1,np
-            lb = (j-1)*nc + 1
-            ub = j*nc
-            do i=1,nc
-               df(lb+i-1, np*nc + l) = &
-                  sum(K(j, :) * dlnphi_dn_l(j, i, :)*dwdb(l, :) &
-                  - dlnphi_dn_w(i, :)*dwdb(l, :))
-            end do
-         end do
-         ! disofug wrt P, alpha
-         do i=1,nc
-            lb = (l-1)*nc + i
-            df(lb, nc*np+np+1) = T*(dlnphi_dt_l(l, i) - dlnphi_dt_w(i))
-            df(lb, nc*np+np+2) = sum(&
-               dwda * K(l, :) * dlnphi_dn_l(l, i, :) - dwda*dlnphi_dn_w(i, :) &
-               )
-         end do
-
-         ! Derivatives of the sum of mole fractions
-
-         ! wrt lnK
-         do phase=1,np
-            do j=1,nc
-               lb = nc*np + phase
-               ub = j + (l-1)*nc
-               df(lb, ub) = df(lb, ub) + (dx_l_dlnK(phase, l, j) - dwdlnK(l, j))
-            end do
-         end do
-
-         ! wrt beta, alpha
-         do j=1,np
-            lb = nc*np + j
-            df(lb,np*nc+l) = sum(K(j, :) * dwdb(l, :) - dwdb(l, :))
-         end do
-         df(nc*np+l, nc*np+np+2) = sum(K(l, :) * dwda - dwda)
-
-         ! Derivatives of sum(beta) + beta_w == 1
-         df(nc * np + np + 1, np*nc + l) = 1
-      end do
-
-
-
-      df(nc * np + np + 2, ns) = 1
+      nX = size(X)
+      call tx_residual(model, z0, zi, np, P, beta_w, kinds_x, kind_w, X, F(:nX - 1), dF(:nX - 1, :))
+      F(nX) = X(ns) - S
+      dF(nX, :) = 0
+      dF(nX, ns) = 1
    end subroutine tx_F_NP
 
    subroutine solve_point(&
       model, z0, zi, np, P, beta_w, kinds_x, kind_w, &
-      X, ns, S, dXdS, F, dF, iters, max_iterations)
+      X, ns, S, dXdS, F, dF, iters, max_iterations, converged)
       !! # solve_point
       !! Solve a point in the multiphase envelope.
       !!
       !! # Description
-      !! This subroutine solves a point of the system of equations for a
-      !! multiphase isobaric line. It uses the Newton-Raphson method,.
-      use iso_fortran_env, only: error_unit
-      use yaeos__math, only: solve_system
+      !! Solves [[tx_F_NP]] with the damped Newton method of [[mp_solve_point]].
       class(ArModel), intent(in) :: model
       !! Model to use for the calculations.
       real(pr), intent(in) :: z0(:)
@@ -552,124 +367,42 @@ contains
       real(pr), intent(in out)  :: X(:) !! Vector of variables
       integer, intent(in)  :: ns !! Number of specification
       real(pr), intent(in)  :: S !! Specification value
-      real(pr), intent(in) :: dXdS(size(X)) !! Tangent direction from the preceding continuation point.
+      real(pr), intent(in) :: dXdS(size(X)) !! Tangent from the preceding point (unused).
       real(pr), intent(out) :: F(size(X)) !! Vector of functions valuated
       real(pr), intent(out) :: df(size(X), size(X)) !! Jacobian matrix
+      integer, intent(out) :: iters !! Newton iterations used.
       integer, intent(in) :: max_iterations
       !! Maximum number of iterations to solve the point.
-      integer, intent(out) :: iters
-      !! Number of iterations needed to converge the point.
+      logical, optional, intent(out) :: converged
+      !! True if the residuals are below the tolerance.
 
+      real(pr) :: g(size(X)) !! Specification gradient.
+      real(pr) :: lower(size(X)) !! Lower bounds.
+      real(pr) :: upper(size(X)) !! Upper bounds.
+      logical :: ok !! Convergence flag.
 
-      integer :: ia !! Index of the \(\alpha\) variable in the vector X
-      integer :: iT !! Index of the temperature variable in the vector X
-      integer :: nc !! Number of components in the mixture.
-
-      real(pr) :: X0(size(X))
-      real(pr) :: dX(size(X))
-
-      nc = size(z0)
-      iT = np*nc + np + 1
-      ia = np*nc + np + 2
-
-      X0 = X
-
-      do iters=1,max_iterations
-         call tx_F_NP(&
-            model=model, z0=z0, zi=zi, np=np, P=P, beta_w=beta_w, &
-            kinds_x=kinds_x, kind_w=kind_w, X=X, ns=ns, S=S, F=F, dF=dF)
-
-         if (any(isnan(F))) then
-            X = X - 0.9 * dX
-            cycle
-         end if
-
-         dX = solve_system(dF, -F)
-
-         if (maxval(abs(F)) < 1e-9_pr) exit
-
-         X = X + dX
-      end do
+      g = 0
+      g(ns) = 1
+      lower = -huge(1._pr)
+      upper = huge(1._pr)
+      call composition_range(z0, zi, lower(size(X)), upper(size(X)))
+      call mp_solve_point(&
+         residual, np, g, S, X, max_iterations, [.true., .false.], lower, upper, &
+         F, dF, iters, ok)
+      if (present(converged)) converged = ok
+   contains
+      subroutine residual(Xr, Fr, dFr)
+         !! Residuals of the point.
+         real(pr), intent(in) :: Xr(:) !! Vector of variables.
+         real(pr), intent(out) :: Fr(:) !! Residuals.
+         real(pr), intent(out) :: dFr(:, :) !! Jacobian.
+         call tx_residual(model, z0, zi, np, P, beta_w, kinds_x, kind_w, Xr, Fr, dFr)
+      end subroutine residual
    end subroutine solve_point
-
-   subroutine update_specification(its, nc, np, X, dF, dXdS, ns, dS)
-      !! # update_specification
-      !! Change the specified variable for the next step.
-      !!
-      !! # Description
-      !! Using the information of a converged point and the Jacobian matrix of
-      !! the function. It is possible to determine the sensitivity of the
-      !! variables with respect to the specification. This information is used
-      !! to update the specification for the next point. Choosing the variable
-      !! with the highest sensitivity.
-      !! This can be done by solving the system of equations:
-      !!
-      !! \[
-      !! J \frac{dX}{dS} + \frac{dF}{dS} = 0
-      !! \]
-      !!
-      !! for the \( \frac{dX}{dS} \) vector. The variable with the highest value
-      !! of \( \frac{dX}{dS} \) is chosen as the new specification.
-      !!
-      !! # References
-      !!
-      integer, intent(in) :: its
-      !! Iterations to solve the current point.
-      integer, intent(in) :: nc
-      !! Number of components in the mixture.
-      integer, intent(in) :: np
-      !! Number of main phases.
-      real(pr), intent(in out) :: X(:)
-      !! Vector of variables.
-      real(pr), intent(in out) :: dF(:, :)
-      !! Jacobian matrix.
-      real(pr), intent(in out) :: dXdS(:)
-      !! Sensitivity of the variables wrt the specification.
-      integer, intent(in out) :: ns
-      !! Number of the specified variable.
-      real(pr), intent(in out) :: dS
-      !! Step size of the specification for the next point.
-
-      real(pr) :: dFdS(size(X))
-      !! Sensitivity of the functions wrt the specification.
-
-      integer :: i !! Loop/index variable.
-      integer :: lb !! Lower bound of each phase
-      integer :: ub !! Upper bound of each phase
-
-      dFdS = 0
-      dFdS(size(X)) = -1
-
-      dXdS = solve_system(dF, -dFdS)
-
-      ns = maxloc(abs(dXdS), dim=1)
-
-      ! ========================================================================
-      ! For each phase, check if the mole fractions are too low.
-      ! this can be related to criticality and it is useful to force the
-      ! specification of compositions.
-      ! ------------------------------------------------------------------------
-      do i=1,np
-         lb = (i-1)*nc + 1
-         ub = i*nc
-
-         if (maxval(abs(X(lb:ub))) < 0.3) then
-            ns = lb + maxloc(abs(X(lb:ub)), dim=1) - 1
-            exit
-         end if
-      end do
-      dS = dXdS(ns) * dS
-      dXdS = dXdS/dXdS(ns)
-
-      ! We adapt the step size to the number of iterations, the desired number
-      ! of iterations for each point is around 3.
-      dS = dS * 3._pr/its
-   end subroutine update_specification
 
    subroutine get_values_from_X(X, np, z0, zi, beta_w, x_l, w, betas, T, alpha)
       !! # get_values_from_X
       !! Extract the values of the variables from the vector X.
-      !!
       real(pr), intent(in) :: X(:) !! Vector of variables.
       integer, intent(in) :: np !! Number of main phases.
       real(pr), intent(in) :: z0(:) !! Initial mixture composition.
@@ -682,35 +415,11 @@ contains
       real(pr), intent(out) :: alpha !! \(\alpha\).
 
       real(pr) :: z(size(z0)) !! Feed or overall composition.
-      real(pr) :: K(np, size(z0))
 
-      integer :: nc !! Number of components.
-      integer :: i !! Loop index.
-      integer :: l !! Phase index.
-      integer :: lb !! Lower bound of each phase.
-      integer :: ub !! Upper bound of each phase.
-
-      nc = size(z0)
-
-      ! ========================================================================
-      ! Extract variables from the vector X
-      ! ------------------------------------------------------------------------
-      T = exp(X(np*nc + np + 1))
-      alpha = X(np*nc + np + 2)
-      betas = X(np*nc + 1:np*nc + np)
-
+      alpha = X(size(X))
+      T = exp(X(size(X) - 1))
       call get_z(alpha, z0, zi, z)
-      do l=1,np
-         lb = (l-1)*nc + 1
-         ub = l*nc
-         K(l, :) = exp(X(lb:ub))
-      end do
-
-      w = z/(matmul(betas, K) + beta_w)
-
-      do l=1,np
-         x_l(l, :) = K(l, :) * w
-      end do
+      call mp_phases_from_X(X, np, z, beta_w, x_l, w, betas)
    end subroutine get_values_from_X
 
    subroutine write_envelope_TX_MP(env, unit)
