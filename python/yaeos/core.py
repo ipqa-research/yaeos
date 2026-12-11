@@ -64,6 +64,65 @@ def adjust_root_kind(number_of_phases: int, kinds_x=None, kind_w=None):
     return kinds_x_out, kind_w_out
 
 
+def _phases_at_crossing(env, temperature, pressure):
+    """Main-phase compositions of an envelope at a point of its trace.
+
+    Linear interpolation on the segment of `env` closest to the point, in
+    the scaled coordinates ``T/temperature`` and ``P/pressure``.
+
+    Parameters
+    ----------
+    env : PTEnvelope
+        Envelope that passes through (or near) the point.
+    temperature : float
+        Temperature of the point [K].
+    pressure : float
+        Pressure of the point [bar].
+
+    Returns
+    -------
+    ndarray, shape (n_main_phases, nc)
+        Interpolated main-phase mole fractions.
+    """
+    t = np.asarray(env["T"]) / temperature
+    p = np.asarray(env["P"]) / pressure
+    x = env.main_phases_compositions
+    if len(t) < 2:
+        return x[0]
+    dt, dp = np.diff(t), np.diff(p)
+    length2 = dt**2 + dp**2
+    with np.errstate(invalid="ignore", divide="ignore"):
+        u = ((1 - t[:-1]) * dt + (1 - p[:-1]) * dp) / length2
+    u = np.clip(np.nan_to_num(u), 0, 1)
+    dist2 = (t[:-1] + u * dt - 1) ** 2 + (p[:-1] + u * dp - 1) ** 2
+    i = int(np.argmin(dist2))
+    return (1 - u[i]) * x[i] + u[i] * x[i + 1]
+
+
+def _main_phase_mismatch(x1, x2):
+    """Largest difference between two sets of main phases.
+
+    Each phase of `x1` is matched with the closest phase of `x2` (in the
+    largest mole-fraction difference).
+
+    Parameters
+    ----------
+    x1, x2 : ndarray, shape (n_main_phases, nc)
+        Main-phase mole fractions.
+
+    Returns
+    -------
+    float
+        Largest mole-fraction difference of a matched pair; ``inf`` if the
+        numbers of main phases differ.
+    """
+    if x1.shape != x2.shape:
+        return np.inf
+    return max(
+        min(np.max(np.abs(xa - xb)) for xb in x2) for xa in x1
+    )
+
+
 class GeModel(ABC):
     """Excess Gibbs (Ge) model abstract class."""
 
@@ -4243,13 +4302,15 @@ class ArModel(ABC):
         stop_pressure=2500,
         min_pressure=1e-5,
         min_temperature=200,
+        main_phase_tol=1e-2,
     ) -> list:
         r"""Calculate PT phase envelopes from a DSP.
 
         This method calculates the phase envelopes that start at the
         intersection of two PT envelopes, `env1` and `env2`. Both lines must
-        share their main phases (a double saturation point, DSP); this is
-        not checked.
+        share their main phases there (a double saturation point, DSP). A
+        crossing where they do not (the lines only cross in the PT plane) is
+        skipped with a warning.
 
         Two lines with one more phase start at each DSP (both with the new
         reference phase incipient, beta = 0):
@@ -4278,6 +4339,13 @@ class ArModel(ABC):
         min_temperature : float, optional
             Stop at temperatures below min_temperature [K] (while both
             temperature and pressure decrease), by default 200
+        main_phase_tol : float or None, optional
+            Largest mole-fraction difference between the main phases of the
+            two envelopes at a crossing (interpolated along each line) for
+            it to count as a DSP, by default 1e-2. At a DSP of oil B71
+            (PR78 + QMR) they differ by ~3e-4; at a crossing of two
+            three-phase lines with different main phases, by 0.03-0.05.
+            ``None`` disables the check.
 
         Returns
         -------
@@ -4310,6 +4378,20 @@ class ArModel(ABC):
             return dsps, locs_1, locs_2
 
         for t, p in zip(temperatures, pressures):
+            if main_phase_tol is not None:
+                mismatch = _main_phase_mismatch(
+                    _phases_at_crossing(env1, t, p),
+                    _phases_at_crossing(env2, t, p),
+                )
+                if mismatch > main_phase_tol:
+                    warn(
+                        f"The envelopes cross at T = {t:.2f} K, "
+                        f"P = {p:.2f} bar, but their main phases differ "
+                        f"(by {mismatch:.3g} in mole fraction): not a DSP, "
+                        "skipped."
+                    )
+                    continue
+
             env1_loc = np.argmin(np.abs(env1["T"] - t) + np.abs(env1["P"] - p))
             env2_loc = np.argmin(np.abs(env2["T"] - t) + np.abs(env2["P"] - p))
 

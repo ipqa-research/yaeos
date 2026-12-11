@@ -146,7 +146,11 @@ program test_phase_diagram_oil_b71
    call assert(minval(b3%points%T) < 201, "B3: goes down to ~200 K")
 
    ! ===========================================================================
-   ! Four-phase lines from the DSPs between B3 and the low-pressure DSP line
+   ! Four-phase lines from the crossings of B3 and the low-pressure DSP line.
+   ! Only the crossing at ~259.4 K is a DSP (main phases agree within ~1e-6);
+   ! at ~258.7 K they differ by ~0.06 in mole fraction (Python
+   ! `phase_envelope_pt_from_dsp` skips it). Lines are started from both to
+   ! exercise the driver.
    ! ---------------------------------------------------------------------------
    call line_crossings(b3, dsp_lp, ts, ps)
    call assert(size(ts) == 2, "DSP(B3, DSP 2): two crossings")
