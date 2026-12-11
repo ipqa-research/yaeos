@@ -4513,12 +4513,23 @@ class ArModel(ABC):
             - betas: main phases molar fractions
             - T: temperatures [K]
             - P: pressures [bar]
-            - w_more_stable: reference phase that is more stable than the
-              incipient phase
+            - w_more_stable: composition of the new phase at the first
+              unstable state: the minimum of the tangent-plane distance
+              :math:`tm` of the reference phase reached from the most
+              unstable row of `ws_stability` (not the row itself).
             - found_unstability: boolean indicating if an unstable point was
-              found.
+              found, that is a minimized :math:`tm` below -1e-3.
             - kinds_x: kinds of the main phases (as given)
             - kind_w: kind of the reference phase (as given)
+
+        Notes
+        -----
+        The line ends when a new phase appears (`found_unstability`), when a
+        phase fraction becomes negative, or when a point does not converge
+        even with a negligible step. In the first two cases the last step is
+        bisected first, so the last point lies within 1e-6 in
+        :math:`\ln T` and :math:`\ln P` of that event. A point that fails
+        to converge in the middle of the line is retried with half the step.
         """
         x_l0 = np.asarray(x_l0, order="F")
         ws_stability = np.asarray(ws_stability, order="F")

@@ -8,6 +8,14 @@ module yaeos__equilibria_boundaries_generalized_isopleths
    !! temperature, or another selected specification. The result stores
    !! converged `MPEquilibriumState` points and stability metadata.
    !!
+   !! The line ends when the reference phase becomes unstable (the tangent
+   !! plane distance minimized from one of the trial compositions is below
+   !! -1e-3), when a phase fraction becomes negative, or when a point does
+   !! not converge even with a negligible step. For the first two the last
+   !! step is bisected, so the last point lies within 1e-6 in \(\ln T\) and
+   !! \(\ln P\) of the event. A point that fails to converge in the middle
+   !! of the line is retried with half the step.
+   !!
    !! # Examples
    !! ```fortran
    !! line = create_generalized_isoz_line(model, nc, np, nstab, kinds_x, kind_w, &
@@ -36,8 +44,17 @@ module yaeos__equilibria_boundaries_generalized_isopleths
       !! temperature, and phase compositions.
       type(MPEquilibriumState), allocatable :: points(:) !! Converged multiphase states along the line.
       logical :: did_stability = .false. !! Reserved flag; currently never set by [[create_generalized_isoz_line]].
-      logical :: found_unstability = .false. !! `.true.` if a trial composition gave \(tm < -0.01\), which stops the line.
-      real(pr), allocatable :: w_more_stable(:) !! Trial composition with the lowest \(tm\); allocated only when `found_unstability`.
+      logical :: found_unstability = .false.
+      !! `.true.` if the \(tm\) of the reference phase, minimized from one
+      !! of the trial compositions, fell below \(-10^{-3}\), which stops the
+      !! line. The step into the unstable region is bisected first, so the
+      !! last stored point lies within \(10^{-6}\) in \(\ln T\) and
+      !! \(\ln P\) of the first unstable state found. The unstable state
+      !! itself is not stored.
+      real(pr), allocatable :: w_more_stable(:)
+      !! Composition of the lowest \(tm\) minimum at the first unstable
+      !! state (reached from the rows of `ws_stab`); allocated only when
+      !! `found_unstability`.
    end type GeneralizedIsoZLine
 
    real(pr), parameter :: minT = 100
@@ -82,6 +99,8 @@ contains
       integer, optional, intent(in) :: max_points !! Maximum number of points to continue.
 
       real(pr) :: tms(nstab)
+      real(pr) :: ws_min(nstab, nc)
+      !! Compositions of the tm minima found from each trial composition.
 
       integer :: ns
       integer :: ns1
@@ -111,6 +130,52 @@ contains
 
       logical :: found_unstability
 
+      real(pr) :: X_saved(nc*np + np + 3)
+      !! Last saved point, start of the current step.
+      real(pr) :: dX_step(nc*np + np + 3)
+      !! Step from `X_saved` to the point being solved.
+      integer :: ns_step
+      !! Specified variable of the point being solved.
+      real(pr) :: dS_step
+      !! Step size `dS` before the point being solved.
+      real(pr) :: step_cap
+      !! Largest step allowed after a bisection; grows by `cap_growth` at
+      !! each saved point.
+      real(pr), parameter :: cap_growth = 2._pr
+      logical :: have_saved
+      logical :: converged
+
+      integer, parameter :: event_none = 0
+      integer, parameter :: event_unstable = 1
+      !! A trial phase has a minimized \(tm\) below `tm_unstable`.
+      integer, parameter :: event_phase_vanished = 2
+      !! A phase fraction became negative.
+      integer, parameter :: event_not_converged = 3
+      integer :: event !! What happened at the point just solved.
+      integer :: end_event !! Event that ends the line.
+      real(pr) :: w_event(nc) !! Most unstable trial phase found at the point.
+      real(pr) :: w_end(nc) !! Same, at the event that ends the line.
+
+      logical :: locating !! Bisecting the last step to locate the event.
+      logical :: have_lo !! A good state was found inside the last step.
+      real(pr) :: f_lo !! Largest step fraction with a good state.
+      real(pr) :: f_hi !! Smallest step fraction with an event.
+      real(pr) :: f_mid !! Step fraction being solved.
+      type(MPEquilibriumState) :: point_lo !! Good state at `f_lo`.
+
+      integer, parameter :: point_max_iters = 100
+      !! Newton iterations allowed per point (steps are damped to 0.05).
+      real(pr), parameter :: tm_unstable = -1e-3_pr
+      !! A minimized \(tm\) below this value makes the line unstable. Stable
+      !! states give minima of 0 (the reference or a main phase) up to
+      !! round-off (~1e-10). Near a phase boundary \(tm\) changes by
+      !! 1e-3 to 1e-2 per K (Fluid E of the multiphase paper), so a line
+      !! started within `onset_tol` of a boundary is not flagged.
+      real(pr), parameter :: onset_tol = 1e-6_pr
+      !! Bisect the last step while it changes \(\ln T\) or \(\ln P\) by
+      !! more than this, so the line ends this close to the onset of
+      !! the instability.
+
       ns = ns0
       S = S0
       dS = dS0
@@ -130,43 +195,98 @@ contains
       allocate(create_generalized_isoz_line%points(0))
 
       iters = 0
+      have_saved = .false.
+      locating = .false.
+      end_event = event_none
+      step_cap = huge(1._pr)
       line_tracing: do while(iters < max_iters .and. .not. found_unstability)
          i_point = i_point + 1
+         ns_step = ns
+         dS_step = dS
 
          call solve_generalized_point(model, z, np, kinds_x, kind_w, &
-            X, spec_variable, spec_variable_value, ns, S, max_iters, F, dF, &
-            iters)
+            X, spec_variable, spec_variable_value, ns, S, point_max_iters, &
+            F, dF, iters)
 
-         if (iters > max_iters .or. any(isnan(F))) exit
+         converged = .not. (iters > point_max_iters .or. any(isnan(F)))
 
-         dXdS = solve_system(dF, -dFdS)
-         ns = maxloc(abs(dXdS), dim=1)
+         event = event_none
+         if (converged) then
+            dXdS = solve_system(dF, -dFdS)
+            ns = maxloc(abs(dXdS), dim=1)
 
-         dS = dXdS(ns) * dS * 5./iters
+            dS = dXdS(ns) * dS * 5./iters
 
-         ! dS = sign(max(0.01, abs(dS)), dS)
-         dXdS = dXdS/dXdS(ns)
+            ! dS = sign(max(0.01, abs(dS)), dS)
+            dXdS = dXdS/dXdS(ns)
 
-         point = MPEquilibriumState_from_X(nc, np, z, kinds_x, kind_w, X)
+            point = MPEquilibriumState_from_X(nc, np, z, kinds_x, kind_w, X)
 
-         do i=1,nstab
-            tms(i) = tm(model, point%w, ws_stab(i, :), point%P, point%T)
-         end do
+            ! tm minimized from each trial composition: the tm of the trial
+            ! composition itself can stay positive well inside the unstable
+            ! region, which ends the line late (or, after a long step,
+            ! early).
+            do i=1,nstab
+               tms(i) = min_tm_from(model, point%w, ws_stab(i, :), &
+                  point%P, point%T, ws_min(i, :))
+            end do
+
+            if (any(tms < tm_unstable)) then
+               event = event_unstable
+               w_event = ws_min(minloc(tms, dim=1), :)
+            else if (any(point%betas < -1e-20)) then
+               event = event_phase_vanished
+            end if
+         else
+            event = event_not_converged
+         end if
 
          ! ==============================================================
-         ! Exit conditions
+         ! Locate the end of the line: bisection of the last step between
+         ! the last saved point (fraction 0) and the first state where a
+         ! phase appeared or vanished (fraction 1). Trial states are not
+         ! saved; only the last good one, next to the event, is.
          ! --------------------------------------------------------------
-         if (any(tms < -0.01)) then
-            i = minloc(tms, dim=1)
-            create_generalized_isoz_line%w_more_stable = ws_stab(i,:)
-            found_unstability = .true.
-            create_generalized_isoz_line%found_unstability = found_unstability
-            exit line_tracing
+         if (locating) then
+            if (event == event_none) then
+               f_lo = f_mid
+               point_lo = point
+               have_lo = .true.
+            else
+               f_hi = f_mid
+               if (event /= event_not_converged) then
+                  end_event = event
+                  if (event == event_unstable) w_end = w_event
+               end if
+            end if
+            if (located()) exit line_tracing
+            call try_fraction((f_lo + f_hi)/2)
+            cycle line_tracing
          end if
 
-         if (any(point%betas < -1e-20) .or. point%T < minT) then
+         select case(event)
+          case(event_not_converged)
+            ! Retry with half the step from the last saved point and go on;
+            ! end the line when the step is already negligible.
+            if (bisect_step()) cycle line_tracing
             exit line_tracing
-         end if
+          case(event_unstable, event_phase_vanished)
+            end_event = event
+            if (event == event_unstable) w_end = w_event
+            if (.not. have_saved) then
+               call finish()
+               exit line_tracing
+            end if
+            locating = .true.
+            f_lo = 0
+            f_hi = 1
+            have_lo = .false.
+            if (located()) exit line_tracing
+            call try_fraction(0.5_pr)
+            cycle line_tracing
+         end select
+
+         if (point%T < minT) exit line_tracing
 
          if (present(max_points)) then
             if (i_point > max_points) exit line_tracing
@@ -178,6 +298,11 @@ contains
          create_generalized_isoz_line%points = [&
             create_generalized_isoz_line%points, point &
             ]
+         X_saved = X
+         have_saved = .true.
+         ! Let the step grow back after a bisection that did not end the line
+         ! (a point that failed to converge in the middle of the line).
+         if (step_cap < huge(1._pr)/cap_growth) step_cap = cap_growth*step_cap
 
          dX = dXdS * dS
 
@@ -197,10 +322,67 @@ contains
          !    dX = dX*2
          ! end do
 
+         do while(maxval(abs(dX)) > step_cap)
+            dX = dX/2
+         end do
+
+         dX_step = dX
          X = X + dX
          S = X(ns)
       end do line_tracing
 
+   contains
+
+      subroutine try_fraction(f)
+         !! Solve next the state at the fraction `f` of the last step.
+         real(pr), intent(in) :: f
+         f_mid = f
+         X = X_saved + f_mid*dX_step
+         ns = ns_step
+         dS = dS_step
+         S = X(ns)
+         i_point = i_point - 1
+      end subroutine try_fraction
+
+      logical function located()
+         !! `.true.` (and the line is finished) when the bracket of the
+         !! event changes \(\ln T\) and \(\ln P\) by at most `onset_tol`.
+         located = (f_hi - f_lo)*max(abs(dX_step(iT)), abs(dX_step(iP))) &
+            <= onset_tol
+         if (.not. located) return
+         if (have_lo) then
+            create_generalized_isoz_line%points = [&
+               create_generalized_isoz_line%points, point_lo]
+         end if
+         call finish()
+      end function located
+
+      subroutine finish()
+         !! Record why the line ended.
+         if (end_event == event_unstable) then
+            found_unstability = .true.
+            create_generalized_isoz_line%found_unstability = .true.
+            create_generalized_isoz_line%w_more_stable = w_end
+         end if
+      end subroutine finish
+
+      logical function bisect_step()
+         !! Go back to the last saved point and retry half of the last step.
+         !! `.false.` (nothing changed) when there is no saved point or the
+         !! step already changes \(\ln T\) and \(\ln P\) by less than
+         !! `onset_tol`.
+         bisect_step = .false.
+         if (.not. have_saved) return
+         if (max(abs(dX_step(iT)), abs(dX_step(iP))) <= onset_tol) return
+         dX_step = dX_step/2
+         step_cap = maxval(abs(dX_step))
+         X = X_saved + dX_step
+         ns = ns_step
+         dS = dS_step
+         S = X(ns)
+         i_point = i_point - 1
+         bisect_step = .true.
+      end function bisect_step
    end function create_generalized_isoz_line
 
    subroutine pt_F_NP(model, z, np, kinds_x, kind_w, X, ns1, S1, ns2, S2, F, dF)
@@ -441,6 +623,66 @@ contains
       df(nc * np + np + 2, ns1) = 1
       df(nc * np + np + 3, ns2) = 1
    end subroutine pt_F_NP
+
+   real(pr) function min_tm_from(model, z, w0, P, T, w)
+      !! # min_tm_from
+      !! Local minimum of the modified tangent-plane distance \(tm\) of
+      !! the phase `z`, reached from the trial composition `w0`.
+      !!
+      !! # Description
+      !! Successive substitution on the trial-phase mole numbers,
+      !! \(\ln W_i^{k+1} = d_i - \ln\phi_i(W^k)\), which decreases \(tm\)
+      !! at every iteration (Michelsen and Mollerup, 2004, ch. 10). It stops
+      !! when \(\ln W\) changes by less than `ss_tol` or after
+      !! `ss_max_iters` iterations. The result is never above the \(tm\) of
+      !! `w0`. Stationary points with \(tm = 0\) include `z` itself.
+      !!
+      !! # References
+      !! 1. M. L. Michelsen, J. M. Mollerup. Thermodynamic Models:
+      !! Fundamentals and Computational Aspects, 2nd ed. Tie-Line
+      !! Publications (2007).
+      class(ArModel), intent(in) :: model !! Thermodynamic model.
+      real(pr), intent(in) :: z(:) !! Composition of the tested phase.
+      real(pr), intent(in) :: w0(:) !! Initial trial composition.
+      real(pr), intent(in) :: P !! Pressure [bar].
+      real(pr), intent(in) :: T !! Temperature [K].
+      real(pr), intent(out) :: w(:) !! Composition at the minimum found.
+
+      integer, parameter :: ss_max_iters = 100 !! Iteration limit.
+      real(pr), parameter :: ss_tol = 1e-8_pr !! Tolerance on \(\ln W\).
+      real(pr), parameter :: lnW_min = -700._pr
+      !! Lower bound of \(\ln W_i\), avoids underflow to zero.
+
+      real(pr) :: d(size(z))
+      real(pr) :: lnphi(size(z))
+      real(pr) :: lnW(size(z))
+      real(pr) :: lnW_new(size(z))
+      real(pr) :: V
+      integer :: it
+
+      call model%lnphi_pt(z, P=P, T=T, V=V, root_type="stable", lnPhi=lnphi)
+      d = log(z) + lnphi
+
+      lnW = log(max(w0, exp(lnW_min)))
+      min_tm_from = tm(model, z, exp(lnW), P, T, d=d)
+      w = w0
+      do it=1,ss_max_iters
+         call model%lnphi_pt(&
+            exp(lnW), P=P, T=T, V=V, root_type="stable", lnPhi=lnphi)
+         lnW_new = max(d - lnphi, lnW_min)
+         if (any(isnan(lnW_new))) exit
+         if (maxval(abs(lnW_new - lnW)) < ss_tol) then
+            lnW = lnW_new
+            exit
+         end if
+         lnW = lnW_new
+      end do
+
+      if (tm(model, z, exp(lnW), P, T, d=d) < min_tm_from) then
+         min_tm_from = tm(model, z, exp(lnW), P, T, d=d)
+         w = exp(lnW)/sum(exp(lnW))
+      end if
+   end function min_tm_from
 
    subroutine solve_generalized_point( &
       model, z, np, kinds_x, kind_w, X, ns1, S1, ns2, S2, max_iters, F, dF, &
