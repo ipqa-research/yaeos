@@ -37,7 +37,7 @@ module yaeos_c
    ! Multifluid equations
    public :: multifluid_gerg2008
    ! SAFT equations
-   public :: pcsaft, pcsaft_set_kij
+   public :: pcsaft, pcsaft_associating, pcsaft_set_kij
 
    ! Volume Translations
    public :: constant_volume_translation, linear_volume_translation
@@ -825,6 +825,26 @@ contains
       call extend_ar_models_list(id)
    end subroutine pcsaft
 
+   subroutine pcsaft_associating(id, m, sigma, epsilon_k, kij, sites_a, sites_b, &
+      epsilon_assoc, kappa_assoc, fixed_point_iterations, newton_iterations)
+      use yaeos, only: init_pcsaft
+      integer(c_int), intent(out) :: id
+      real(c_double), intent(in) :: m(:)
+      real(c_double), intent(in) :: sigma(size(m))
+      real(c_double), intent(in) :: epsilon_k(size(m))
+      real(c_double), intent(in) :: kij(size(m), size(m))
+      integer(c_int), intent(in) :: sites_a(size(m))
+      integer(c_int), intent(in) :: sites_b(size(m))
+      real(c_double), intent(in) :: epsilon_assoc(size(m))
+      real(c_double), intent(in) :: kappa_assoc(size(m))
+      integer(c_int), intent(in) :: fixed_point_iterations
+      integer(c_int), intent(in) :: newton_iterations
+
+      ar_model = init_pcsaft(m, sigma, epsilon_k, kij, sites_a, sites_b, &
+         epsilon_assoc, kappa_assoc, fixed_point_iterations, newton_iterations)
+      call extend_ar_models_list(id)
+   end subroutine pcsaft_associating
+
    subroutine pcsaft_set_kij(ar_id, i, j, kij)
       use yaeos, only: pcsaft
       integer(c_int), intent(in) :: ar_id
@@ -835,8 +855,7 @@ contains
       associate (ar_model => ar_models(ar_id)%model)
          select type(ar_model)
           class is (PCSAFT)
-            ar_model%kij(i, j) = kij
-            ar_model%kij(j, i) = kij
+            call ar_model%set_kij(i, j, kij)
          end select
       end associate
    end subroutine pcsaft_set_kij

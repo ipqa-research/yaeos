@@ -186,7 +186,7 @@ references:
 - `src/models/residual_helmholtz/cubic/` for cubic equations of state.
 - `src/models/residual_helmholtz/multifluid/gerg2008.f90` for a multifluid
   model with hyperdual automatic differentiation.
-- `src/models/residual_helmholtz/saft/pc_saft.f90` for a Tapenade-generated
+- `src/models/residual_helmholtz/saft/pc_saft_dispersion.f90` for a Tapenade-generated
   model.
 - `src/models/excess_gibbs/` for activity-coefficient models.
 

@@ -175,12 +175,19 @@ model = yaeos.PCSAFT(
     epsilon_k=[189.68460534, 311.87818938, 253.406],
 )
 models_list.append(model)
-model_names.append("PC-SAFT with no mixrule")
+model_names.append("PC-SAFT without association")
 
 model = yaeos.PCSAFT(
     m=[5.76251925, 3.0322045, 2.77409],
     sigma=[2.29910178, 2.00975607, 3.2557],
     epsilon_k=[189.68460534, 311.87818938, 253.406],
+    # The first two components can bond to each other in the mixture.
+    sites_a=[1, 0, 0],
+    sites_b=[0, 1, 0],
+    epsilon_assoc=[800.0, 900.0, 0.0],
+    kappa_assoc=[0.03, 0.02, 0.0],
+    fixed_point_iterations=5,
+    newton_iterations=20,
     kij=np.array(
         [
             [0.0, -0.00500098, 0.002],
@@ -190,7 +197,7 @@ model = yaeos.PCSAFT(
     ),
 )
 models_list.append(model)
-model_names.append("PC-SAFT with kij")
+model_names.append("PC-SAFT with association and kij")
 
 
 # ! ===========================================================================
@@ -544,9 +551,6 @@ def parse_mat(lines):
 
 @pytest.mark.parametrize("ar_model, name", list(zip(models_list, model_names)))
 def test_ar_same_as_fortran(ar_model: ArModel, name: str):
-    # if name != "PC-SAFT with no mixrule":
-    #     pytest.skip()
-
     # Build code
     fortran_code = ""
 

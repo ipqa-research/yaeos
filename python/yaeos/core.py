@@ -4855,4 +4855,5 @@ class ArModel(ABC):
 
     def __del__(self) -> None:
         """Delete the model from the available models list (Fortran side)."""
-        yaeos_c.make_available_ar_models_list(self.id)
+        if hasattr(self, "id"):
+            yaeos_c.make_available_ar_models_list(self.id)

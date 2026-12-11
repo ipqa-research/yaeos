@@ -15,10 +15,11 @@ than treating a molecule as one object with a single covolume, PC-SAFT represent
 it as connected segments. Crowding resists compression, connectivity changes
 the reference fluid, and dispersion attractions lower the free energy.
 
-The name includes “associating”, but **this implementation has no association
-term**. It is not a general-purpose water/alcohol model, nor does it add a
-separate polar contribution. A parameter set fitted for another PC-SAFT variant
-may rely on terms absent here.
+For A-B association, supply all four optional vectors in component order:
+`sites_a` and `sites_b` count equivalent sites per molecule,
+`epsilon_assoc` is the association energy divided by Boltzmann's constant [K],
+and `kappa_assoc` is the dimensionless association volume. Omitting all four
+skips the association calculation.
 
 The following is a constructor **snippet**, with parameter arrays defined below:
 
@@ -40,7 +41,7 @@ mole amount and \(R\) the gas constant. Superscripts `hc`, `hs`, and `disp`
 mean hard chain, hard sphere, and dispersion, respectively. Then
 
 $$
-   a^r = a^{\mathrm{hc}} + a^{\mathrm{disp}}
+   a^r = a^{\mathrm{hc}} + a^{\mathrm{disp}} + a^{\mathrm{assoc}}
 $$
 
 ## Hard-chain contribution
@@ -154,12 +155,51 @@ the temperature-dependent \(d_i\). Dispersion uses \(\sigma_{ij}\), while
 the packing and contact terms use \(d_i\); these are different quantities in
 this implementation.
 
+## Association contribution
+
+For hydrogen bonding, the donor supplies the hydrogen and the acceptor supplies
+a lone pair. Published PC-SAFT parameter sets use both letter conventions.
+For example, a PC-SAFT treatment of hydroxyl end groups labels the donor A and
+the acceptor B. A PC-SAFT parameter study of ionic liquids assigns acceptors
+to A and donors to B. Use the convention of the parameter source consistently
+across the mixture. [Hydroxyl end groups](https://doi.org/10.1021/acs.iecr.9b00273),
+[ionic-liquid parameter assignment](https://doi.org/10.1021/acs.jced.6c00027).
+
+In yaeos, `sites_a(i)` and `sites_b(i)` count equivalent sites of each type
+on one molecule of component \(i\). Only A–B pairs bond. Interchanging the two
+arrays for the entire mixture preserves every allowed pair. For example, an
+acceptor-only component with one effective site has counts
+\((0,1)\) in the A-donor convention and \((1,0)\) in the A-acceptor convention.
+
+Let \(N_{iS}\) be the site count and \(X_{iS}\) the fraction of sites of type
+\(S\) on component \(i\) that remain unbonded. The association contribution in
+the same reduced units as the hard-chain and dispersion terms is
+
+$$
+a^{\mathrm{assoc}} =
+\sum_i x_i \sum_{S\in\{A,B\}} N_{iS}
+\left(\ln X_{iS} - \frac{X_{iS}}{2} + \frac{1}{2}\right).
+$$
+
+The mass-action equations couple each A fraction to the available B sites
+and conversely. For \(\rho_N\) in Å⁻³ and association strength
+\(\Delta_{ij}\) in Å³, the A equation is
+
+$$
+X_{iA}^{-1} = 1 + \rho_N \sum_j x_j N_{jB} X_{jB} \Delta_{ij}.
+$$
+
+The B equation follows by exchanging A and B. The strength depends on the
+hard-sphere contact value, the association energy (`epsilon_assoc` in K)
+and association volume (`kappa_assoc`, dimensionless).
+[Gross and Sadowski (2002)](https://doi.org/10.1021/ie010954d).
+
 ## Units
 
-The internal number density \(\rho_N\) is in molecules per Å³, and the parameters are
-\(m\) (segments per molecule), \(\sigma\) (segment diameter in Angstrom),
-and \(\epsilon/k\) (segment energy in K). The binary interaction matrix
-\(k_{ij}\) is dimensionless.
+The internal number density \(\rho_N\) is in molecules per Å³, and the
+parameters are \(m\) (segments per molecule), \(\sigma\) (segment diameter in
+Angstrom), and \(\epsilon/k\) (segment energy in K). The binary interaction
+matrix \(k_{ij}\) is dimensionless.
 
 The model parameters are:
 
@@ -313,21 +353,10 @@ continuing from the previous converged point can be more reliable.
 
 # Implementation details
 
-`PcSaft` extends `ArModelTapenade`. The residual Helmholtz energy and its
-derivatives are generated with Tapenade, so the model provides the full set of
-first and second derivatives required by the phase-equilibrium routines.
-
-The model implements:
-
-- `ar`, `ar_d`, `ar_b`, `ar_d_b`, and `ar_d_d` for the Tapenade interface.
-- A specialized `volume` solver based on Michelsen's method.
-- `get_v0`, which returns the total segment volume. This is the physical lower
-   scale used to initialize the liquid root, not a universal stable-liquid bound.
-
-The PC-SAFT contribution contains the hard-sphere, chain, and dispersion terms
-of the Gross-Sadowski formulation. The current implementation does not include
-the association term, so it should not be used for associating fluids such as
-water or alcohols without an additional model.
+`PcSaft` extends `ArModel`. It sums the requested Helmholtz derivatives
+from the hard-chain and dispersion term (Tapenade) and the optional
+association term. The volume solver and the pure-component critical and
+saturation calculations use the combined model.
 
 # Notes and recommendations
 
@@ -338,8 +367,6 @@ water or alcohols without an additional model.
 - The initialization calculates critical constants numerically. If a component
   does not have a stable critical point under PC-SAFT, `init_pcsaft` will not
   produce reliable acentric factors.
-- For associating fluids, the association contribution is not implemented in
-  this version.
 - The model is significantly more expensive than a cubic equation of state.
   For phase-envelope calculations, provide good initial guesses to the
    saturation and flash routines.
