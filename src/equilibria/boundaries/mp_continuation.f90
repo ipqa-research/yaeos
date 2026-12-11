@@ -55,7 +55,7 @@ module yaeos__equilibria_boundaries_mp_continuation
    use yaeos__equilibria_boundaries_status, only: &
       envelope_running, envelope_critical, envelope_composition_limit, &
       envelope_max_points, envelope_not_converged, envelope_step_rejected, &
-      envelope_stalled, envelope_user_stop
+      envelope_stalled, envelope_user_stop, envelope_discontinuity
    implicit none
 
    private
@@ -636,7 +636,7 @@ contains
    subroutine mp_trace(&
       nc, np, X, ns0, dS0, log_vars, residual, save_point, check_point, &
       on_critical, max_points, max_iterations, status, lower, upper, &
-      stop_conditions, reseed, allow_jumps, keep_end_point &
+      stop_conditions, reseed, detect_discontinuities, keep_end_point &
       )
       !! # mp_trace
       !! Trace a multiphase phase boundary by continuation.
@@ -694,18 +694,17 @@ contains
       !! is shortened to end exactly at the bound, and the line ends there
       !! (`envelope_composition_limit`).
       !!
-      !! **Discontinuities.** With `allow_jumps`, a line that would end
-      !! because no step is accepted continues instead from the last corrected
-      !! point (of this step or the previous one) that was rejected only for
-      !! landing far from its prediction (converged, changing some variable
-      !! by at least 0.1, not trivial, no phase swap), or else from the shortest rejected step corrected with up to
-      !! 200 Newton iterations. With `"stable"` root kinds
-      !! the residuals are discontinuous where the stable root of a phase
-      !! switches; the steps then shrink towards the switch and the line
-      !! continues on the other side of it. Jumps are not taken near a
-      !! critical point: there the corrector may converge to a distant part
-      !! of the same line (e.g. back past a fold), and the line would retrace
-      !! itself instead of crossing the critical point.
+      !! **Discontinuities.** With `"stable"` root kinds the residuals are
+      !! discontinuous where the stable root of a phase switches; the steps
+      !! then shrink towards the switch. With `detect_discontinuities`, a
+      !! line that would end because no step is accepted ends with
+      !! `envelope_discontinuity` (instead of `envelope_stalled`) when a
+      !! corrected point (of this step or the previous one, or the shortest
+      !! rejected step corrected with up to 200 Newton iterations) was
+      !! rejected only for landing far from its prediction (converged,
+      !! changing some variable by at least 0.1, not trivial, no phase swap).
+      !! The line is not continued from that point: on oil B71 it lies on
+      !! another three-phase line. Not checked near a critical point.
       procedure(mp_residual) :: residual !! Residuals without the specification.
       integer, intent(in) :: nc !! Number of components.
       integer, intent(in) :: np !! Number of main phases.
@@ -726,9 +725,9 @@ contains
       procedure(mp_reseed), optional :: reseed
       !! Alternative initial guess, tried once if the first point does not
       !! converge or converges to the trivial solution.
-      logical, optional, intent(in) :: allow_jumps
-      !! Continue across discontinuities of the residuals (see above),
-      !! defaults to false.
+      logical, optional, intent(in) :: detect_discontinuities
+      !! Report lines that end at a discontinuity of the residuals with
+      !! `envelope_discontinuity` (see above), defaults to false.
       logical, optional, intent(in) :: keep_end_point
       !! Keep the point that meets an end condition of `check_point` (e.g.
       !! the first one above the maximum pressure) as the last point of the
@@ -743,7 +742,7 @@ contains
       real(pr) :: dS_min
       !! Smallest step: \(10^{-6}\), or \(10^{-3}\) times the first step if
       !! that is smaller. Below it the line is stalled (or, with
-      !! `allow_jumps`, tries to continue across a discontinuity).
+      !! `detect_discontinuities`, ends at a discontinuity).
       real(pr), parameter :: crossing_lnK = 0.1_pr
       !! Largest \(\max|\ln K|\) at both sides of a critical crossing.
       real(pr), parameter :: secant_lnK = 0.05_pr
@@ -782,10 +781,6 @@ contains
       real(pr) :: S_s !! Copy for the user stop function.
       real(pr) :: dS_s !! Copy for the user stop function.
       real(pr) :: bound !! Bound targeted by the current step.
-      real(pr) :: X_jump(size(X)) !! Last point rejected only for its distance to the prediction.
-      real(pr) :: dF_jump(size(X), size(X)) !! Jacobian at `X_jump`.
-      real(pr) :: S_jump !! Specified value of `X_jump`.
-      real(pr) :: dS_jump !! Step that led to `X_jump`.
 
       integer :: ns !! Specified variable (`-l` near critical).
       integer :: ns_std !! Standard specified variable.
@@ -804,9 +799,7 @@ contains
       integer :: l_entry !! Near-critical phase at the last point.
       integer :: i_entry !! Component with the largest \(\ln K\) at the last point.
       integer :: j_entry !! Component with the smallest \(\ln K\) at the last point.
-      integer :: ns_jump !! Specified variable of `X_jump`.
-      integer :: its_jump !! Newton iterations of `X_jump`.
-      integer :: point_jump !! Point being traced when `X_jump` was found.
+      integer :: point_jump !! Point being traced when `has_jump` was set.
 
       logical :: converged !! The corrector converged.
       logical :: accepted !! The corrected point was accepted.
@@ -817,7 +810,9 @@ contains
       logical :: end_line !! The critical point ends the line.
       logical :: pair_set !! The near-critical pair of components is fixed.
       logical :: jumps !! Continue across discontinuities.
-      logical :: has_jump !! `X_jump` holds a candidate.
+      logical :: has_jump
+      !! A step was rejected only for landing far from its prediction (a
+      !! solution past a discontinuity).
       logical :: keep_end !! Keep the point that ends the line.
       logical :: respecified !! The specification was changed after a rejection at this point.
 
@@ -834,7 +829,7 @@ contains
       iters_max = max_iterations
       dS_min = min(1e-6_pr, 1e-3_pr*abs(dS0))
       jumps = .false.
-      if (present(allow_jumps)) jumps = allow_jumps
+      if (present(detect_discontinuities)) jumps = detect_discontinuities
       has_jump = .false.
       keep_end = .false.
       if (present(keep_end_point)) keep_end = keep_end_point
@@ -937,12 +932,6 @@ contains
             if (jumps .and. converged .and. .not. in_region) then
                if (jump_candidate(X_last, X)) then
                   has_jump = .true.
-                  X_jump = X
-                  dF_jump = dF
-                  S_jump = S
-                  dS_jump = dS
-                  ns_jump = ns
-                  its_jump = its
                   point_jump = point
                end if
             end if
@@ -996,26 +985,16 @@ contains
             if (converged) then
                if (jump_candidate(X_last, X)) then
                   has_jump = .true.
-                  X_jump = X
-                  dF_jump = dF
-                  S_jump = S
-                  dS_jump = 2*dS
-                  ns_jump = ns
-                  its_jump = its
                end if
             end if
          end if
          if (.not. accepted .and. has_jump) then
-            ! Continue on the other side of a discontinuity.
-            accepted = .true.
-            has_jump = .false.
-            crossed = 0
-            X = X_jump
-            dF = dF_jump
-            S = S_jump
-            ns = ns_jump
-            its = its_jump
-            dS = sign(max(abs(dS_jump), 1e-2_pr), dS_jump)
+            ! A converged solution exists only on the other side of a
+            ! discontinuity: it belongs to another line. End this one at the
+            ! last accepted point.
+            X = X_last
+            status = envelope_discontinuity
+            exit
          end if
 
          if (.not. accepted) then

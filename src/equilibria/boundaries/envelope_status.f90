@@ -35,6 +35,7 @@ module yaeos__equilibria_boundaries_status
    public :: envelope_min_pressure
    public :: envelope_min_temperature
    public :: envelope_phase_fraction_limit
+   public :: envelope_discontinuity
    public :: envelope_status_name
 
    enum, bind(c)
@@ -65,6 +66,11 @@ module yaeos__equilibria_boundaries_status
       !! The line went to low temperatures with decreasing pressure.
       enumerator :: envelope_phase_fraction_limit = 11
       !! A phase fraction left the \([0, 1]\) range.
+      enumerator :: envelope_discontinuity = 12
+      !! The residuals are discontinuous just ahead (with `"stable"` root
+      !! kinds, where the stable root of a phase switches): the steps shrank
+      !! towards the discontinuity and the line ends at the last point
+      !! before it. A solution on the other side belongs to another line.
    end enum
 
 contains
@@ -109,6 +115,8 @@ contains
          name = "min_temperature"
        case(envelope_phase_fraction_limit)
          name = "phase_fraction_limit"
+       case(envelope_discontinuity)
+         name = "discontinuity"
        case default
          name = "unknown"
       end select

@@ -64,6 +64,65 @@ def adjust_root_kind(number_of_phases: int, kinds_x=None, kind_w=None):
     return kinds_x_out, kind_w_out
 
 
+def _phases_at_crossing(env, temperature, pressure):
+    """Main-phase compositions of an envelope at a point of its trace.
+
+    Linear interpolation on the segment of `env` closest to the point, in
+    the scaled coordinates ``T/temperature`` and ``P/pressure``.
+
+    Parameters
+    ----------
+    env : PTEnvelope
+        Envelope that passes through (or near) the point.
+    temperature : float
+        Temperature of the point [K].
+    pressure : float
+        Pressure of the point [bar].
+
+    Returns
+    -------
+    ndarray, shape (n_main_phases, nc)
+        Interpolated main-phase mole fractions.
+    """
+    t = np.asarray(env["T"]) / temperature
+    p = np.asarray(env["P"]) / pressure
+    x = env.main_phases_compositions
+    if len(t) < 2:
+        return x[0]
+    dt, dp = np.diff(t), np.diff(p)
+    length2 = dt**2 + dp**2
+    with np.errstate(invalid="ignore", divide="ignore"):
+        u = ((1 - t[:-1]) * dt + (1 - p[:-1]) * dp) / length2
+    u = np.clip(np.nan_to_num(u), 0, 1)
+    dist2 = (t[:-1] + u * dt - 1) ** 2 + (p[:-1] + u * dp - 1) ** 2
+    i = int(np.argmin(dist2))
+    return (1 - u[i]) * x[i] + u[i] * x[i + 1]
+
+
+def _main_phase_mismatch(x1, x2):
+    """Largest difference between two sets of main phases.
+
+    Each phase of `x1` is matched with the closest phase of `x2` (in the
+    largest mole-fraction difference).
+
+    Parameters
+    ----------
+    x1, x2 : ndarray, shape (n_main_phases, nc)
+        Main-phase mole fractions.
+
+    Returns
+    -------
+    float
+        Largest mole-fraction difference of a matched pair; ``inf`` if the
+        numbers of main phases differ.
+    """
+    if x1.shape != x2.shape:
+        return np.inf
+    return max(
+        min(np.max(np.abs(xa - xb)) for xb in x2) for xa in x1
+    )
+
+
 class GeModel(ABC):
     """Excess Gibbs (Ge) model abstract class."""
 
@@ -2699,7 +2758,9 @@ class ArModel(ABC):
                 - P: pressure [bar]
                 - T: temperature [K]
                 - beta: light phase fraction. If beta is -1 flash was not
-                        successful.
+                        successful. If the iteration failed numerically,
+                        beta, x, y and the volumes are NaN and a
+                        RuntimeWarning is issued.
 
         Example
         -------
@@ -2736,6 +2797,14 @@ class ArModel(ABC):
         x, y, pressure, temperature, volume_x, volume_y, beta = yaeos_c.flash(
             self.id, z, p=pressure, t=temperature, k0=k0
         )
+
+        if not np.isfinite(beta):
+            warn(
+                f"flash_pt failed at P = {pressure} bar, T = {temperature} K "
+                "(NaN result); try another k0.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
 
         flash_result = {
             "x": x,
@@ -4233,13 +4302,15 @@ class ArModel(ABC):
         stop_pressure=2500,
         min_pressure=1e-5,
         min_temperature=200,
+        main_phase_tol=1e-2,
     ) -> list:
         r"""Calculate PT phase envelopes from a DSP.
 
         This method calculates the phase envelopes that start at the
         intersection of two PT envelopes, `env1` and `env2`. Both lines must
-        share their main phases (a double saturation point, DSP); this is
-        not checked.
+        share their main phases there (a double saturation point, DSP). A
+        crossing where they do not (the lines only cross in the PT plane) is
+        skipped with a warning.
 
         Two lines with one more phase start at each DSP (both with the new
         reference phase incipient, beta = 0):
@@ -4268,6 +4339,13 @@ class ArModel(ABC):
         min_temperature : float, optional
             Stop at temperatures below min_temperature [K] (while both
             temperature and pressure decrease), by default 200
+        main_phase_tol : float or None, optional
+            Largest mole-fraction difference between the main phases of the
+            two envelopes at a crossing (interpolated along each line) for
+            it to count as a DSP, by default 1e-2. At a DSP of oil B71
+            (PR78 + QMR) they differ by ~3e-4; at a crossing of two
+            three-phase lines with different main phases, by 0.03-0.05.
+            ``None`` disables the check.
 
         Returns
         -------
@@ -4300,6 +4378,20 @@ class ArModel(ABC):
             return dsps, locs_1, locs_2
 
         for t, p in zip(temperatures, pressures):
+            if main_phase_tol is not None:
+                mismatch = _main_phase_mismatch(
+                    _phases_at_crossing(env1, t, p),
+                    _phases_at_crossing(env2, t, p),
+                )
+                if mismatch > main_phase_tol:
+                    warn(
+                        f"The envelopes cross at T = {t:.2f} K, "
+                        f"P = {p:.2f} bar, but their main phases differ "
+                        f"(by {mismatch:.3g} in mole fraction): not a DSP, "
+                        "skipped."
+                    )
+                    continue
+
             env1_loc = np.argmin(np.abs(env1["T"] - t) + np.abs(env1["P"] - p))
             env2_loc = np.argmin(np.abs(env2["T"] - t) + np.abs(env2["P"] - p))
 
@@ -4365,6 +4457,181 @@ class ArModel(ABC):
             dsps.append([dsp_1, dsp_2])
 
         return dsps, locs_1, locs_2
+
+    def phase_envelope_pt_from_terminal_dsp(
+        self,
+        z,
+        env: PTEnvelope,
+        ds0=1e-3,
+        dbeta0=1e-5,
+        max_points=MAX_POINTS_ENVELOPES,
+        stop_pressure=2500,
+        min_pressure=1e-5,
+        min_temperature=200,
+    ) -> dict:
+        r"""Calculate the PT lines that meet where a line ends at a DSP.
+
+        A multiphase line that ends because the fraction of one of its main
+        phases reaches zero (``end_status`` is
+        ``EnvelopeStatus.PHASE_FRACTION_LIMIT``) ends at a double saturation
+        point (DSP): two phases are incipient there, the vanishing main
+        phase :math:`x_v` and the reference phase :math:`w`. With :math:`X`
+        the other main phases, four lines meet at that point:
+
+        - ``env`` itself: main phases :math:`X, x_v`, incipient :math:`w`;
+        - ``swapped``: main phases :math:`X, w`, incipient :math:`x_v`
+          (the same number of phases as ``env``, started with zero
+          fraction of :math:`w` and traced as it grows);
+        - ``without_vanishing``: main phases :math:`X`, incipient :math:`w`
+          (one phase less), traced in both directions from the DSP;
+        - ``vanishing_incipient``: main phases :math:`X`, incipient
+          :math:`x_v` (one phase less), traced in both directions.
+
+        The DSP is located by linear interpolation of the last two points of
+        ``env`` to zero fraction of :math:`x_v` (the last point already has
+        a slightly negative one). The root kinds of the phases are those of
+        ``env``, and the fractions of :math:`X` are normalized to add up to
+        one.
+
+        Parameters
+        ----------
+        z : array_like
+            Global mole fractions.
+        env : PTEnvelope
+            Line with at least two main phases that ended with
+            ``EnvelopeStatus.PHASE_FRACTION_LIMIT``.
+        ds0 : float, optional
+            First step in :math:`\ln P` of the lines with one phase less, by
+            default 1e-3. Each is traced with ``ds0`` and ``-ds0``.
+        dbeta0 : float, optional
+            First step of the fraction of :math:`w` in ``swapped``, by
+            default 1e-5.
+        max_points : int, optional
+            Maximum number of points of each line.
+        stop_pressure : float, optional
+            Stop at pressures above stop_pressure [bar], by default 2500.
+        min_pressure : float, optional
+            Stop at pressures below min_pressure [bar], by default 1e-5.
+        min_temperature : float, optional
+            Stop at temperatures below min_temperature [K] (while both
+            temperature and pressure decrease), by default 200.
+
+        Returns
+        -------
+        dict
+            ``"T"`` and ``"P"``: temperature [K] and pressure [bar] of the
+            DSP; ``"vanishing_phase"``: index of :math:`x_v` among the main
+            phases of ``env``; ``"swapped"``: PTEnvelope;
+            ``"without_vanishing"`` and ``"vanishing_incipient"``: lists of
+            two PTEnvelope, traced with increasing and decreasing pressure
+            at the first step.
+
+        Raises
+        ------
+        ValueError
+            If ``env`` did not end with ``PHASE_FRACTION_LIMIT``, has fewer
+            than two main phases or fewer than two points.
+        """
+        if env.end_status != EnvelopeStatus.PHASE_FRACTION_LIMIT:
+            raise ValueError(
+                "phase_envelope_pt_from_terminal_dsp needs a line that ended "
+                "with EnvelopeStatus.PHASE_FRACTION_LIMIT, got "
+                f"{env.end_status}."
+            )
+        n_main = env.number_of_phases
+        if n_main < 2 or len(env["T"]) < 2:
+            raise ValueError(
+                "phase_envelope_pt_from_terminal_dsp needs a line with at "
+                "least two main phases and two points, got "
+                f"{n_main} main phases and {len(env['T'])} points."
+            )
+        nc = env.number_of_components
+
+        betas = env.main_phases_molar_fractions
+        vanishing = int(np.argmin(betas[-1]))
+        others = [i for i in range(n_main) if i != vanishing]
+
+        # Interpolate to beta_v = 0 between the last two points.
+        b_prev, b_last = betas[-2, vanishing], betas[-1, vanishing]
+        f = 1.0 if b_prev == b_last else b_prev / (b_prev - b_last)
+        f = float(np.clip(f, 0, 1))
+
+        def at_dsp(values):
+            return (1 - f) * values[-2] + f * values[-1]
+
+        t0 = at_dsp(env["T"])
+        p0 = at_dsp(env["P"])
+        x_main = at_dsp(env.main_phases_compositions)
+        w = at_dsp(env.reference_phase_compositions)
+        betas0 = at_dsp(betas)[others]
+        betas0 = betas0 / betas0.sum()
+
+        kinds_main = env.main_phases_kinds[-1]
+        kind_w = env.reference_phase_kinds[-1]
+        kinds_others = [kinds_main[i] for i in others]
+        kind_v = kinds_main[vanishing]
+        x_others = x_main[others]
+        x_v = x_main[vanishing]
+
+        limits = {
+            "max_points": max_points,
+            "stop_pressure": stop_pressure,
+            "min_pressure": min_pressure,
+            "min_temperature": min_temperature,
+        }
+
+        def one_phase_less(incipient, kind_incipient):
+            # Specify ln P: the first point is the DSP itself.
+            ns_p = (n_main - 1) * nc + (n_main - 1) + 1
+            return [
+                self.phase_envelope_pt_mp(
+                    z=z,
+                    x_l0=x_others,
+                    w0=incipient,
+                    betas0=betas0,
+                    p0=p0,
+                    t0=t0,
+                    ns0=ns_p,
+                    ds0=step,
+                    beta_w=0,
+                    kinds_x=kinds_others,
+                    kind_w=kind_incipient,
+                    **limits,
+                )
+                for step in (ds0, -ds0)
+            ]
+
+        # Same phases as env with w as a main phase in place of x_v, its
+        # fraction (zero at the DSP) specified.
+        x_swapped = x_main.copy()
+        x_swapped[vanishing] = w
+        betas_swapped = np.zeros(n_main)
+        betas_swapped[others] = betas0
+        kinds_swapped = list(kinds_main)
+        kinds_swapped[vanishing] = kind_w
+        swapped = self.phase_envelope_pt_mp(
+            z=z,
+            x_l0=x_swapped,
+            w0=x_v,
+            betas0=betas_swapped,
+            p0=p0,
+            t0=t0,
+            ns0=n_main * nc + vanishing + 1,
+            ds0=dbeta0,
+            beta_w=0,
+            kinds_x=kinds_swapped,
+            kind_w=kind_v,
+            **limits,
+        )
+
+        return {
+            "T": t0,
+            "P": p0,
+            "vanishing_phase": vanishing,
+            "swapped": swapped,
+            "without_vanishing": one_phase_less(w, kind_w),
+            "vanishing_incipient": one_phase_less(x_v, kind_v),
+        }
 
     def phase_envelope_px_from_dsp(
         self, z0, zi, env1: PXEnvelope, env2: PXEnvelope, dbeta0=1e-5
@@ -4799,8 +5066,12 @@ class ArModel(ABC):
         Returns
         -------
         float
-            Value of the :math:`tm` function
+            Value of the :math:`tm` function. ``inf`` if `w` is not finite
+            (e.g. the NaN phase of a failed flash), so that a trial phase
+            that does not exist is never selected as the most unstable one.
         """
+        if not np.all(np.isfinite(w)):
+            return np.inf
         return yaeos_c.tm(id=self.id, z=z, w=w, p=pressure, t=temperature)
 
     # =========================================================================

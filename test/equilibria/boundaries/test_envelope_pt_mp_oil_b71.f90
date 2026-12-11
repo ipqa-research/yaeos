@@ -13,10 +13,13 @@ program test_envelope_pt_mp_oil_b71
    !! pressure (callers detect lines that go to high pressure by it).
    !!
    !! **Root switch.** A three-phase line from the self-intersection of the
-   !! dew line, with `"stable"` root kinds, meets at ~16.9 bar the point
-   !! where the stable root of a phase switches: the residuals are
-   !! discontinuous there and the line must continue on the other side
-   !! (down to ~0.001 bar), not stall.
+   !! dew line, with `"stable"` root kinds, meets at ~257.75 K, ~16.9 bar
+   !! the point where the stable root of a phase switches: the residuals
+   !! are discontinuous there. The line ends there with
+   !! `envelope_discontinuity`. It used to jump to 252.0 K at the same
+   !! pressure and continue, but those points lie on another three-phase
+   !! line (the one born where the four-phase line from the B3 x DSP
+   !! crossing ends, E1 in the multiphase paper).
    use yaeos
    use yaeos__extra_fluids, only: FixtureFluid, oil_b71
    use testing_aux, only: assert, test_title
@@ -93,10 +96,16 @@ contains
          ns0=2*nc + 2, ds0=1e-5_pr, beta_w=0._pr, points=1000, max_pressure=2010._pr)
       n = size(env%points)
 
-      call assert(n > 100, "root switch: the line is traced")
-      call assert(minval(env%points%P) < 0.01_pr, "root switch: the line continues below the switch (~16.9 bar)")
-      call assert(minval(env%points%T) < 240._pr, "root switch: the line reaches low temperatures")
-      call assert(env%status /= envelope_max_points, "root switch: the line ends before the point limit")
+      call assert(n > 30, "root switch: the line is traced")
+      call assert(env%status == envelope_discontinuity, &
+         "root switch: the line ends at the discontinuity")
+      call assert(envelope_status_name(env%status) == "discontinuity", &
+         "root switch: status name")
+      call assert(abs(env%points(n)%T - 257.75_pr) < 0.1_pr &
+         .and. abs(env%points(n)%P - 16.93_pr) < 0.1_pr, &
+         "root switch: at ~257.75 K, ~16.93 bar")
+      call assert(minval(env%points%T) > 257._pr, &
+         "root switch: no jump past the switch")
    end subroutine test_root_switch
 
    subroutine test_pure_trial_seed()
