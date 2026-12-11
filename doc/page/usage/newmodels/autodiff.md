@@ -289,7 +289,7 @@ The abstract type [[ArModelTapenade]] adapts generated routines to the standard
 The routines have strict interfaces; use the library API and the working PC-SAFT
 implementation as references rather than guessing argument order:
 `src/adiff/autodiff_api/tapenade_ar_api.f90` and
-`src/models/residual_helmholtz/saft/pc_saft_dispersion.f90`.
+`src/models/residual_helmholtz/saft/pc_saft_no_assoc.f90`.
 The derived type must also implement the inherited `get_v0` initializer, which
 provides a liquid-volume starting estimate to the volume solver.
 

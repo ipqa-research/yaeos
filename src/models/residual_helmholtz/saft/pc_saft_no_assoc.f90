@@ -1,16 +1,16 @@
-MODULE yaeos__models_ar_saft_pcsaft_dispersion
-   !! # PC-SAFT equation of state
+MODULE yaeos__models_ar_saft_pcsaft_no_assoc
+   !! # Non-associating PC-SAFT
    !! Implementation of the non-associating PC-SAFT residual Helmholtz model.
    !!
    !! # Description
-   !! The module defines the model type [[PCSAFTDispersion]], its parameter constructor
-   !! [[init_pcsaft_dispersion]], and the primal and Tapenade-generated directional and
-   !! adjoint derivative routines. PC-SAFT includes hard-chain and dispersion
-   !! contributions but not the association contribution.
+   !! The module defines the model type [[PCSAFTNoAssoc]], its parameter constructor
+   !! [[init_pcsaft_no_assoc]], and the primal and Tapenade-generated directional and
+   !! adjoint derivative routines. The model combines the hard-sphere,
+   !! chain formation, and dispersion contributions.
    !!
    !! # Examples
    !! ```fortran
-   !! model = init_pcsaft_dispersion(m, sigma, epsilon_k, kij)
+   !! model = init_pcsaft_no_assoc(m, sigma, epsilon_k, kij)
    !! call model%pressure(n, V, T, P)
    !! ```
    !!
@@ -26,23 +26,23 @@ MODULE yaeos__models_ar_saft_pcsaft_dispersion
    ! ---------------------------------------------------------------------------
    ! PC-SAFT UNIVERSAL CONSTANTS (Gross & Sadowski, 2001, Table A1)
    ! ---------------------------------------------------------------------------
-   REAL(pr), DIMENSION(0:2, 0:6), SAVE :: a_coeffs = RESHAPE((/0.9105631445, &
-   &   -0.3084016918, -0.0906148351, 0.6361281449, 0.1860531159, &
-   &   0.4527842806, 2.6861347891, -2.5030047259, 0.5962700728, -&
-   &   26.547362491, 21.419793629, -1.7241829131, 97.759208784, -&
-   &   65.255885330, -4.1302112531, -159.59154087, 83.318680481, &
-   &   13.776631870, 91.297774084, -33.746922930, -8.6728470368/), (/3, 7/)&
+   REAL(pr), DIMENSION(0:2, 0:6), SAVE :: a_coeffs = RESHAPE((/0.9105631445_pr, &
+   &   -0.3084016918_pr, -0.0906148351_pr, 0.6361281449_pr, 0.1860531159_pr, &
+   &   0.4527842806_pr, 2.6861347891_pr, -2.5030047259_pr, 0.5962700728_pr, -&
+   &   26.547362491_pr, 21.419793629_pr, -1.7241829131_pr, 97.759208784_pr, -&
+   &   65.255885330_pr, -4.1302112531_pr, -159.59154087_pr, 83.318680481_pr, &
+   &   13.776631870_pr, 91.297774084_pr, -33.746922930_pr, -8.6728470368_pr/), (/3, 7/)&
    &   ) !! Universal PC-SAFT constants \(a_{ji}\) of the dispersion integral \(I_1\); second index is the power of \(\eta\).
-   REAL(pr), DIMENSION(0:2, 0:6), SAVE :: b_coeffs = RESHAPE((/0.7240946941, &
-   &   -0.5755498075, 0.0976883116, 2.2382791861, 0.6995095521, -&
-   &   0.2557574982, -4.0025849485, 3.8925673390, -9.1558561530, -&
-   &   21.003576815, -17.215471648, 20.642075974, 26.855641363, &
-   &   192.67226447, -38.804430052, 206.55133841, -161.82646165, &
-   &   93.626774077, -355.60235612, -165.20769346, -29.666905585/), (/3, 7&
+   REAL(pr), DIMENSION(0:2, 0:6), SAVE :: b_coeffs = RESHAPE((/0.7240946941_pr, &
+   &   -0.5755498075_pr, 0.0976883116_pr, 2.2382791861_pr, 0.6995095521_pr, -&
+   &   0.2557574982_pr, -4.0025849485_pr, 3.8925673390_pr, -9.1558561530_pr, -&
+   &   21.003576815_pr, -17.215471648_pr, 20.642075974_pr, 26.855641363_pr, &
+   &   192.67226447_pr, -38.804430052_pr, 206.55133841_pr, -161.82646165_pr, &
+   &   93.626774077_pr, -355.60235612_pr, -165.20769346_pr, -29.666905585_pr/), (/3, 7&
    &   /)) !! Universal PC-SAFT constants \(b_{ji}\) of the dispersion integral \(I_2\); second index is the power of \(\eta\).
 
-   type, extends(ArModelTapenade) :: PCSAFTDispersion
-      !! # PCSAFTDispersion
+   type, extends(ArModelTapenade) :: PCSAFTNoAssoc
+      !! # PCSAFTNoAssoc
       !! Non-associating perturbed-chain statistical associating fluid model.
       !!
       !! # Description
@@ -51,7 +51,7 @@ MODULE yaeos__models_ar_saft_pcsaft_dispersion
       !!
       !! # Examples
       !! ```fortran
-      !! model = init_pcsaft_dispersion(m, sigma, epsilon_k, kij)
+      !! model = init_pcsaft_no_assoc(m, sigma, epsilon_k, kij)
       !! call model%pressure(n, V, T, P)
       !! ```
       REAL(pr), ALLOCATABLE :: m(:) !! Number of segments
@@ -65,7 +65,7 @@ MODULE yaeos__models_ar_saft_pcsaft_dispersion
       procedure :: ar_d_b
       procedure :: ar_d_d
       procedure :: get_v0 => get_v0
-   end type PCSAFTDispersion
+   end type PCSAFTNoAssoc
    ! Module private constants
    REAL(pr), PARAMETER :: pi = 3.14159265359_pr !! Mathematical constant \(\pi\).
    REAL(pr), PARAMETER :: n_avo = 6.02214076e23_pr !! Avogadro constant [molecules/mol].
@@ -106,7 +106,7 @@ CONTAINS
       !! Internal derivative API; use `model%pressure`, `model%volume`, or
       !! residual-property methods for application calculations.
       IMPLICIT NONE
-      class(PCSAFTDispersion), INTENT(IN) :: model !! Model supplying PC-SAFT segment parameters.
+      class(PCSAFTNoAssoc), INTENT(IN) :: model !! Model supplying PC-SAFT segment parameters.
       REAL(pr), INTENT(IN) :: n(:) !! Component mole amounts [mol].
       REAL(pr), INTENT(IN) :: v !! Total volume [L].
       REAL(pr), INTENT(IN) :: t !! Temperature [K].
@@ -1386,7 +1386,7 @@ CONTAINS
       !! Internal derivative API; application code should use the model's
       !! `residual_helmholtz` binding or thermodynamic property routines.
       IMPLICIT NONE
-      class(PCSAFTDispersion), INTENT(IN) :: model !! Model supplying PC-SAFT segment parameters.
+      class(PCSAFTNoAssoc), INTENT(IN) :: model !! Model supplying PC-SAFT segment parameters.
       REAL(pr), INTENT(IN) :: n(:) !! Component mole amounts [mol].
       REAL(pr), INTENT(IN) :: v !! Total volume [L].
       REAL(pr), INTENT(IN) :: t !! Temperature [K].
@@ -1987,7 +1987,7 @@ CONTAINS
       !! Internal derivative API; prefer inherited property methods in user
       !! applications.
       IMPLICIT NONE
-      class(PCSAFTDispersion), INTENT(IN) :: model !! Model supplying PC-SAFT segment parameters.
+      class(PCSAFTNoAssoc), INTENT(IN) :: model !! Model supplying PC-SAFT segment parameters.
       REAL(pr), INTENT(IN) :: n(:) !! Component mole amounts [mol].
       REAL(pr), INTENT(IN) :: v !! Total volume [L].
       REAL(pr), INTENT(IN) :: t !! Temperature [K].
@@ -2857,7 +2857,7 @@ CONTAINS
       !! # Examples
       !! Internal derivative API; application code should use `ArModel` methods.
       IMPLICIT NONE
-      class(PCSAFTDispersion), INTENT(IN) :: model !! Model supplying PC-SAFT segment parameters.
+      class(PCSAFTNoAssoc), INTENT(IN) :: model !! Model supplying PC-SAFT segment parameters.
       REAL(pr), INTENT(IN) :: n(:) !! Component mole amounts [mol].
       REAL(pr), INTENT(IN) :: v !! Total volume [L].
       REAL(pr), INTENT(IN) :: t !! Temperature [K].
@@ -3171,7 +3171,7 @@ CONTAINS
       !! # Examples
       !! Internal derivative API; application code should use `ArModel` methods.
       IMPLICIT NONE
-      class(PCSAFTDispersion), INTENT(IN) :: model !! Model supplying PC-SAFT segment parameters.
+      class(PCSAFTNoAssoc), INTENT(IN) :: model !! Model supplying PC-SAFT segment parameters.
       REAL(pr), INTENT(IN) :: n(:) !! Component mole amounts [mol].
       REAL(pr), INTENT(IN) :: v !! Total volume [L].
       REAL(pr), INTENT(IN) :: t !! Temperature [K].
@@ -3542,7 +3542,7 @@ CONTAINS
       !! Use `model%pressure` or `model%residual_helmholtz` in client code;
       !! direct calls to this low-level routine are mainly for derivative tests.
       IMPLICIT NONE
-      class(PCSAFTDispersion), INTENT(IN) :: model !! Model supplying segment parameters.
+      class(PCSAFTNoAssoc), INTENT(IN) :: model !! Model supplying segment parameters.
       REAL(pr), INTENT(IN) :: n(:) !! Component mole amounts [mol].
       REAL(pr), INTENT(IN) :: v !! Total volume [L].
       REAL(pr), INTENT(IN) :: t !! Temperature [K].
@@ -3701,8 +3701,8 @@ CONTAINS
       arval = r*t*n_tot*(m_ave*ar_hs + ar_chain + ar_dispersion)
    end subroutine AR
 
-   type(PCSAFTDispersion) function init_pcsaft_dispersion(m, sigma, epsilon_k, kij) result(model)
-      !! # init_pcsaft_dispersion
+   type(PCSAFTNoAssoc) function init_pcsaft_no_assoc(m, sigma, epsilon_k, kij) result(model)
+      !! # init_pcsaft_no_assoc
       !!
       !! # Description
       !! Create a PC-SAFT model.
@@ -3731,7 +3731,7 @@ CONTAINS
          model%kij = 0
       end if
 
-   end function init_pcsaft_dispersion
+   end function init_pcsaft_no_assoc
    ! ---------------------------------------------------------
    ! Method get_v0: Volume lower limit (Covolume)
    ! Represents the physical volume occupied by the segments
@@ -3749,7 +3749,7 @@ CONTAINS
       !!
       !! # Examples
       !! The initializer is called internally by the inherited volume solver.
-      class(PCSAFTDispersion), intent(in) :: self !! PC-SAFT model and segment data.
+      class(PCSAFTNoAssoc), intent(in) :: self !! PC-SAFT model and segment data.
       real(pr), intent(in) :: n(:) !! Component mole amounts [mol].
       real(pr), intent(in) :: P !! Pressure [bar]; unused in the close-packed initializer.
       real(pr), intent(in) :: T !! Temperature [K]; unused in the close-packed initializer.
@@ -3772,4 +3772,4 @@ CONTAINS
       v0 = (PI/6.0_pr)*UNITS_FACTOR*sum_seg_vol
    end function get_v0
 
-end module yaeos__models_ar_saft_pcsaft_dispersion
+end module yaeos__models_ar_saft_pcsaft_no_assoc

@@ -351,6 +351,49 @@ envelope or a validation dataset. The program is complete and each point is a
 separate nonlinear solve. A fixed `t0` may fail in another pressure range;
 continuing from the previous converged point can be more reliable.
 
+# Example with A–B association
+
+This complete program uses methanol and hexane, in that order. Methanol has
+one A site and one B site per molecule in this parameter set. Hexane has no
+sites, so both site counts, the association energy, and the association
+volume are zero for hexane. The pure-component parameters come from the
+[Esper et al. dataset in FeOs](https://github.com/feos-org/feos/blob/main/parameters/pcsaft/esper2023.json).
+The example uses the default zero binary interaction parameters.
+
+```fortran
+program pcsaft_associating_example
+   use yaeos, only: pr, PCSAFT, init_pcsaft
+   implicit none
+
+   type(PCSAFT) :: model
+   real(pr), parameter :: m(2) = [2.25965_pr, 3.06506_pr]
+   real(pr), parameter :: sigma(2) = [2.83016_pr, 3.79083_pr] ! angstrom
+   real(pr), parameter :: epsilon_k(2) = [183.58634_pr, 236.46956_pr] ! K
+   integer, parameter :: sites_a(2) = [1, 0]
+   integer, parameter :: sites_b(2) = [1, 0]
+   real(pr), parameter :: epsilon_assoc(2) = [2465.13545_pr, 0.0_pr] ! K
+   real(pr), parameter :: kappa_assoc(2) = [0.08716_pr, 0.0_pr]
+   real(pr), parameter :: n(2) = [0.4_pr, 0.6_pr] ! mol
+   real(pr), parameter :: V = 2.5_pr ! Total volume [L]
+   real(pr), parameter :: T = 303.15_pr ! K
+   real(pr) :: P
+   real(pr) :: Ar
+
+   model = init_pcsaft(m, sigma, epsilon_k, sites_a=sites_a, sites_b=sites_b, &
+      epsilon_assoc=epsilon_assoc, kappa_assoc=kappa_assoc)
+
+   call model%pressure(n, V, T, P=P)
+   call model%residual_helmholtz(n, V, T, Ar=Ar)
+
+   print '(a,f12.6,a)', 'Pressure = ', P, ' bar'
+   print '(a,f12.6,a)', 'Residual Helmholtz energy = ', Ar, ' bar L'
+end program pcsaft_associating_example
+```
+
+The pressure is the total pressure at the specified state. The residual
+Helmholtz energy includes the association contribution along with the
+hard-chain and dispersion contributions.
+
 # Implementation details
 
 `PcSaft` extends `ArModel`. It sums the requested Helmholtz derivatives

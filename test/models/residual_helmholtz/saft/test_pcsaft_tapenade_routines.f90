@@ -9,11 +9,11 @@ program test_pcsaft_tapenade_routines
    !! * `arvald1, arvald0d, arvaldd0, arvalddd` are the derivatives along
    !!   direction 1 of `arval, arvald0, arvald, arvaldd`.
    use yaeos, only: pr
-   use yaeos__models_ar_saft_pcsaft_dispersion, only: &
-      PCSAFTDispersion, init_pcsaft_dispersion, AR_D, AR_D_D, AR_D_D_D
+   use yaeos__models_ar_saft_pcsaft_no_assoc, only: &
+      PCSAFTNoAssoc, init_pcsaft_no_assoc, AR_D, AR_D_D, AR_D_D_D
    use testing_aux, only: assert, test_title
    implicit none
-   type(PCSAFTDispersion) :: model
+   type(PCSAFTNoAssoc) :: model
 
    ! Methane and n-hexane segment parameters (Gross & Sadowski, 2001).
    real(pr), parameter :: m(2) = [1.0000_pr, 3.0576_pr]
@@ -23,18 +23,18 @@ program test_pcsaft_tapenade_routines
 
    write(*, *) test_title("PC-SAFT Tapenade tangent routines")
 
-   model = init_pcsaft_dispersion(m(:1), sigma(:1), epsilon_k(:1))
+   model = init_pcsaft_no_assoc(m(:1), sigma(:1), epsilon_k(:1))
    call check_state("pure, dilute", n=[1.0_pr], nd=[0.2_pr], v=20.0_pr, t=250.0_pr)
 
-   model = init_pcsaft_dispersion(m, sigma, epsilon_k)
+   model = init_pcsaft_no_assoc(m, sigma, epsilon_k)
    call check_state("binary, kij = 0, dense", n=[0.4_pr, 0.6_pr], &
       nd=[0.3_pr, -0.2_pr], v=0.12_pr, t=300.0_pr)
 
-   model = init_pcsaft_dispersion(m, sigma, epsilon_k, kij)
+   model = init_pcsaft_no_assoc(m, sigma, epsilon_k, kij)
    call check_state("binary, kij /= 0, moderate", n=[1.4_pr, 0.6_pr], &
       nd=[0.1_pr, 0.5_pr], v=1.5_pr, t=400.0_pr)
 
-   model = init_pcsaft_dispersion( &
+   model = init_pcsaft_no_assoc( &
       m=[1.0000_pr, 2.0020_pr, 3.0576_pr], &
       sigma=[3.7039_pr, 3.6184_pr, 3.7983_pr], &
       epsilon_k=[150.03_pr, 208.11_pr, 236.77_pr])

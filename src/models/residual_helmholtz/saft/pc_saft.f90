@@ -2,7 +2,7 @@ module yaeos__models_ar_saft_pcsaft
    !! PC-SAFT with hard-chain, dispersion and optional A-B association.
    use yaeos__constants, only: pr
    use yaeos__models_ar, only: ArModel
-   use yaeos__models_ar_saft_pcsaft_dispersion, only: PCSAFTDispersion, init_pcsaft_dispersion
+   use yaeos__models_ar_saft_pcsaft_no_assoc, only: PCSAFTNoAssoc, init_pcsaft_no_assoc
    use yaeos__models_association_pcsaft, only: PCSAFTAssociation, init_pcsaft_association
    implicit none
    private
@@ -10,7 +10,7 @@ module yaeos__models_ar_saft_pcsaft
 
    type, extends(ArModel) :: PCSAFT
       private
-      type(PCSAFTDispersion) :: dispersion
+      type(PCSAFTNoAssoc) :: no_assoc
       type(PCSAFTAssociation), allocatable :: association
    contains
       procedure :: residual_helmholtz
@@ -76,7 +76,7 @@ contains
       p_ea = present(epsilon_assoc)
       p_ka = present(kappa_assoc)
 
-      model%dispersion = init_pcsaft_dispersion(m, sigma, epsilon_k, kij)
+      model%no_assoc = init_pcsaft_no_assoc(m, sigma, epsilon_k, kij)
       if (p_sa .or. p_sb .or. p_ea .or. p_ka) then
          if (.not. (p_sa .and. p_sb .and. p_ea .and. p_ka)) &
             error stop "PC-SAFT association requires all its parameters"
@@ -113,8 +113,8 @@ contains
       integer, intent(in) :: j
       real(pr), intent(in) :: kij
 
-      self%dispersion%kij(i, j) = kij
-      self%dispersion%kij(j, i) = kij
+      self%no_assoc%kij(i, j) = kij
+      self%no_assoc%kij(j, i) = kij
    end subroutine set_kij
 
    function get_v0(self, n, P, T) result(v0)
@@ -124,7 +124,7 @@ contains
       real(pr), intent(in) :: T
       real(pr) :: v0
 
-      v0 = self%dispersion%get_v0(n, P, T)
+      v0 = self%no_assoc%get_v0(n, P, T)
    end function get_v0
 
    subroutine volume(eos, n, P, T, V, root_type)
@@ -199,7 +199,7 @@ contains
       real(pr), allocatable :: assoc_ArTn(:)
       real(pr), allocatable :: assoc_Arn2(:,:)
 
-      call self%dispersion%residual_helmholtz(&
+      call self%no_assoc%residual_helmholtz(&
          n, V, T, Ar, ArV, ArT, ArTV, ArV2, ArT2, Arn, ArVn, ArTn, Arn2 &
          )
 

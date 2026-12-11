@@ -9,8 +9,8 @@ module yaeos__tapenade_ar_api
    !! derivative outputs.
    !!
    !! # Examples
-   !! See `PCSAFTDispersion` in
-   !! `src/models/residual_helmholtz/saft/pc_saft_dispersion.f90` for a
+   !! See `PCSAFTNoAssoc` in
+   !! `src/models/residual_helmholtz/saft/pc_saft_no_assoc.f90` for a
    !! production implementation and `tools/tapenade_diff/` for the generator.
    !!
    !! # References
@@ -33,7 +33,7 @@ module yaeos__tapenade_ar_api
       !! requested `ArModel` derivatives by dispatching to those routines.
       !!
       !! # Examples
-      !! See the `PCSAFTDispersion` model for an integrated implementation.
+      !! See the `PCSAFTNoAssoc` model for an integrated implementation.
    contains
       procedure(tapenade_ar), deferred :: ar
       procedure(tapenade_ar_d), deferred :: ar_d
