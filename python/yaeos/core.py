@@ -4234,10 +4234,20 @@ class ArModel(ABC):
         min_pressure=1e-5,
         min_temperature=200,
     ) -> list:
-        """Calculate PT phase envelopes from a DSP.
+        r"""Calculate PT phase envelopes from a DSP.
 
-        This method calculates the phase envelope at the intersection of two
-        PT envelopes, `env1` and `env2`.
+        This method calculates the phase envelopes that start at the
+        intersection of two PT envelopes, `env1` and `env2`. Both lines must
+        share their main phases (a double saturation point, DSP); this is
+        not checked.
+
+        Two lines with one more phase start at each DSP (both with the new
+        reference phase incipient, beta = 0):
+
+        - ``dsp_1``: main phases of `env1` plus the incipient phase of
+          `env2`; the incipient phase of `env1` stays the reference phase.
+        - ``dsp_2``: main phases of `env2` plus the incipient phase of
+          `env1`; the incipient phase of `env2` stays the reference phase.
 
         Parameters
         ----------
@@ -4263,11 +4273,15 @@ class ArModel(ABC):
         -------
         tuple[list, list, list]
             ``(dsps, locs_1, locs_2)``: ``dsps`` is a list of lists of two
-            PTEnvelope objects, one pair for each intersection point;
-            ``locs_1`` and ``locs_2`` are the indices of the points of
-            `env1` and `env2` closest to each intersection. If more than 5
-            intersections are found, a warning is issued and three empty
-            lists are returned.
+            PTEnvelope objects ``[dsp_1, dsp_2]``, one pair for each
+            intersection point; ``locs_1`` and ``locs_2`` are the indices of
+            the points of `env1` and `env2` closest to each intersection
+            (in :math:`|\Delta T| + |\Delta P|`). The closest point can lie
+            on either side of the crossing, so ``env[:loc]`` may stop one
+            point short of it or include one point past it. The new lines
+            are seeded with the phase compositions at those points. If more
+            than 5 intersections are found, a warning is issued and three
+            empty lists are returned.
         """
         nc = env1.number_of_components
         phases = env1.number_of_phases + 1
@@ -4301,7 +4315,7 @@ class ArModel(ABC):
                 (env1.main_phases_compositions[env1_loc, :, :], y0)
             )
             x_l2 = np.vstack(
-                (env1.main_phases_compositions[env1_loc, :, :], w0)
+                (env2.main_phases_compositions[env2_loc, :, :], w0)
             )
 
             # Convert the kinds to the correct format. Saving first as *_ to
