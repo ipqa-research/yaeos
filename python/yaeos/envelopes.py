@@ -36,7 +36,8 @@ class EnvelopeStatus(IntEnum):
         The maximum number of points was computed.
     NOT_CONVERGED : int
         The first point did not converge or converged to the trivial
-        solution; the envelope is empty.
+        solution (or, for liquid-liquid PT lines, below the minimum
+        temperature); the envelope is empty.
     STEP_REJECTED : int
         No reduced step gave an acceptable point (non-convergence, jump to
         another solution, or the trivial solution).

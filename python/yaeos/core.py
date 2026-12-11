@@ -3270,7 +3270,10 @@ class ArModel(ABC):
             pressure for liquid-liquid lines. For bubble and dew lines, the
             step is positive, while for liquid-liquid lines it is negative.
         liquidliquid_min_temperature: float, optional
-            Minimum temperature to look for a Liquid-Liquid separation.
+            Minimum temperature [K] to look for a liquid-liquid separation,
+            by default 100. Applies with and without `w0`: a liquid-liquid
+            line whose first point converges below it is discarded (empty
+            envelope with ``end_status`` ``NOT_CONVERGED`` and a warning).
 
         Returns
         -------
@@ -3372,6 +3375,23 @@ class ArModel(ABC):
             kinds_x=kinds_x,
             kind_w=kind_w,
         )
+
+        if (
+            kind == "liquid-liquid"
+            and len(envelope["T"]) > 0
+            and envelope["T"][0] < liquidliquid_min_temperature
+        ):
+            # The first Newton solve can run far from t0 (e.g. to a
+            # spurious solution at very low temperature).
+            warn(
+                "The first liquid-liquid point converged at "
+                f"{envelope['T'][0]:.2f} K, below "
+                f"liquidliquid_min_temperature = "
+                f"{liquidliquid_min_temperature} K: the line is discarded. "
+                "Try another w0 or t0."
+            )
+            envelope = envelope[:0]
+            envelope.end_status = EnvelopeStatus.NOT_CONVERGED
 
         return envelope
 
@@ -4214,10 +4234,20 @@ class ArModel(ABC):
         min_pressure=1e-5,
         min_temperature=200,
     ) -> list:
-        """Calculate PT phase envelopes from a DSP.
+        r"""Calculate PT phase envelopes from a DSP.
 
-        This method calculates the phase envelope at the intersection of two
-        PT envelopes, `env1` and `env2`.
+        This method calculates the phase envelopes that start at the
+        intersection of two PT envelopes, `env1` and `env2`. Both lines must
+        share their main phases (a double saturation point, DSP); this is
+        not checked.
+
+        Two lines with one more phase start at each DSP (both with the new
+        reference phase incipient, beta = 0):
+
+        - ``dsp_1``: main phases of `env1` plus the incipient phase of
+          `env2`; the incipient phase of `env1` stays the reference phase.
+        - ``dsp_2``: main phases of `env2` plus the incipient phase of
+          `env1`; the incipient phase of `env2` stays the reference phase.
 
         Parameters
         ----------
@@ -4243,11 +4273,15 @@ class ArModel(ABC):
         -------
         tuple[list, list, list]
             ``(dsps, locs_1, locs_2)``: ``dsps`` is a list of lists of two
-            PTEnvelope objects, one pair for each intersection point;
-            ``locs_1`` and ``locs_2`` are the indices of the points of
-            `env1` and `env2` closest to each intersection. If more than 5
-            intersections are found, a warning is issued and three empty
-            lists are returned.
+            PTEnvelope objects ``[dsp_1, dsp_2]``, one pair for each
+            intersection point; ``locs_1`` and ``locs_2`` are the indices of
+            the points of `env1` and `env2` closest to each intersection
+            (in :math:`|\Delta T| + |\Delta P|`). The closest point can lie
+            on either side of the crossing, so ``env[:loc]`` may stop one
+            point short of it or include one point past it. The new lines
+            are seeded with the phase compositions at those points. If more
+            than 5 intersections are found, a warning is issued and three
+            empty lists are returned.
         """
         nc = env1.number_of_components
         phases = env1.number_of_phases + 1
@@ -4281,7 +4315,7 @@ class ArModel(ABC):
                 (env1.main_phases_compositions[env1_loc, :, :], y0)
             )
             x_l2 = np.vstack(
-                (env1.main_phases_compositions[env1_loc, :, :], w0)
+                (env2.main_phases_compositions[env2_loc, :, :], w0)
             )
 
             # Convert the kinds to the correct format. Saving first as *_ to
@@ -4513,12 +4547,23 @@ class ArModel(ABC):
             - betas: main phases molar fractions
             - T: temperatures [K]
             - P: pressures [bar]
-            - w_more_stable: reference phase that is more stable than the
-              incipient phase
+            - w_more_stable: composition of the new phase at the first
+              unstable state: the minimum of the tangent-plane distance
+              :math:`tm` of the reference phase reached from the most
+              unstable row of `ws_stability` (not the row itself).
             - found_unstability: boolean indicating if an unstable point was
-              found.
+              found, that is a minimized :math:`tm` below -1e-3.
             - kinds_x: kinds of the main phases (as given)
             - kind_w: kind of the reference phase (as given)
+
+        Notes
+        -----
+        The line ends when a new phase appears (`found_unstability`), when a
+        phase fraction becomes negative, or when a point does not converge
+        even with a negligible step. In the first two cases the last step is
+        bisected first, so the last point lies within 1e-6 in
+        :math:`\ln T` and :math:`\ln P` of that event. A point that fails
+        to converge in the middle of the line is retried with half the step.
         """
         x_l0 = np.asarray(x_l0, order="F")
         ws_stability = np.asarray(ws_stability, order="F")
