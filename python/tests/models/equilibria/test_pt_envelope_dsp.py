@@ -120,3 +120,55 @@ def test_from_dsp_skips_crossing_with_different_main_phases(lines):
         )
     assert len(unchecked) == 2
 
+
+TERMINAL_T = 263.6  # Where the four-phase line from the DSP ends [K]
+TERMINAL_P = 29.1  # [bar]
+CRITICAL_T_THREE_PHASE = 272.09  # Critical point of a three-phase line [K]
+CRITICAL_T_B3 = 309.92  # Critical point of B3 [K]
+LOW_T = 201  # Lines that reach the 200 K limit [K]
+LOW_P = 0.01  # Lines that go to low pressure [bar]
+
+
+def test_lines_from_a_terminal_dsp(lines):
+    """Lines that meet where a four-phase line ends at a DSP.
+
+    The four-phase line from the DSP (B3 main phases first in the native
+    test: ``b4(1, 2)``) ends at ~263.6 K / 29.1 bar where the third phase
+    of B3 vanishes. Values from ``test_phase_diagram_oil_b71.f90``.
+    """
+    model, z, low_pressure, b3 = lines
+    dsps, _, _ = model.phase_envelope_pt_from_dsp(z, b3, low_pressure)
+    four_phase = dsps[0][1]
+    assert four_phase.end_status == EnvelopeStatus.PHASE_FRACTION_LIMIT
+
+    ends = model.phase_envelope_pt_from_terminal_dsp(z, four_phase)
+    assert ends["T"] == pytest.approx(TERMINAL_T, abs=TOL_T)
+    assert ends["P"] == pytest.approx(TERMINAL_P, abs=TOL_P)
+
+    swapped = ends["swapped"]
+    up, down = ends["without_vanishing"]
+    b3_again, _ = ends["vanishing_incipient"]
+    for env in [swapped, up, down, *ends["vanishing_incipient"]]:
+        assert env["T"][0] == pytest.approx(ends["T"], abs=0.1)
+        assert env["P"][0] == pytest.approx(ends["P"], abs=0.1)
+
+    assert swapped.number_of_phases == four_phase.number_of_phases
+    assert np.min(swapped["T"]) < LOW_T
+
+    assert up.number_of_phases == four_phase.number_of_phases - 1
+    assert up.critical_temperatures == pytest.approx(
+        [CRITICAL_T_THREE_PHASE], abs=TOL_T
+    )
+    assert np.min(up["T"]) < LOW_T
+    assert np.min(down["P"]) < LOW_P
+
+    # The other three-phase line through the DSP is B3 itself.
+    assert b3_again.critical_temperatures == pytest.approx(
+        [CRITICAL_T_B3], abs=TOL_T
+    )
+
+
+def test_terminal_dsp_needs_a_vanishing_phase(lines):
+    model, z, low_pressure, _ = lines
+    with pytest.raises(ValueError, match="PHASE_FRACTION_LIMIT"):
+        model.phase_envelope_pt_from_terminal_dsp(z, low_pressure)
