@@ -61,6 +61,7 @@ module yaeos__equilibria_boundaries_mp_continuation
    private
 
    public :: MPPoint
+   public :: mp_append_point
    public :: mp_residual_core
    public :: mp_phases_from_X
    public :: mp_solve_point
@@ -152,6 +153,33 @@ module yaeos__equilibria_boundaries_mp_continuation
    end interface
 
 contains
+   subroutine mp_append_point(points, n, point)
+      !! # mp_append_point
+      !! Store `point` after the first `n` used entries of `points`.
+      !!
+      !! # Description
+      !! The capacity doubles when `points` is full, so storing a line of
+      !! \(m\) points copies \(O(m)\) points instead of the \(O(m^2)\) of
+      !! appending with `points = [points, point]`. The caller trims the
+      !! array to `points(:n)` when the line ends.
+      type(MPPoint), allocatable, intent(in out) :: points(:)
+      !! Stored points; only `points(:n)` are used.
+      integer, intent(in out) :: n !! Number of used entries.
+      type(MPPoint), intent(in) :: point !! Point to store.
+
+      integer, parameter :: min_capacity = 16 !! First allocation.
+      type(MPPoint), allocatable :: grown(:) !! Larger copy of `points`.
+
+      if (.not. allocated(points)) allocate(points(0))
+      if (n == size(points)) then
+         allocate(grown(max(min_capacity, 2*size(points))))
+         grown(:n) = points(:n)
+         call move_alloc(grown, points)
+      end if
+      n = n + 1
+      points(n) = point
+   end subroutine mp_append_point
+
 
    subroutine mp_residual_core(&
       model, z, dzda, np, P, T, beta_w, kinds_x, kind_w, lnK, betas, &
