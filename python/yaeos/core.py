@@ -3270,7 +3270,10 @@ class ArModel(ABC):
             pressure for liquid-liquid lines. For bubble and dew lines, the
             step is positive, while for liquid-liquid lines it is negative.
         liquidliquid_min_temperature: float, optional
-            Minimum temperature to look for a Liquid-Liquid separation.
+            Minimum temperature [K] to look for a liquid-liquid separation,
+            by default 100. Applies with and without `w0`: a liquid-liquid
+            line whose first point converges below it is discarded (empty
+            envelope with ``end_status`` ``NOT_CONVERGED`` and a warning).
 
         Returns
         -------
@@ -3372,6 +3375,23 @@ class ArModel(ABC):
             kinds_x=kinds_x,
             kind_w=kind_w,
         )
+
+        if (
+            kind == "liquid-liquid"
+            and len(envelope["T"]) > 0
+            and envelope["T"][0] < liquidliquid_min_temperature
+        ):
+            # The first Newton solve can run far from t0 (e.g. to a
+            # spurious solution at very low temperature).
+            warn(
+                "The first liquid-liquid point converged at "
+                f"{envelope['T'][0]:.2f} K, below "
+                f"liquidliquid_min_temperature = "
+                f"{liquidliquid_min_temperature} K: the line is discarded. "
+                "Try another w0 or t0."
+            )
+            envelope = envelope[:0]
+            envelope.end_status = EnvelopeStatus.NOT_CONVERGED
 
         return envelope
 
