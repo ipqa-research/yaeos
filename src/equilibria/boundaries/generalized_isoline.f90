@@ -16,6 +16,12 @@ module yaeos__equilibria_boundaries_generalized_isopleths
    !! \(\ln P\) of the event. A point that fails to converge in the middle
    !! of the line is retried with half the step.
    !!
+   !! A step lowers a phase fraction by at most 80% of its value (5-fold),
+   !! until it is below 1e-9, so a vanishing phase is resolved on a
+   !! logarithmic scale: its fraction falls geometrically to the end of
+   !! the line instead of dropping to zero in one long step. The index of
+   !! the vanished phase is reported in `vanished_phase`.
+   !!
    !! # Examples
    !! ```fortran
    !! line = create_generalized_isoz_line(model, nc, np, nstab, kinds_x, kind_w, &
@@ -55,6 +61,12 @@ module yaeos__equilibria_boundaries_generalized_isopleths
       !! Composition of the lowest \(tm\) minimum at the first unstable
       !! state (reached from the rows of `ws_stab`); allocated only when
       !! `found_unstability`.
+      integer :: vanished_phase = 0
+      !! Index in `points(:)%betas` (main phases \(1, \dots, np\), then
+      !! \(np+1\) for the reference phase) of the phase whose fraction
+      !! became negative and ended the line; 0 if the line did not end
+      !! because a phase vanished. The last stored point lies within
+      !! \(10^{-6}\) in \(\ln T\) and \(\ln P\) of the vanishing state.
    end type GeneralizedIsoZLine
 
    real(pr), parameter :: minT = 100
@@ -155,6 +167,8 @@ contains
       integer :: end_event !! Event that ends the line.
       real(pr) :: w_event(nc) !! Most unstable trial phase found at the point.
       real(pr) :: w_end(nc) !! Same, at the event that ends the line.
+      integer :: i_vanished !! Most negative phase fraction at the point.
+      integer :: i_vanished_end !! Same, at the event that ends the line.
 
       logical :: locating !! Bisecting the last step to locate the event.
       logical :: have_lo !! A good state was found inside the last step.
@@ -175,6 +189,13 @@ contains
       !! Bisect the last step while it changes \(\ln T\) or \(\ln P\) by
       !! more than this, so the line ends this close to the onset of
       !! the instability.
+      real(pr), parameter :: beta_shrink = 0.8_pr
+      !! Largest fraction of a falling phase fraction that one step may
+      !! remove: 0.8 lets it fall at most 5-fold per step, like the
+      !! growth of an appearing phase at the start of a line.
+      real(pr), parameter :: beta_floor = 1e-9_pr
+      !! Phase fractions below this one are not limited by
+      !! `beta_shrink`, so the line reaches the vanishing point.
 
       ns = ns0
       S = S0
@@ -236,6 +257,7 @@ contains
                w_event = ws_min(minloc(tms, dim=1), :)
             else if (any(point%betas < -1e-20)) then
                event = event_phase_vanished
+               i_vanished = minloc(point%betas, dim=1)
             end if
          else
             event = event_not_converged
@@ -257,6 +279,8 @@ contains
                if (event /= event_not_converged) then
                   end_event = event
                   if (event == event_unstable) w_end = w_event
+                  if (event == event_phase_vanished) &
+                     i_vanished_end = i_vanished
                end if
             end if
             if (located()) exit line_tracing
@@ -273,6 +297,7 @@ contains
           case(event_unstable, event_phase_vanished)
             end_event = event
             if (event == event_unstable) w_end = w_event
+            if (event == event_phase_vanished) i_vanished_end = i_vanished
             if (.not. have_saved) then
                call finish()
                exit line_tracing
@@ -326,6 +351,18 @@ contains
             dX = dX/2
          end do
 
+         ! A phase fraction heading to zero falls by at most a factor
+         ! 1/(1 - beta_shrink) per step, so the vanishing point is
+         ! approached geometrically, as an appearing phase grows at the
+         ! start of a line. The whole step is scaled to keep its
+         ! direction. Below beta_floor the step may cross zero, and the
+         ! end of the line is located by bisection.
+         do i=iBetas(1), iBetas(np+1)
+            if (X(i) > beta_floor .and. dX(i) < -beta_shrink*X(i)) then
+               dX = dX*(beta_shrink*X(i)/abs(dX(i)))
+            end if
+         end do
+
          dX_step = dX
          X = X + dX
          S = X(ns)
@@ -363,6 +400,8 @@ contains
             found_unstability = .true.
             create_generalized_isoz_line%found_unstability = .true.
             create_generalized_isoz_line%w_more_stable = w_end
+         else if (end_event == event_phase_vanished) then
+            create_generalized_isoz_line%vanished_phase = i_vanished_end
          end if
       end subroutine finish
 
