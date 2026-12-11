@@ -148,6 +148,28 @@ module yaeos__models_ar_genericcubic
       procedure :: calculate_attractive_parameters => calculate_attractive_parameters
    end type CubicEoS
 
+   type, extends(ArModel) :: CubicAtFixedNT
+      !! # CubicAtFixedNT
+      !! A cubic equation of state at fixed composition and temperature,
+      !! as a function of volume only.
+      !!
+      !! # Description
+      !! Holds the mixture parameters \(B\), \(D\) and \(\delta_1\) of a
+      !! [[CubicEoS]] evaluated once, so that the volume solver evaluates
+      !! \(A^r\), \(\partial A^r/\partial V\) and
+      !! \(\partial^2 A^r/\partial V^2\) without the mixing rule.
+      !! Valid only for mixing rules whose \(D\) does not depend on
+      !! volume. Only those three derivatives are computed.
+      real(pr) :: B !! Mixture covolume \(B\) [L].
+      real(pr) :: D !! Mixture attractive parameter \(D\) [bar L^2].
+      real(pr) :: D1 !! \(\delta_1\).
+   contains
+      procedure :: residual_helmholtz => fixed_nt_ar
+      procedure :: get_v0 => fixed_nt_v0
+   end type CubicAtFixedNT
+
+   private :: CubicAtFixedNT, fixed_nt_ar, fixed_nt_v0
+
    abstract interface
       subroutine abs_alpha(self, Tr, a, dadt, dadt2)
          !! # abs_alpha
@@ -283,7 +305,6 @@ contains
       real(pr) d1, dD1i(size(n)), dD1ij(size(n), size(n))
 
 
-      real(pr) :: Tr(size(n))
       real(pr) :: a(size(n))
       real(pr) :: dadt(size(n))
       real(pr) :: dadt2(size(n))
@@ -295,15 +316,10 @@ contains
       TOTN = sum(n)
 
 
-      Tr = T/self%components%Tc
-
       ! ========================================================================
       ! Attractive parameter and derivatives
       ! ------------------------------------------------------------------------
-      call self%alpha%alpha(Tr, a, dadt, dadt2)
-      a = self%ac * a
-      dadt = self%ac * dadt / self%components%Tc
-      dadt2 = self%ac * dadt2 / self%components%Tc**2
+      call attractive_parameters(self, T, a, dadt, dadt2)
 
       ! ========================================================================
       ! Mixing rules
@@ -424,7 +440,12 @@ contains
       !! Volume solver optimized for Cubic Equations of State.
       !!
       !! # Description
-      !! Uses the solver proposed by Michelsen.
+      !! Uses the solver proposed by Michelsen. Unless the mixing rule makes
+      !! \(D\) depend on volume (`is_D_ddlc`), the mixture parameters
+      !! \(B\), \(D\) and \(\delta_1\) are evaluated once, and the
+      !! solver iterates on the volume functions alone. Before, every
+      !! iteration rebuilt the mixing rule, which was more than half of the
+      !! time of a phase-envelope calculation.
       !!
       !! # Examples
       !!
@@ -445,12 +466,7 @@ contains
       !!  Michael L. Michelsen, Jørgen M. Mollerup.
       !!  Tie-Line Publications, Denmark (2004)
       !! [doi](http://dx.doi.org/10.1016/j.fluid.2005.11.032)
-      !!
-      !! - [2] "A Note on the Analytical Solution of Cubic Equations of State
-      !! in Process Simulation", Rosendo Monroy-Loperena
-      !! [doi](https://dx.doi.org/10.1021/ie2023004)
-      use yaeos__constants, only: R
-      use yaeos__math_linalg, only: cubic_roots, cubic_roots_rosendo
+      use yaeos__constants, only: solving_volume
       use yaeos__models_solvers, only: volume_michelsen
       class(CubicEoS), intent(in) :: eos !! Cubic EOS and mixing-rule parameters.
       real(pr), intent(in) :: n(:) !! Component mole amounts [mol].
@@ -459,37 +475,95 @@ contains
       real(pr), intent(out) :: V !! Selected total volume [L].
       character(len=*), intent(in) :: root_type !! Requested `liquid`, `vapor`, or `stable` root.
 
-      real(pr) :: z(size(n)) !! Feed or overall composition.
-      real(pr) :: cp(4)
-      real(pr) :: rr(3)
-      complex(pr) :: cr(3)
-      integer :: flag !! Root/solver classification code.
+      type(CubicAtFixedNT) :: fixed !! The model at this \(n\) and \(T\).
+      real(pr) :: a(size(n)) !! Attractive parameters \(a_i(T)\).
+      real(pr) :: dadt(size(n)) !! \(da_i/dT\).
+      real(pr) :: dadt2(size(n)) !! \(d^2a_i/dT^2\).
+      real(pr) :: dBi(size(n)) !! Not used (skipped while solving volume).
+      real(pr) :: dBij(size(n), size(n)) !! Not used.
+      real(pr) :: dD1i(size(n)) !! Not used.
+      real(pr) :: dD1ij(size(n), size(n)) !! Not used.
+      real(pr) :: dDi(size(n)) !! Not used.
+      real(pr) :: dDij(size(n), size(n)) !! Not used.
+      real(pr) :: dDidT(size(n)) !! Not used.
+      real(pr) :: dDidV(size(n)) !! Not used.
+      real(pr) :: dDdT, dDdT2, dDdV, dDdV2, dDdTV !! Not used.
 
-      real(pr) :: V_liq
-      real(pr) :: V_vap
-      real(pr) :: Ar
-      real(pr) :: AT_Liq
-      real(pr) :: AT_Vap
+      if (eos%mixrule%is_D_ddlc) then
+         call volume_michelsen(eos, n=n, P=P, T=T, V=V, root_type=root_type)
+         return
+      end if
 
-      real(pr) :: Bmix !! Mixture covolume.
-      real(pr) :: dBi(size(n)) !! Mole-number gradient of the mixture covolume.
-      real(pr) :: dBij(size(n), size(n)) !! Mole-number Hessian of the mixture covolume.
-      real(pr) :: D !! Attractive mixture parameter.
-      real(pr) :: dDi(size(n)) !! Mole-number gradient of the attractive mixture parameter.
-      real(pr) :: dDij(size(n), size(n)) !! Mole-number Hessian of the attractive mixture parameter.
-      real(pr) :: dDidT(size(n)) !! Temperature derivative of the attractive mole-number gradient.
-      real(pr) :: dDdT !! Temperature derivative of the attractive mixture parameter.
-      real(pr) :: dDdT2 !! Second temperature derivative of the attractive mixture parameter.
-      real(pr) :: D1
-      real(pr) :: D2
-      real(pr) :: dD1i(size(n)) !! Mole-number gradient of the cubic denominator parameter.
-      real(pr) :: dD1ij(size(n), size(n)) !! Mole-number Hessian of the cubic denominator parameter.
-      real(pr) :: Tr(size(n))
-      real(pr) :: a(size(n)) !! Alpha-function values.
-      real(pr) :: dadt(size(n)) !! First reduced-temperature derivative of alpha.
-      real(pr) :: dadt2(size(n)) !! Second reduced-temperature derivative of alpha.
-      real(pr) :: totn !! Total number of moles.
+      ! Same evaluation as in GenericCubic_Ar during a volume solve
+      call attractive_parameters(eos, T, a, dadt, dadt2)
+      solving_volume = .true.
+      call eos%mixrule%D1mix(n, eos%del1, fixed%D1, dD1i, dD1ij)
+      call eos%mixrule%Bmix(n, eos%b, fixed%B, dBi, dBij)
+      call eos%mixrule%Dmix(&
+         n=n, V=0._pr, T=T, ai=a, daidt=dadt, daidt2=dadt2, &
+         D=fixed%D, &
+         dDdV=dDdV, dDdV2=dDdV2, dDdT=dDdT, dDdT2=dDdT2, &
+         dDdTV=dDdTV, dDi=dDi, dDidV=dDidV, dDidT=dDidT, dDij=dDij &
+         )
+      solving_volume = .false.
 
-      call volume_michelsen(eos, n=n, P=P, T=T, V=V, root_type=root_type)
+      call volume_michelsen(fixed, n=n, P=P, T=T, V=V, root_type=root_type)
    end subroutine volume
+
+   subroutine attractive_parameters(self, T, a, dadt, dadt2)
+      !! Attractive parameters \(a_i(T) = a_{c,i}\alpha_i(T/T_{c,i})\) and
+      !! their temperature derivatives.
+      class(CubicEoS), intent(in) :: self !! Model.
+      real(pr), intent(in) :: T !! Temperature [K].
+      real(pr), intent(out) :: a(:) !! \(a_i\) [bar L^2/mol^2].
+      real(pr), intent(out) :: dadt(:) !! \(da_i/dT\) [bar L^2/(mol^2 K)].
+      real(pr), intent(out) :: dadt2(:) !! \(d^2a_i/dT^2\) [bar L^2/(mol^2 K^2)].
+
+      call self%alpha%alpha(T/self%components%Tc, a, dadt, dadt2)
+      a = self%ac * a
+      dadt = self%ac * dadt / self%components%Tc
+      dadt2 = self%ac * dadt2 / self%components%Tc**2
+   end subroutine attractive_parameters
+
+   subroutine fixed_nt_ar(&
+      self, n, v, t, Ar, ArV, ArT, ArTV, ArV2, ArT2, Arn, ArVn, ArTn, Arn2 &
+      )
+      !! Residual Helmholtz energy of a [[CubicAtFixedNT]] and its first two
+      !! volume derivatives; the other outputs are not computed.
+      use yaeos__constants, only: R
+      use yaeos__models_ar_genericcubic_base, only: cubic_volume_functions
+      class(CubicAtFixedNT), intent(in) :: self !! Model at fixed n, T.
+      real(pr), intent(in) :: n(:) !! Mole amounts [mol] (only the total).
+      real(pr), intent(in) :: v !! Volume [L].
+      real(pr), intent(in) :: t !! Temperature [K].
+      real(pr), optional, intent(out) :: Ar !! \(A^r\) [bar L].
+      real(pr), optional, intent(out) :: ArV !! \(\partial A^r/\partial V\).
+      real(pr), optional, intent(out) :: ArT !! Not computed.
+      real(pr), optional, intent(out) :: ArTV !! Not computed.
+      real(pr), optional, intent(out) :: ArV2 !! \(\partial^2 A^r/\partial V^2\).
+      real(pr), optional, intent(out) :: ArT2 !! Not computed.
+      real(pr), optional, intent(out) :: Arn(size(n)) !! Not computed.
+      real(pr), optional, intent(out) :: ArVn(size(n)) !! Not computed.
+      real(pr), optional, intent(out) :: ArTn(size(n)) !! Not computed.
+      real(pr), optional, intent(out) :: Arn2(size(n), size(n)) !! Not computed.
+
+      real(pr) :: D2, totn, f, g, fv, gv, fv2, gv2
+
+      totn = sum(n)
+      D2 = (1._pr - self%D1)/(1._pr + self%D1)
+      call cubic_volume_functions(V, self%B, self%D1, D2, f, g, fv, gv, fv2, gv2)
+      if (present(Ar)) Ar = -totn*g*T - self%D*f
+      if (present(ArV)) ArV = -totn*gv*T - self%D*fv
+      if (present(ArV2)) ArV2 = -totn*gv2*T - self%D*fv2
+   end subroutine fixed_nt_ar
+
+   function fixed_nt_v0(self, n, p, t)
+      !! Covolume of a [[CubicAtFixedNT]], the volume solver's lower bound.
+      class(CubicAtFixedNT), intent(in) :: self !! Model at fixed n, T.
+      real(pr), intent(in) :: n(:) !! Mole amounts [mol] (not used).
+      real(pr), intent(in) :: p !! Pressure [bar] (not used).
+      real(pr), intent(in) :: t !! Temperature [K] (not used).
+      real(pr) :: fixed_nt_v0 !! \(B\) [L].
+      fixed_nt_v0 = self%B
+   end function fixed_nt_v0
 end module yaeos__models_ar_genericcubic
