@@ -25,6 +25,7 @@ contains
       real(pr) :: g0 !! function g valuated at beta=0 and 1, based on K factors
       real(pr) :: g1 !! function g valuated at beta=0 and 1, based on K factors
 
+      g0 = 0._pr
       g1 = 1.0
       do while (g0 < 0 .or. g1 > 0)
          if (&

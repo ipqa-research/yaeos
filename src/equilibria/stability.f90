@@ -82,6 +82,7 @@ contains
       real(pr) :: vw
       real(pr) :: lnphi_z(size(z))
       real(pr) :: lnphi_w(size(z))
+      real(pr) :: terms(size(w))
 
       select type (model)
        class is (ArModel)
@@ -108,8 +109,10 @@ contains
          end if
       end select
 
-      ! tpd = sum(w * (log(w) + lnphi_w - di))
-      tm = 1 + sum(w * (log(w) + lnPhi_w - di - 1))
+      ! A species absent from the trial phase contributes zero to the sum.
+      terms = 0._pr
+      where (w /= 0._pr) terms = w * (log(w) + lnPhi_w - di - 1)
+      tm = 1 + sum(terms)
 
       if (present(dtpd)) then
          dtpd = log(w) + lnPhi_w - di
@@ -135,7 +138,7 @@ contains
       real(pr), optional, intent(out) :: all_minima(:, :)
       !! All the found minima
 
-      real(pr) :: dx(size(w))
+      real(pr) :: terms(size(w))
       real(pr) :: lnphi_z(size(z))
       real(pr) :: di(size(z))
 
@@ -154,8 +157,6 @@ contains
 
       nc = size(z)
 
-      dx = 0.001_pr
-
       ! Calculate feed di
       select type (model)
        class is (ArModel)
@@ -163,7 +164,8 @@ contains
        class is (GeModel)
          call model%ln_activity_coefficient(z, T=T, lngamma=lnPhi_z)
       end select
-      di = log(z) + lnphi_z
+      di = 0._pr
+      where (z /= 0._pr) di = log(z) + lnphi_z
 
       ! ==============================================================
       ! Minimize for each component using each quasi-pure component
@@ -173,11 +175,12 @@ contains
       mins = 10
       do i=1,nc
          iters = 0
-         ! w = 1e-15
-         ! w(i) = 1 - 1e-15
-         ! w = w/sum(w)
-         w = 1
-         w(i) = 1000
+         ! Trial phases can only contain species present in the feed.
+         w = z
+         if (z(i) /= 0._pr) then
+            w = merge(1._pr, 0._pr, z /= 0._pr)
+            w(i) = 1000._pr
+         end if
          dw = 100
          do while(maxval(abs(dw)) > 1e-8 .and. abs(mins(i)) > 1e-4 .and. iters < max_iters)
             iters = iters + 1
@@ -188,12 +191,15 @@ contains
                call model%ln_activity_coefficient(w, T=T, lngamma=lnPhi_w)
             end select
 
-            dw = exp(di - lnphi_w) - w
+            dw = 0._pr
+            where (z /= 0._pr) dw = exp(di - lnphi_w) - w
             do while(any(dw + w < 0))
                dw = dw/2
             end do
 
-            mins(i) = 1 + sum(w * (log(w) + lnPhi_w - di - 1))
+            terms = 0._pr
+            where (w /= 0._pr) terms = w * (log(w) + lnPhi_w - di - 1)
+            mins(i) = 1 + sum(terms)
             w = w + dw
          end do
          w = w/sum(w)

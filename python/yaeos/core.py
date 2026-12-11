@@ -470,8 +470,7 @@ class GeModel(ABC):
                 - beta: "phase 2" fraction
         """
         if k0 is None:
-            mintpd, _ = self.stability_analysis(z, temperature)
-            k0 = mintpd["w"] / np.array(z)
+            k0 = np.zeros(len(z))
 
         x, y, pressure, temperature, volume_x, volume_y, beta = (
             yaeos_c.flash_ge(self.id, z, t=temperature, k0=k0)

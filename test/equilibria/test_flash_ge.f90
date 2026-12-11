@@ -8,6 +8,7 @@ program test_flash_ge
    type(Groups) :: molecules(nc)
    real(pr) :: n(nc), w(nc), T
    type(EquilibriumState) :: fr
+   type(EquilibriumState) :: automatic
    real(pr) :: mintpd
    integer :: i
 
@@ -39,4 +40,10 @@ program test_flash_ge
    call assert(abs(fr%beta - 0.2636) < 1e-4_pr, "beta value")
    call assert(maxval(abs(fr%x - [0.0568, 0.9413, 0.0018])) < 1e-4_pr, "x phase")
    call assert(maxval(abs(fr%y - [0.5999, 0.02569,  0.3743])) < 1e-4_pr, "y phase")
+
+   automatic = flash(model, n, T)
+   call assert(automatic%kind == "split", "Flash without K0 should converge")
+   call assert(abs(automatic%beta - fr%beta) < 1e-10_pr, "Beta matches the stability seed")
+   call assert(maxval(abs(automatic%x - fr%x)) < 1e-10_pr, "Phase x matches the stability seed")
+   call assert(maxval(abs(automatic%y - fr%y)) < 1e-10_pr, "Phase y matches the stability seed")
 end program test_flash_ge
