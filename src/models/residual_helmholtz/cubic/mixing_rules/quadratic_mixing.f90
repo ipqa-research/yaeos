@@ -240,6 +240,9 @@ contains
       !! \[
       !!  a_{ij} = \sqrt{a_i a_j} (1 - k_{ij})
       !! \]
+      !!
+      !! While `solving_volume` is set only `aij` is computed; the
+      !! derivative arrays are then left undefined.
       class(QMR), intent(in) :: self !! Mixing rule object.
       real(pr), intent(in) :: T !! Temperature [K]
       real(pr), intent(in) :: a(:) !! Pure components attractive parameters \(a_i\)
@@ -253,6 +256,22 @@ contains
       integer :: j !! Loop index `j`.
       real(pr) :: sqrt_aii_ajj
       real(pr) :: inner_sum
+      real(pr) :: h(size(a))
+      !! \(a_i'' - a_i'^2/(2a_i)\), shared by every pair with component i.
+
+      if (solving_volume) then
+         ! The volume solver only needs a_ij: skip the derivatives.
+         do i=1, size(a)
+            aij(i, i) = a(i)
+            do j=i+1, size(a)
+               aij(i, j) = sqrt(a(i) * a(j)) * (1 - self%k(i, j))
+               aij(j, i) = aij(i, j)
+            end do
+         end do
+         return
+      end if
+
+      h = dadT2 - dadT**2/(2*a)
 
       do i=1, size(a)
          aij(i, i) = a(i)
@@ -269,8 +288,7 @@ contains
 
             daijdt2(i, j) = &
                (1 - self%k(i, j))*(dadT(j)*dadT(i)/sqrt(a(i)*a(j)) &
-               + sqrt(a(i)/a(j))*(dadT2(j) - dadT(j)**2/(2*a(j))) &
-               + sqrt(a(j)/a(i))*(dadT2(i) - dadT(i)**2/(2*a(i))))/2
+               + sqrt(a(i)/a(j))*h(j) + sqrt(a(j)/a(i))*h(i))/2
 
             aij(j, i) = aij(i, j)
             daijdt(j, i) = daijdt(i, j)
@@ -297,7 +315,9 @@ contains
       !!
       !! The temperature derivatives are evaluated analytically. Pairs with
       !! \(k_{ij}^0 = 0\) use \(k_{ij} = k_{ij}^\infty\) without evaluating
-      !! the exponential (so \(T^*_{ij}\) is not used for them).
+      !! the exponential (so \(T^*_{ij}\) is not used for them). While
+      !! `solving_volume` is set only `aij` is computed; the derivative
+      !! arrays are then left undefined.
       class(QMRTD), intent(in) :: self !! Mixing rule object.
       real(pr), intent(in) :: T !! Temperature [K]
       real(pr), intent(in) :: a(:) !! Pure components attractive parameters \(a_i\)
@@ -318,6 +338,21 @@ contains
 
       integer :: i !! Loop index `i`.
       integer :: j !! Loop index `j`.
+
+      if (solving_volume) then
+         ! The volume solver only needs a_ij: skip the derivatives.
+         do i = 1, size(a)
+            aij(i, i) = a(i)
+            do j = i + 1, size(a)
+               kij = self%k(i, j)
+               if (self%k0(i, j) /= 0) &
+                  kij = kij + self%k0(i, j)*exp(-T/self%Tref(i, j))
+               aij(i, j) = sqrt(a(i)*a(j))*(1 - kij)
+               aij(j, i) = aij(i, j)
+            end do
+         end do
+         return
+      end if
 
       do i = 1, size(a)
          aij(i, i) = a(i)
