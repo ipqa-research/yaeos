@@ -88,6 +88,9 @@ program generalized_line_vanish
       "line ends at the bubble point")
    call assert(line%points(n)%betas(1) < beta_end_max, &
       "vapor fraction at the end is close to zero")
+   call assert(line%vanished_phase == 1, &
+      "vanished_phase reports the vapor (main phase 1)")
+   call assert(.not. line%found_unstability, "no phase appears")
 
    shrinks = .true.
    n_tail = 0

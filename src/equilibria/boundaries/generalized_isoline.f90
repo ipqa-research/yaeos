@@ -19,7 +19,8 @@ module yaeos__equilibria_boundaries_generalized_isopleths
    !! A step lowers a phase fraction by at most 80% of its value (5-fold),
    !! until it is below 1e-9, so a vanishing phase is resolved on a
    !! logarithmic scale: its fraction falls geometrically to the end of
-   !! the line instead of dropping to zero in one long step.
+   !! the line instead of dropping to zero in one long step. The index of
+   !! the vanished phase is reported in `vanished_phase`.
    !!
    !! # Examples
    !! ```fortran
@@ -60,6 +61,12 @@ module yaeos__equilibria_boundaries_generalized_isopleths
       !! Composition of the lowest \(tm\) minimum at the first unstable
       !! state (reached from the rows of `ws_stab`); allocated only when
       !! `found_unstability`.
+      integer :: vanished_phase = 0
+      !! Index in `points(:)%betas` (main phases \(1, \dots, np\), then
+      !! \(np+1\) for the reference phase) of the phase whose fraction
+      !! became negative and ended the line; 0 if the line did not end
+      !! because a phase vanished. The last stored point lies within
+      !! \(10^{-6}\) in \(\ln T\) and \(\ln P\) of the vanishing state.
    end type GeneralizedIsoZLine
 
    real(pr), parameter :: minT = 100
@@ -160,6 +167,8 @@ contains
       integer :: end_event !! Event that ends the line.
       real(pr) :: w_event(nc) !! Most unstable trial phase found at the point.
       real(pr) :: w_end(nc) !! Same, at the event that ends the line.
+      integer :: i_vanished !! Most negative phase fraction at the point.
+      integer :: i_vanished_end !! Same, at the event that ends the line.
 
       logical :: locating !! Bisecting the last step to locate the event.
       logical :: have_lo !! A good state was found inside the last step.
@@ -248,6 +257,7 @@ contains
                w_event = ws_min(minloc(tms, dim=1), :)
             else if (any(point%betas < -1e-20)) then
                event = event_phase_vanished
+               i_vanished = minloc(point%betas, dim=1)
             end if
          else
             event = event_not_converged
@@ -269,6 +279,8 @@ contains
                if (event /= event_not_converged) then
                   end_event = event
                   if (event == event_unstable) w_end = w_event
+                  if (event == event_phase_vanished) &
+                     i_vanished_end = i_vanished
                end if
             end if
             if (located()) exit line_tracing
@@ -285,6 +297,7 @@ contains
           case(event_unstable, event_phase_vanished)
             end_event = event
             if (event == event_unstable) w_end = w_event
+            if (event == event_phase_vanished) i_vanished_end = i_vanished
             if (.not. have_saved) then
                call finish()
                exit line_tracing
@@ -387,6 +400,8 @@ contains
             found_unstability = .true.
             create_generalized_isoz_line%found_unstability = .true.
             create_generalized_isoz_line%w_more_stable = w_end
+         else if (end_event == event_phase_vanished) then
+            create_generalized_isoz_line%vanished_phase = i_vanished_end
          end if
       end subroutine finish
 
