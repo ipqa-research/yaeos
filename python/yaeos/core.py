@@ -2699,7 +2699,9 @@ class ArModel(ABC):
                 - P: pressure [bar]
                 - T: temperature [K]
                 - beta: light phase fraction. If beta is -1 flash was not
-                        successful.
+                        successful. If the iteration failed numerically,
+                        beta, x, y and the volumes are NaN and a
+                        RuntimeWarning is issued.
 
         Example
         -------
@@ -2736,6 +2738,14 @@ class ArModel(ABC):
         x, y, pressure, temperature, volume_x, volume_y, beta = yaeos_c.flash(
             self.id, z, p=pressure, t=temperature, k0=k0
         )
+
+        if not np.isfinite(beta):
+            warn(
+                f"flash_pt failed at P = {pressure} bar, T = {temperature} K "
+                "(NaN result); try another k0.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
 
         flash_result = {
             "x": x,
@@ -4799,8 +4809,12 @@ class ArModel(ABC):
         Returns
         -------
         float
-            Value of the :math:`tm` function
+            Value of the :math:`tm` function. ``inf`` if `w` is not finite
+            (e.g. the NaN phase of a failed flash), so that a trial phase
+            that does not exist is never selected as the most unstable one.
         """
+        if not np.all(np.isfinite(w)):
+            return np.inf
         return yaeos_c.tm(id=self.id, z=z, w=w, p=pressure, t=temperature)
 
     # =========================================================================
