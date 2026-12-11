@@ -104,8 +104,9 @@ program test_phase_diagram_oil_b71
    call check_line(dsp_hp, "DSP(D,D) 1")
    call check_line(dsp_lp, "DSP(D,D) 2")
    call assert(dsp_hp%points(size(dsp_hp%points))%P >= pmax, "DSP(D,D) 1: goes to high pressure (LL equilibrium)")
-   call assert(minval(dsp_lp%points%P) < 0.01_pr .and. minval(dsp_lp%points%T) < 240, &
-      "DSP(D,D) 2: crosses the stable-root switch at ~16.9 bar and goes to low pressure")
+   call assert(dsp_lp%status == envelope_discontinuity &
+      .and. abs(dsp_lp%points(size(dsp_lp%points))%P - 16.93_pr) < 0.1_pr, &
+      "DSP(D,D) 2: ends at the stable-root switch at ~16.9 bar")
 
    ! ===========================================================================
    ! Isolated three-phase bubble line, from a flash at the first bubble point

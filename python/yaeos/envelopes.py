@@ -51,6 +51,10 @@ class EnvelopeStatus(IntEnum):
         The line went to low temperatures with decreasing pressure.
     PHASE_FRACTION_LIMIT : int
         A phase fraction left the [0, 1] range.
+    DISCONTINUITY : int
+        The residuals are discontinuous just ahead (with "stable" root
+        kinds, where the stable root of a phase switches); the line ends at
+        the last point before it.
     """
 
     RUNNING = 0
@@ -65,6 +69,7 @@ class EnvelopeStatus(IntEnum):
     MIN_PRESSURE = 9
     MIN_TEMPERATURE = 10
     PHASE_FRACTION_LIMIT = 11
+    DISCONTINUITY = 12
 
 
 class PTEnvelope:
