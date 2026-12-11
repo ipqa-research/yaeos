@@ -467,6 +467,11 @@ contains
       integer, intent(out) :: iters !! Number of iterations performed.
 
       real(pr), dimension(size(X)) :: dX !! Newton step vector.
+      real(pr), parameter :: tol = 1e-9_pr !! Residual tolerance.
+      real(pr), parameter :: step_tol = 1e-7_pr
+      !! Full Newton step below which the iteration is at its round-off floor.
+      real(pr), parameter :: loose_tol = 1e-6_pr
+      !! Largest residual accepted at the round-off floor.
 
       integer :: nc !! Number of components
       integer :: iBetas(np+1) !! Index of the betas in the vector X
@@ -477,9 +482,14 @@ contains
 
       do iters=1,max_iters
          call pt_F_NP(model, z, np, kinds_x, kind_w, X, ns1, S1, ns2, S2, F, df)
-         if (maxval(abs(F)) < 1e-9 .or. maxval(abs(dX)) < 1e-7) exit
+         if (maxval(abs(F)) < tol) exit
 
          dX = solve_system(df, -F)
+
+         ! Round-off floor: a negligible full Newton step with small residuals
+         ! is convergence. The test uses the undamped step of this iteration
+         ! (a damped or not yet computed step says nothing about convergence).
+         if (maxval(abs(dX)) < step_tol .and. maxval(abs(F)) < loose_tol) exit
 
          do while(maxval(abs(dX)) > 0.05)
             dX = dX/2
