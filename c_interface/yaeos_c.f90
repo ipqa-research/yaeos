@@ -2188,7 +2188,8 @@ contains
       id, nc, np, nstab, kinds_x, kind_w, z, x_l0, w0, betas0, P0, T0, &
       spec_variable, spec_variable_value, ns0, S0, dS0, &
       ws_stab, &
-      x_ls, ws, betas, Ts, Ps, w_more_stable, found_unstability, max_points &
+      x_ls, ws, betas, Ts, Ps, w_more_stable, found_unstability, &
+      vanished_phase, max_points &
       )
       !! Calculates a generalized isopleth line for a given model and conditions.
       !! This subroutine computes the generalized isopleth line for a given model and conditions,
@@ -2214,6 +2215,9 @@ contains
       real(c_double), intent(out) :: Ps(max_points)
       real(c_double), intent(out) :: w_more_stable(nc)
       logical, intent(out) :: found_unstability
+      integer(c_int), intent(out) :: vanished_phase
+      !! Index in `betas` (1-based, np+1 = reference phase) of the phase
+      !! that vanished at the end of the line; 0 if none vanished.
 
       character(len=14) :: kx(np), kw
 
@@ -2231,7 +2235,7 @@ contains
          )
 
       found_unstability = line%found_unstability
-
+      vanished_phase = line%vanished_phase
 
       x_ls = makenan()
       ws = makenan()

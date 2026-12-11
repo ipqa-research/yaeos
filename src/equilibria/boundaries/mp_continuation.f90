@@ -649,9 +649,14 @@ contains
       !! [[mp_solve_point]]. The corrected point \(X\) is accepted if
       !!
       !! - the corrector converged,
-      !! - \(\|X - X_p\|_\infty \le \|X_p - X_a\|_\infty\) (the corrector did not
-      !!   jump to another solution; with the near-critical specification below,
-      !!   corrections up to 0.1 are accepted),
+      !! - \(d(X, X_p) \le d(X_p, X_a)\) (the corrector did not jump to
+      !!   another solution; with the near-critical specification below,
+      !!   corrections up to 0.1 are accepted). \(d\) is the largest
+      !!   difference with the \(\ln K\) differences relative to
+      !!   \(\max(1, |\ln K|)\): near a critical point the tangent predicts
+      !!   the \(\ln K\) of trace components poorly (on the oil of
+      !!   Imai et al. 2019 a correct step across a critical point moved
+      !!   \(\ln K \approx -138\) by 0.5),
       !! - it is not the trivial solution (all \(\ln K^l\) of a phase zero),
       !! - all \(\ln K^l\) of a phase change sign only when both points are
       !!   near a critical point (otherwise it is the mirrored solution).
@@ -1019,7 +1024,7 @@ contains
             call mp_solve_point(&
                residual, np, g, S, X, iters_max, log_vars, lo, hi, F, dF, its, converged)
             if (.not. converged .or. &
-               maxval(abs(X - X_pred)) > max(maxval(abs(X_pred - X_last)), 1e-8_pr)) then
+               distance(X, X_pred) > max(distance(X_pred, X_last), 1e-8_pr)) then
                status = envelope_step_rejected
                exit
             end if
@@ -1198,6 +1203,23 @@ contains
          end do
       end function jump_candidate
 
+      real(pr) function distance(Xa, Xb) result(d)
+         !! Distance between two points used by the acceptance test: the
+         !! largest difference, with each \(\ln K\) difference divided by
+         !! \(\max(1, |\ln K|)\). The \(\ln K\) of a trace component
+         !! (e.g. \(\ln K \approx -138\), a mole fraction of
+         !! \(10^{-60}\)) is poorly predicted where the Jacobian is nearly
+         !! singular, and its absolute change says nothing about a jump to
+         !! another solution.
+         real(pr), intent(in) :: Xa(:) !! Reference point.
+         real(pr), intent(in) :: Xb(:) !! Other point.
+         integer :: nK !! Number of \(\ln K\) variables.
+         nK = nc*np
+         d = max(&
+            maxval(abs(Xb(:nK) - Xa(:nK))/max(1._pr, abs(Xa(:nK)))), &
+            maxval(abs(Xb(nK+1:) - Xa(nK+1:))))
+      end function distance
+
       logical function acceptable(Xa, Xp, Xb, cross) result(ok)
          !! Acceptance test of a corrected point (see [[mp_trace]]).
          real(pr), intent(in) :: Xa(:) !! Last accepted point.
@@ -1211,12 +1233,12 @@ contains
          cross = 0
          ok = .false.
          if (trivial(Xb)) return
-         max_offset = max(maxval(abs(Xp - Xa)), 1e-8_pr)
+         max_offset = max(distance(Xp, Xa), 1e-8_pr)
          ! Near a critical point the Jacobian is nearly singular and the
          ! tangent predicts poorly: with the lnK_i - lnK_j specification accept
          ! corrections of the size of the near-critical region.
          if (combo) max_offset = max(max_offset, crossing_lnK)
-         if (maxval(abs(Xb - Xp)) > max_offset) return
+         if (distance(Xb, Xp) > max_offset) return
          do l=1,np
             lb = (l-1)*nc
             if (all(Xa(lb+1:lb+nc)*Xb(lb+1:lb+nc) < 0)) then

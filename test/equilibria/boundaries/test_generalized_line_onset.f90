@@ -97,6 +97,8 @@ contains
       n = size(line%points)
       call assert(n > 2, trim(tag)//" line traced")
       call assert(line%found_unstability, trim(tag)//" a new phase appears")
+      call assert(line%vanished_phase == 0, &
+         trim(tag)//" no phase vanished")
 
       T_end = line%points(n)%T
       w_end = line%points(n)%w
