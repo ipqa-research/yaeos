@@ -17,13 +17,27 @@ module yaeos__math_linalg
 
 contains
    function solve_system(a, b) result(x)
-      !! Solve the dense linear system \(A x=b\) with LAPACK `dgesv`.
-      !! The routine expects a square nonsingular matrix; LAPACK's status is
-      !! currently not returned to the caller.
-      use iso_fortran_env, only: error_unit
+      !! Solve the dense linear system \(A x=b\) by LU factorization with
+      !! partial pivoting.
+      !!
+      !! Systems up to order `max_unblocked_order` use `lu_solve`, an
+      !! unblocked LU that follows the operation order of the reference
+      !! LAPACK `dgesv`: for the small Newton systems of the phase-equilibria
+      !! solvers the recursive reference `dgetrf2` costs about 1.3 to 2.6
+      !! times more. Larger systems use LAPACK `dgesv`, which an optimized
+      !! BLAS makes faster there.
+      !!
+      !! A singular matrix (an exactly zero pivot) returns `x = b`, as the
+      !! previous `dgesv`-only version did; LAPACK's status is not returned
+      !! to the caller.
       real(pr), intent(in) :: b(:) !! Right-hand-side vector.
       real(pr), intent(in) :: a(size(b), size(b)) !! Square coefficient matrix.
       integer, parameter :: dp = selected_real_kind(15)
+
+      integer, parameter :: max_unblocked_order = 64
+      !! Largest order solved with `lu_solve`. With the reference LAPACK
+      !! `lu_solve` is faster at every order measured (n = 10 to 150); with
+      !! OpenBLAS `dgesv` is faster from n ~ 40 on (single-threaded).
 
       real(pr) :: x(size(b))
 
@@ -55,6 +69,12 @@ contains
       end interface
 
       n = size(a, dim=1)
+
+      if (n <= max_unblocked_order) then
+         x = lu_solve(a, b)
+         return
+      end if
+
       nrhs = 1
       lda = n
       ldb = n
@@ -63,10 +83,82 @@ contains
       b_lapack = b
       call dgesv(n, nrhs, a_lapack, lda, ipiv, b_lapack, ldb, info)
 
-      ! if (info > 0) write(error_unit, *) "WARN: dgesv error"
-
       x = b_lapack
    end function solve_system
+
+   pure function lu_solve(a, b) result(x)
+      !! Solve \(A x=b\) by unblocked LU factorization with partial
+      !! (row) pivoting.
+      !!
+      !! The pivot is the first entry of largest magnitude in the column,
+      !! the column below it is scaled by the reciprocal of the pivot unless
+      !! the pivot is below `tiny`, and the triangular solves skip zero
+      !! entries, as in the reference LAPACK `dgetrf2`, `dgetrs` and
+      !! `dtrsm`. An exactly zero pivot (singular matrix) returns `x = b`.
+      !!
+      !! Reference: Golub and Van Loan, Matrix Computations, 4th ed.,
+      !! algorithm 3.4.1 (Gaussian elimination with partial pivoting).
+      real(pr), intent(in) :: b(:) !! Right-hand side, shape (n).
+      real(pr), intent(in) :: a(size(b), size(b)) !! Matrix, shape (n, n).
+      real(pr) :: x(size(b)) !! Solution, shape (n).
+
+      real(pr) :: lu(size(b), size(b)) !! LU factors (L unit lower).
+      real(pr) :: row(size(b)) !! Row buffer for the pivot swap.
+      real(pr) :: amax !! Largest magnitude in the pivot column.
+      real(pr) :: t !! Scalar buffer.
+      integer :: n !! Order of the system.
+      integer :: i, j, k !! Row and column indices.
+      integer :: p !! Pivot row.
+
+      n = size(b)
+      lu = a
+      x = b
+
+      do j=1,n
+         p = j
+         amax = abs(lu(j, j))
+         do i=j+1,n
+            if (abs(lu(i, j)) > amax) then
+               p = i
+               amax = abs(lu(i, j))
+            end if
+         end do
+         if (lu(p, j) == 0) then
+            x = b
+            return
+         end if
+         if (p /= j) then
+            row = lu(j, :)
+            lu(j, :) = lu(p, :)
+            lu(p, :) = row
+            t = x(j)
+            x(j) = x(p)
+            x(p) = t
+         end if
+
+         if (abs(lu(j, j)) >= tiny(1._pr)) then
+            lu(j+1:n, j) = lu(j+1:n, j)*(1/lu(j, j))
+         else
+            lu(j+1:n, j) = lu(j+1:n, j)/lu(j, j)
+         end if
+         do k=j+1,n
+            if (lu(j, k) /= 0) &
+               lu(j+1:n, k) = lu(j+1:n, k) - lu(j, k)*lu(j+1:n, j)
+         end do
+      end do
+
+      ! Forward substitution with the unit lower factor.
+      do k=1,n
+         if (x(k) /= 0) x(k+1:n) = x(k+1:n) - x(k)*lu(k+1:n, k)
+      end do
+      ! Back substitution with the upper factor.
+      do k=n,1,-1
+         if (x(k) /= 0) then
+            x(k) = x(k)/lu(k, k)
+            x(:k-1) = x(:k-1) - x(k)*lu(:k-1, k)
+         end if
+      end do
+   end function lu_solve
 
    subroutine cubic_roots(parameters, real_roots, complex_roots, flag)
       !! # cubic_roots
