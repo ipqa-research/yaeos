@@ -208,7 +208,7 @@ module yaeos__models_association
    end interface
 
 contains
-   subroutine solve_association(self, n, V, T, X, DAiBj, converged)
+   subroutine solve_association(self, n, V, T, X, DAiBj, converged, multiplicity)
       !! # solve_association
       !! Association-system solver.
       !!
@@ -245,6 +245,9 @@ contains
       !! Association strengths for site pairs in the order of X.
       logical, intent(out) :: converged
       !! Whether the residual tolerance was satisfied.
+      integer, optional, intent(in) :: multiplicity(size(X))
+      !! Site counts in X order. A zero count must give a zero column of dg/dX.
+      !! When absent, Newton factors the full Jacobian.
 
       integer :: i_fp
       !! Fixed point iteration count
@@ -256,11 +259,8 @@ contains
       !! Derivative of g respect site fractions
       real(pr) :: res(size(X))
       !! Residual of the system evaluation
-      real(pr) :: J(size(X), size(X))
-      !! Equation system Jacobian
-      real(pr) :: Iden(size(X), size(X))
-      !! Identity matrix
-
+      integer, allocatable :: active(:)
+      real(pr), allocatable :: step(:)
       integer :: i
 
       i_fp = 0
@@ -287,12 +287,11 @@ contains
       ! ========================================================================
       ! Newton iterations
       ! ------------------------------------------------------------------------
-      ! Build identity matrix
-      Iden = 0.0_pr
-
-      do i = 1, size(X)
-         Iden(i,i) = 1.0_pr
-      end do
+      ! Filter by site multiplicity, not mole fraction: a component at
+      ! infinite dilution still needs its physical site fractions.
+      if (present(multiplicity)) then
+         if (any(multiplicity == 0)) active = pack([(i, i=1,size(X))], multiplicity /= 0)
+      end if
 
       ! Newton iterations
       do while (i_nt < self%newton_iterations)
@@ -305,8 +304,21 @@ contains
             return
          end if
 
-         J = Iden - dgdX
-         X = X - solve_system(J, res)
+         if (allocated(active)) then
+            ! The omitted columns of dg/dX are zero. Solve the active rows
+            ! of (I - dg/dX) first; the omitted rows then have unit diagonal.
+            if (size(active) == 0) then
+               X = g
+            else
+               step = newton_step(dgdX(active, active), res(active))
+               ! For an omitted row, X_new = g + (dg/dX_active) * step.
+               g = g + matmul(dgdX(:, active), step)
+               g(active) = X(active) + step
+               X = g
+            end if
+         else
+            X = X + newton_step(dgdX, res)
+         end if
          i_nt = i_nt + 1
       end do
 
@@ -314,5 +326,19 @@ contains
       ! Failed resolution
       ! ------------------------------------------------------------------------
       print *, "WARNING: Bad association solution at ", n, V, T, X, res
+   contains
+      function newton_step(dg, residual) result(dx)
+         real(pr), intent(in) :: dg(:,:)
+         real(pr), intent(in) :: residual(:)
+         real(pr) :: dx(size(residual))
+         real(pr) :: jac(size(residual), size(residual))
+         integer :: k
+
+         jac = -dg
+         do k = 1, size(residual)
+            jac(k,k) = jac(k,k) + 1.0_pr
+         end do
+         dx = -solve_system(jac, residual)
+      end function newton_step
    end subroutine solve_association
 end module yaeos__models_association

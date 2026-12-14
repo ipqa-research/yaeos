@@ -329,11 +329,11 @@ contains
             real(pr) :: cross_strength(size(n), size(n))
 
             cross_strength = DAiBj(:nc, nc+1:)
-            call self%solve(n, V, T, X(:nc), cross_strength, converged)
+            call self%solve(n, V, T, X(:nc), cross_strength, converged, self%sites_a)
          end block
          X(nc+1:) = X(:nc)
       else
-         call self%solve(n, V, T, X, DAiBj, converged)
+         call self%solve(n, V, T, X, DAiBj, converged, [self%sites_a, self%sites_b])
       end if
 
       ! =======================================================================

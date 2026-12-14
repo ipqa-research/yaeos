@@ -8,6 +8,7 @@ program test_pcsaft_association
 
    call test_symmetric_association()
    call test_symmetric_newton()
+   call test_filtered_newton()
    call test_asymmetric_association()
    call test_trace_component_derivatives()
    call test_individual_outputs()
@@ -96,6 +97,29 @@ contains
       call term%residual_helmholtz(n, 100._pr, 303.15_pr, Ar=Ar)
       call assert(close(Ar, -188.73214280430670_pr), "symmetric association with Newton")
    end subroutine test_symmetric_newton
+
+   subroutine test_filtered_newton()
+      type(PCSAFTAssociation) :: term
+      real(pr), parameter :: amounts(4) = [0._pr, 4._pr, 10._pr, 15._pr]
+      real(pr) :: strength(8,8)
+      real(pr) :: full(8)
+      real(pr) :: filtered(8)
+      logical :: converged
+
+      ! Include a donor-only trace species, an acceptor-only species and
+      ! inert components. Compare the full solution, including the omitted rows.
+      term = mixture([1,0,0,0], [0,2,0,0])
+      term%fixed_point_iterations = 0
+      call term%association_strength(amounts, 20._pr, 350._pr, strength)
+      full = 0.5_pr
+      filtered = full
+      call term%solve(amounts, 20._pr, 350._pr, full, strength, converged)
+      call assert(converged, "full Newton converged")
+      call term%solve(amounts, 20._pr, 350._pr, filtered, strength, converged, &
+         [term%sites_a, term%sites_b])
+      call assert(converged, "filtered Newton converged")
+      call assert(maxval(abs(full-filtered)) < 1.e-14_pr, "filtered site fractions")
+   end subroutine test_filtered_newton
 
    subroutine test_asymmetric_association()
       real(pr), parameter :: V = 20._pr ! L
