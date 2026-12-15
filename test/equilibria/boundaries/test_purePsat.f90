@@ -18,8 +18,8 @@ program main
 
    forsus_dir = "build/dependencies/forsus/" // forsus_default_dir
 
-   sus(1) = Substance("methane")
-   sus(2) = Substance("propane")
+   sus(1) = Substance("methane", only=["critical"])
+   sus(2) = Substance("propane", only=["critical"])
 
    model = PengRobinson76(&
       Tc=sus%critical%critical_temperature%value, &
