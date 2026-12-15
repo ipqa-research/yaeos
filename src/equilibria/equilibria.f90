@@ -49,7 +49,8 @@ module yaeos__equilibria
       envelope_max_pressure, envelope_max_points, envelope_not_converged, &
       envelope_step_rejected, envelope_stalled, envelope_user_stop, &
       envelope_min_pressure, envelope_min_temperature, &
-      envelope_phase_fraction_limit, envelope_status_name
+      envelope_phase_fraction_limit, envelope_discontinuity, &
+      envelope_status_name
    use yaeos__equilibria_boundaries_pure_saturation, only: &
       PurePsat, pure_saturation_line
    use yaeos__equilibria_boundaries_phase_envelopes_px, only: &

@@ -14,6 +14,44 @@ module yaeos__models_ar_genericcubic_base
    implicit none
 
 contains
+   pure subroutine cubic_volume_functions(V, B, D1, D2, f, g, fv, gv, fv2, gv2)
+      !! # cubic_volume_functions
+      !! Volume functions \(f\) and \(g\) of a generic cubic equation of
+      !! state and their first two volume derivatives.
+      !!
+      !! # Description
+      !! \[
+      !!   f = \frac{1}{B(\delta_1 - \delta_2)}
+      !!       \ln\frac{V + \delta_1 B}{V + \delta_2 B}, \qquad
+      !!   g = R \ln\left(1 - \frac{B}{V}\right)
+      !! \]
+      !! so that \(A^r = -n g T - D f\). They depend on composition and
+      !! temperature only through \(B\), \(D\) and \(\delta_1\), which a
+      !! volume solve at fixed \(n\) and \(T\) therefore evaluates once.
+      !!
+      !! # References
+      !! 1. M. L. Michelsen, J. M. Mollerup. Thermodynamic Models:
+      !! Fundamentals and Computational Aspects, 2nd ed. Tie-Line
+      !! Publications (2007), ch. 3.
+      real(pr), intent(in) :: V !! Volume [L].
+      real(pr), intent(in) :: B !! Mixture covolume \(B\) [L].
+      real(pr), intent(in) :: D1 !! \(\delta_1\).
+      real(pr), intent(in) :: D2 !! \(\delta_2 = (1 - \delta_1)/(1 + \delta_1)\).
+      real(pr), intent(out) :: f !! \(f\) [1/L].
+      real(pr), intent(out) :: g !! \(g\) [bar L/(mol K)].
+      real(pr), intent(out) :: fv !! \(\partial f/\partial V\).
+      real(pr), intent(out) :: gv !! \(\partial g/\partial V\).
+      real(pr), intent(out) :: fv2 !! \(\partial^2 f/\partial V^2\).
+      real(pr), intent(out) :: gv2 !! \(\partial^2 g/\partial V^2\).
+
+      f = log((V + D1*B)/(V + D2*B))/B/(D1 - D2)
+      g = R*log(1 - B/V)
+      fv = -1/((V + D1*B)*(V + D2*B))
+      gv = R*B/(V*(V - B))
+      fv2 = (-1/(V + D1*B)**2 + 1/(V + D2*B)**2)/B/(D1 - D2)
+      gv2 = R*(1/V**2 - 1/(V - B)**2)
+   end subroutine cubic_volume_functions
+
 
    subroutine GenericCubic_Ar(&
       n, V, T, &
@@ -103,13 +141,8 @@ contains
       ! The f's and g's used here are for Ar, not F (reduced Ar)
       ! This requires to multiply by R all g, f
       ! ------------------------------------------------------------------------
-      f = log((V + D1*B)/(V + D2*B))/B/(D1 - D2)
-      g = R*log(1 - B/V)
-      fv = -1/((V + D1*B)*(V + D2*B))
+      call cubic_volume_functions(V, B, D1, D2, f, g, fv, gv, fv2, gv2)
       fB = -(f + V*fv)/B
-      gv = R*B/(V*(V - B))
-      fv2 = (-1/(V + D1*B)**2 + 1/(V + D2*B)**2)/B/(D1 - D2)
-      gv2 = R*(1/V**2 - 1/(V - B)**2)
 
       ! DERIVATIVES OF f WITH RESPECT TO DELTA1
       auxD2 = (1 + 2/(1 + D1)**2)

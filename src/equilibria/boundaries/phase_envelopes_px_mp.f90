@@ -20,7 +20,7 @@ module yaeos__equilibria_boundaries_phase_envelopes_mp_px
    use yaeos__equilibria_boundaries_auxiliar, only: get_z, composition_range
    use yaeos__equilibria_boundaries_status, only: envelope_running, envelope_max_pressure
    use yaeos__equilibria_boundaries_mp_continuation, only: &
-      MPPoint, mp_residual_core, mp_phases_from_X, mp_solve_point, mp_trace, &
+      MPPoint, mp_append_point, mp_residual_core, mp_phases_from_X, mp_solve_point, mp_trace, &
       mp_wilson_seed
 
    implicit none
@@ -144,6 +144,7 @@ contains
       !! true, the line ends with status `envelope_user_stop`.
 
       type(MPPoint), allocatable :: env_points(:) !! Accepted points.
+      integer :: n_points !! Number of accepted points in `env_points`.
       real(pr), allocatable :: alphas(:) !! \(\alpha\) of the accepted points.
       real(pr) :: X(size(z0)*np + np + 2) !! Vector of variables.
       real(pr) :: lower(size(z0)*np + np + 2) !! Lower bounds of the variables.
@@ -178,6 +179,8 @@ contains
       upper = huge(1._pr)
       call composition_range(z0, zi, lower(nX), upper(nX))
 
+      n_points = 0
+
       allocate(env_points(0), alphas(0), px_envelope%ac(0), px_envelope%Pc(0))
       px_envelope%z0 = z0
       px_envelope%zi = zi
@@ -195,6 +198,7 @@ contains
             optval(iterations, 100), px_envelope%status, lower, upper, reseed=reseed)
       end if
 
+      env_points = env_points(:n_points)
       call move_alloc(env_points, px_envelope%points)
       call move_alloc(alphas, px_envelope%alpha)
 
@@ -228,9 +232,9 @@ contains
          real(pr) :: alpha !! \(\alpha\).
 
          call get_values_from_X(Xp, np, z0, zi, beta_w, x_l, w, betas, P, alpha)
-         env_points = [env_points, MPPoint(&
+         call mp_append_point(env_points, n_points, MPPoint(&
             np=np, nc=nc, betas=betas, P=P, T=T, x_l=x_l, w=w, beta_w=beta_w, &
-            iters=iters, ns=ns, kinds_x=x_kinds, kind_w=w_kind, S=S, dS=dS)]
+            iters=iters, ns=ns, kinds_x=x_kinds, kind_w=w_kind, S=S, dS=dS))
          alphas = [alphas, alpha]
       end subroutine save_point
 
@@ -284,10 +288,10 @@ contains
             do j=1,np
                x_lc(j, :) = zc
             end do
-            env_points = [env_points, MPPoint(&
+            call mp_append_point(env_points, n_points, MPPoint(&
                np=np, nc=nc, betas=Xc(nc*np + 1:nc*np + np), P=Pc, T=T, &
                x_l=x_lc, w=zc, beta_w=beta_w, iters=0, ns=0, &
-               kinds_x=x_kinds, kind_w=w_kind)]
+               kinds_x=x_kinds, kind_w=w_kind))
             alphas = [alphas, ac]
          else
             kind_tmp = w_kind
