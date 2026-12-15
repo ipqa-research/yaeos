@@ -10,6 +10,7 @@ program test_cubic_mixrules
    call test_QMR_RKPR
    call test_QMR_KTDEP
    call test_MHV_SRK
+   call test_aij_volume_only
    print *, ""
 
 contains
@@ -123,5 +124,66 @@ contains
       call assert(allclose([dDidT], [test_dDidT], absolute_tolerance), "MHV_SRK")
       call assert(allclose([dDij], [test_dDij], absolute_tolerance), "MHV_SRK")
    end subroutine
+
+   subroutine test_aij_volume_only
+      !! The QMR and QMRTD combining rules: a_ij computed while
+      !! `solving_volume` is set (values only) equals the full evaluation,
+      !! and the temperature derivatives match central finite differences.
+      use yaeos__models_ar_cubic_quadratic_mixing, only: QMR, QMRTD
+      integer, parameter :: nc = 3
+      real(pr) :: k(nc, nc), k0(nc, nc), Tref(nc, nc)
+      type(QMR) :: qmr_rule
+      type(QMRTD) :: qmrtd_rule
+
+      k = reshape([0.0_pr, 0.05_pr, 0.1_pr, 0.05_pr, 0.0_pr, -0.02_pr, &
+         0.1_pr, -0.02_pr, 0.0_pr], [nc, nc])
+      k0 = reshape([0.0_pr, 0.3_pr, 0.0_pr, 0.3_pr, 0.0_pr, 0.2_pr, &
+         0.0_pr, 0.2_pr, 0.0_pr], [nc, nc])
+      Tref = 250
+      qmr_rule%k = k
+      qmr_rule%l = 0*k
+      qmrtd_rule = QMRTD(k=k, k0=k0, Tref=Tref)
+
+      call check_aij(qmr_rule, "QMR")
+      call check_aij(qmrtd_rule, "QMRTD")
+   end subroutine test_aij_volume_only
+
+   subroutine check_aij(rule, name)
+      !! Checks of `test_aij_volume_only` for one combining rule, with the
+      !! synthetic a_i(T) = a0_i exp(-c_i T), whose derivatives are exact.
+      use yaeos__constants, only: solving_volume
+      use yaeos__models_ar_cubic_quadratic_mixing, only: QMR
+      class(QMR), intent(in) :: rule !! Combining rule to check.
+      character(len=*), intent(in) :: name !! Label of the asserts.
+      integer, parameter :: nc = 3
+      real(pr), parameter :: T = 300 !! Temperature [K].
+      real(pr), parameter :: dT = 1e-3_pr !! Finite-difference step [K].
+      real(pr), parameter :: fd_tol = 1e-7_pr
+      !! Relative; central differences with this step: error ~ 1e-9.
+      real(pr), parameter :: a0(nc) = [1.2_pr, 3.4_pr, 7.5_pr]
+      real(pr), parameter :: c(nc) = [1e-3_pr, 2e-3_pr, 3.5e-3_pr] ! [1/K]
+      real(pr) :: aij(nc, nc), daij(nc, nc), daij2(nc, nc)
+      real(pr) :: aij_v(nc, nc), d_v(nc, nc), d2_v(nc, nc)
+      real(pr) :: ap(nc, nc), am(nc, nc), dp(nc, nc), dm(nc, nc)
+      real(pr) :: a(nc), scale
+
+      a = a0*exp(-c*T)
+      call rule%aij(T, a, -c*a, c**2*a, aij, daij, daij2)
+      solving_volume = .true.
+      call rule%aij(T, a, -c*a, c**2*a, aij_v, d_v, d2_v)
+      solving_volume = .false.
+      call assert(all(aij_v == aij), name // ": a_ij while solving volume")
+
+      a = a0*exp(-c*(T + dT))
+      call rule%aij(T + dT, a, -c*a, c**2*a, ap, dp, d2_v)
+      a = a0*exp(-c*(T - dT))
+      call rule%aij(T - dT, a, -c*a, c**2*a, am, dm, d2_v)
+      scale = maxval(abs(daij))
+      call assert(maxval(abs((ap - am)/(2*dT) - daij)) < fd_tol*scale, &
+         name // ": da_ij/dT against finite differences")
+      scale = maxval(abs(daij2))
+      call assert(maxval(abs((dp - dm)/(2*dT) - daij2)) < fd_tol*scale, &
+         name // ": d2a_ij/dT2 against finite differences")
+   end subroutine check_aij
 
 end program test_cubic_mixrules

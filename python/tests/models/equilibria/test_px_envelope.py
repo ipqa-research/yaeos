@@ -39,7 +39,7 @@ def bubble_line(model, temperature, **kwargs):
 
 def test_status_enum_values():
     """The Python enumeration mirrors the Fortran codes."""
-    assert [s.value for s in EnvelopeStatus] == list(range(12))
+    assert [s.value for s in EnvelopeStatus] == list(range(13))
     assert EnvelopeStatus(1) is EnvelopeStatus.CRITICAL
 
 

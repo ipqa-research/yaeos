@@ -55,12 +55,13 @@ module yaeos__equilibria_boundaries_mp_continuation
    use yaeos__equilibria_boundaries_status, only: &
       envelope_running, envelope_critical, envelope_composition_limit, &
       envelope_max_points, envelope_not_converged, envelope_step_rejected, &
-      envelope_stalled, envelope_user_stop
+      envelope_stalled, envelope_user_stop, envelope_discontinuity
    implicit none
 
    private
 
    public :: MPPoint
+   public :: mp_append_point
    public :: mp_residual_core
    public :: mp_phases_from_X
    public :: mp_solve_point
@@ -152,6 +153,33 @@ module yaeos__equilibria_boundaries_mp_continuation
    end interface
 
 contains
+   subroutine mp_append_point(points, n, point)
+      !! # mp_append_point
+      !! Store `point` after the first `n` used entries of `points`.
+      !!
+      !! # Description
+      !! The capacity doubles when `points` is full, so storing a line of
+      !! \(m\) points copies \(O(m)\) points instead of the \(O(m^2)\) of
+      !! appending with `points = [points, point]`. The caller trims the
+      !! array to `points(:n)` when the line ends.
+      type(MPPoint), allocatable, intent(in out) :: points(:)
+      !! Stored points; only `points(:n)` are used.
+      integer, intent(in out) :: n !! Number of used entries.
+      type(MPPoint), intent(in) :: point !! Point to store.
+
+      integer, parameter :: min_capacity = 16 !! First allocation.
+      type(MPPoint), allocatable :: grown(:) !! Larger copy of `points`.
+
+      if (.not. allocated(points)) allocate(points(0))
+      if (n == size(points)) then
+         allocate(grown(max(min_capacity, 2*size(points))))
+         grown(:n) = points(:n)
+         call move_alloc(grown, points)
+      end if
+      n = n + 1
+      points(n) = point
+   end subroutine mp_append_point
+
 
    subroutine mp_residual_core(&
       model, z, dzda, np, P, T, beta_w, kinds_x, kind_w, lnK, betas, &
@@ -636,7 +664,7 @@ contains
    subroutine mp_trace(&
       nc, np, X, ns0, dS0, log_vars, residual, save_point, check_point, &
       on_critical, max_points, max_iterations, status, lower, upper, &
-      stop_conditions, reseed, allow_jumps, keep_end_point &
+      stop_conditions, reseed, detect_discontinuities, keep_end_point &
       )
       !! # mp_trace
       !! Trace a multiphase phase boundary by continuation.
@@ -649,9 +677,14 @@ contains
       !! [[mp_solve_point]]. The corrected point \(X\) is accepted if
       !!
       !! - the corrector converged,
-      !! - \(\|X - X_p\|_\infty \le \|X_p - X_a\|_\infty\) (the corrector did not
-      !!   jump to another solution; with the near-critical specification below,
-      !!   corrections up to 0.1 are accepted),
+      !! - \(d(X, X_p) \le d(X_p, X_a)\) (the corrector did not jump to
+      !!   another solution; with the near-critical specification below,
+      !!   corrections up to 0.1 are accepted). \(d\) is the largest
+      !!   difference with the \(\ln K\) differences relative to
+      !!   \(\max(1, |\ln K|)\): near a critical point the tangent predicts
+      !!   the \(\ln K\) of trace components poorly (on the oil of
+      !!   Imai et al. 2019 a correct step across a critical point moved
+      !!   \(\ln K \approx -138\) by 0.5),
       !! - it is not the trivial solution (all \(\ln K^l\) of a phase zero),
       !! - all \(\ln K^l\) of a phase change sign only when both points are
       !!   near a critical point (otherwise it is the mirrored solution).
@@ -694,18 +727,17 @@ contains
       !! is shortened to end exactly at the bound, and the line ends there
       !! (`envelope_composition_limit`).
       !!
-      !! **Discontinuities.** With `allow_jumps`, a line that would end
-      !! because no step is accepted continues instead from the last corrected
-      !! point (of this step or the previous one) that was rejected only for
-      !! landing far from its prediction (converged, changing some variable
-      !! by at least 0.1, not trivial, no phase swap), or else from the shortest rejected step corrected with up to
-      !! 200 Newton iterations. With `"stable"` root kinds
-      !! the residuals are discontinuous where the stable root of a phase
-      !! switches; the steps then shrink towards the switch and the line
-      !! continues on the other side of it. Jumps are not taken near a
-      !! critical point: there the corrector may converge to a distant part
-      !! of the same line (e.g. back past a fold), and the line would retrace
-      !! itself instead of crossing the critical point.
+      !! **Discontinuities.** With `"stable"` root kinds the residuals are
+      !! discontinuous where the stable root of a phase switches; the steps
+      !! then shrink towards the switch. With `detect_discontinuities`, a
+      !! line that would end because no step is accepted ends with
+      !! `envelope_discontinuity` (instead of `envelope_stalled`) when a
+      !! corrected point (of this step or the previous one, or the shortest
+      !! rejected step corrected with up to 200 Newton iterations) was
+      !! rejected only for landing far from its prediction (converged,
+      !! changing some variable by at least 0.1, not trivial, no phase swap).
+      !! The line is not continued from that point: on oil B71 it lies on
+      !! another three-phase line. Not checked near a critical point.
       procedure(mp_residual) :: residual !! Residuals without the specification.
       integer, intent(in) :: nc !! Number of components.
       integer, intent(in) :: np !! Number of main phases.
@@ -726,9 +758,9 @@ contains
       procedure(mp_reseed), optional :: reseed
       !! Alternative initial guess, tried once if the first point does not
       !! converge or converges to the trivial solution.
-      logical, optional, intent(in) :: allow_jumps
-      !! Continue across discontinuities of the residuals (see above),
-      !! defaults to false.
+      logical, optional, intent(in) :: detect_discontinuities
+      !! Report lines that end at a discontinuity of the residuals with
+      !! `envelope_discontinuity` (see above), defaults to false.
       logical, optional, intent(in) :: keep_end_point
       !! Keep the point that meets an end condition of `check_point` (e.g.
       !! the first one above the maximum pressure) as the last point of the
@@ -743,7 +775,7 @@ contains
       real(pr) :: dS_min
       !! Smallest step: \(10^{-6}\), or \(10^{-3}\) times the first step if
       !! that is smaller. Below it the line is stalled (or, with
-      !! `allow_jumps`, tries to continue across a discontinuity).
+      !! `detect_discontinuities`, ends at a discontinuity).
       real(pr), parameter :: crossing_lnK = 0.1_pr
       !! Largest \(\max|\ln K|\) at both sides of a critical crossing.
       real(pr), parameter :: secant_lnK = 0.05_pr
@@ -782,10 +814,6 @@ contains
       real(pr) :: S_s !! Copy for the user stop function.
       real(pr) :: dS_s !! Copy for the user stop function.
       real(pr) :: bound !! Bound targeted by the current step.
-      real(pr) :: X_jump(size(X)) !! Last point rejected only for its distance to the prediction.
-      real(pr) :: dF_jump(size(X), size(X)) !! Jacobian at `X_jump`.
-      real(pr) :: S_jump !! Specified value of `X_jump`.
-      real(pr) :: dS_jump !! Step that led to `X_jump`.
 
       integer :: ns !! Specified variable (`-l` near critical).
       integer :: ns_std !! Standard specified variable.
@@ -804,9 +832,7 @@ contains
       integer :: l_entry !! Near-critical phase at the last point.
       integer :: i_entry !! Component with the largest \(\ln K\) at the last point.
       integer :: j_entry !! Component with the smallest \(\ln K\) at the last point.
-      integer :: ns_jump !! Specified variable of `X_jump`.
-      integer :: its_jump !! Newton iterations of `X_jump`.
-      integer :: point_jump !! Point being traced when `X_jump` was found.
+      integer :: point_jump !! Point being traced when `has_jump` was set.
 
       logical :: converged !! The corrector converged.
       logical :: accepted !! The corrected point was accepted.
@@ -817,7 +843,9 @@ contains
       logical :: end_line !! The critical point ends the line.
       logical :: pair_set !! The near-critical pair of components is fixed.
       logical :: jumps !! Continue across discontinuities.
-      logical :: has_jump !! `X_jump` holds a candidate.
+      logical :: has_jump
+      !! A step was rejected only for landing far from its prediction (a
+      !! solution past a discontinuity).
       logical :: keep_end !! Keep the point that ends the line.
       logical :: respecified !! The specification was changed after a rejection at this point.
 
@@ -834,7 +862,7 @@ contains
       iters_max = max_iterations
       dS_min = min(1e-6_pr, 1e-3_pr*abs(dS0))
       jumps = .false.
-      if (present(allow_jumps)) jumps = allow_jumps
+      if (present(detect_discontinuities)) jumps = detect_discontinuities
       has_jump = .false.
       keep_end = .false.
       if (present(keep_end_point)) keep_end = keep_end_point
@@ -937,12 +965,6 @@ contains
             if (jumps .and. converged .and. .not. in_region) then
                if (jump_candidate(X_last, X)) then
                   has_jump = .true.
-                  X_jump = X
-                  dF_jump = dF
-                  S_jump = S
-                  dS_jump = dS
-                  ns_jump = ns
-                  its_jump = its
                   point_jump = point
                end if
             end if
@@ -996,26 +1018,16 @@ contains
             if (converged) then
                if (jump_candidate(X_last, X)) then
                   has_jump = .true.
-                  X_jump = X
-                  dF_jump = dF
-                  S_jump = S
-                  dS_jump = 2*dS
-                  ns_jump = ns
-                  its_jump = its
                end if
             end if
          end if
          if (.not. accepted .and. has_jump) then
-            ! Continue on the other side of a discontinuity.
-            accepted = .true.
-            has_jump = .false.
-            crossed = 0
-            X = X_jump
-            dF = dF_jump
-            S = S_jump
-            ns = ns_jump
-            its = its_jump
-            dS = sign(max(abs(dS_jump), 1e-2_pr), dS_jump)
+            ! A converged solution exists only on the other side of a
+            ! discontinuity: it belongs to another line. End this one at the
+            ! last accepted point.
+            X = X_last
+            status = envelope_discontinuity
+            exit
          end if
 
          if (.not. accepted) then
@@ -1040,7 +1052,7 @@ contains
             call mp_solve_point(&
                residual, np, g, S, X, iters_max, log_vars, lo, hi, F, dF, its, converged)
             if (.not. converged .or. &
-               maxval(abs(X - X_pred)) > max(maxval(abs(X_pred - X_last)), 1e-8_pr)) then
+               distance(X, X_pred) > max(distance(X_pred, X_last), 1e-8_pr)) then
                status = envelope_step_rejected
                exit
             end if
@@ -1219,6 +1231,23 @@ contains
          end do
       end function jump_candidate
 
+      real(pr) function distance(Xa, Xb) result(d)
+         !! Distance between two points used by the acceptance test: the
+         !! largest difference, with each \(\ln K\) difference divided by
+         !! \(\max(1, |\ln K|)\). The \(\ln K\) of a trace component
+         !! (e.g. \(\ln K \approx -138\), a mole fraction of
+         !! \(10^{-60}\)) is poorly predicted where the Jacobian is nearly
+         !! singular, and its absolute change says nothing about a jump to
+         !! another solution.
+         real(pr), intent(in) :: Xa(:) !! Reference point.
+         real(pr), intent(in) :: Xb(:) !! Other point.
+         integer :: nK !! Number of \(\ln K\) variables.
+         nK = nc*np
+         d = max(&
+            maxval(abs(Xb(:nK) - Xa(:nK))/max(1._pr, abs(Xa(:nK)))), &
+            maxval(abs(Xb(nK+1:) - Xa(nK+1:))))
+      end function distance
+
       logical function acceptable(Xa, Xp, Xb, cross) result(ok)
          !! Acceptance test of a corrected point (see [[mp_trace]]).
          real(pr), intent(in) :: Xa(:) !! Last accepted point.
@@ -1232,12 +1261,12 @@ contains
          cross = 0
          ok = .false.
          if (trivial(Xb)) return
-         max_offset = max(maxval(abs(Xp - Xa)), 1e-8_pr)
+         max_offset = max(distance(Xp, Xa), 1e-8_pr)
          ! Near a critical point the Jacobian is nearly singular and the
          ! tangent predicts poorly: with the lnK_i - lnK_j specification accept
          ! corrections of the size of the near-critical region.
          if (combo) max_offset = max(max_offset, crossing_lnK)
-         if (maxval(abs(Xb - Xp)) > max_offset) return
+         if (distance(Xb, Xp) > max_offset) return
          do l=1,np
             lb = (l-1)*nc
             if (all(Xa(lb+1:lb+nc)*Xb(lb+1:lb+nc) < 0)) then
