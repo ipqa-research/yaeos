@@ -16,6 +16,12 @@ module yaeos__equilibria_boundaries_generalized_isopleths
    !! \(\ln P\) of the event. A point that fails to converge in the middle
    !! of the line is retried with half the step.
    !!
+   !! A step lowers a phase fraction by at most 80% of its value (5-fold),
+   !! until it is below 1e-9, so a vanishing phase is resolved on a
+   !! logarithmic scale: its fraction falls geometrically to the end of
+   !! the line instead of dropping to zero in one long step. The index of
+   !! the vanished phase is reported in `vanished_phase`.
+   !!
    !! # Examples
    !! ```fortran
    !! line = create_generalized_isoz_line(model, nc, np, nstab, kinds_x, kind_w, &
@@ -26,7 +32,6 @@ module yaeos__equilibria_boundaries_generalized_isopleths
    use yaeos__constants, only: pr, R
    use yaeos__models_ar, only: ArModel
    use yaeos__equilibria_equilibrium_state, only: MPEquilibriumState, MPEquilibriumState_from_X
-   use yaeos__equilibria_stability, only: tm
    use yaeos__math, only: solve_system
    implicit none
 
@@ -55,6 +60,12 @@ module yaeos__equilibria_boundaries_generalized_isopleths
       !! Composition of the lowest \(tm\) minimum at the first unstable
       !! state (reached from the rows of `ws_stab`); allocated only when
       !! `found_unstability`.
+      integer :: vanished_phase = 0
+      !! Index in `points(:)%betas` (main phases \(1, \dots, np\), then
+      !! \(np+1\) for the reference phase) of the phase whose fraction
+      !! became negative and ended the line; 0 if the line did not end
+      !! because a phase vanished. The last stored point lies within
+      !! \(10^{-6}\) in \(\ln T\) and \(\ln P\) of the vanishing state.
    end type GeneralizedIsoZLine
 
    real(pr), parameter :: minT = 100
@@ -127,6 +138,10 @@ contains
       integer :: iters
       integer :: max_iters = 1000
       type(MPEquilibriumState) :: point
+      type(MPEquilibriumState), allocatable :: points(:)
+      !! Saved points; only `points(:n_points)` are used (the capacity
+      !! doubles when full, see `store`).
+      integer :: n_points !! Number of saved points.
 
       logical :: found_unstability
 
@@ -155,6 +170,8 @@ contains
       integer :: end_event !! Event that ends the line.
       real(pr) :: w_event(nc) !! Most unstable trial phase found at the point.
       real(pr) :: w_end(nc) !! Same, at the event that ends the line.
+      integer :: i_vanished !! Most negative phase fraction at the point.
+      integer :: i_vanished_end !! Same, at the event that ends the line.
 
       logical :: locating !! Bisecting the last step to locate the event.
       logical :: have_lo !! A good state was found inside the last step.
@@ -175,6 +192,13 @@ contains
       !! Bisect the last step while it changes \(\ln T\) or \(\ln P\) by
       !! more than this, so the line ends this close to the onset of
       !! the instability.
+      real(pr), parameter :: beta_shrink = 0.8_pr
+      !! Largest fraction of a falling phase fraction that one step may
+      !! remove: 0.8 lets it fall at most 5-fold per step, like the
+      !! growth of an appearing phase at the start of a line.
+      real(pr), parameter :: beta_floor = 1e-9_pr
+      !! Phase fractions below this one are not limited by
+      !! `beta_shrink`, so the line reaches the vanishing point.
 
       ns = ns0
       S = S0
@@ -192,7 +216,8 @@ contains
       X = [log([(x_l0(i, :)/w0, i=1,np)]), betas0, log(P0), log(T0)]
 
       i_point = 0
-      allocate(create_generalized_isoz_line%points(0))
+      allocate(points(0))
+      n_points = 0
 
       iters = 0
       have_saved = .false.
@@ -236,6 +261,7 @@ contains
                w_event = ws_min(minloc(tms, dim=1), :)
             else if (any(point%betas < -1e-20)) then
                event = event_phase_vanished
+               i_vanished = minloc(point%betas, dim=1)
             end if
          else
             event = event_not_converged
@@ -257,6 +283,8 @@ contains
                if (event /= event_not_converged) then
                   end_event = event
                   if (event == event_unstable) w_end = w_event
+                  if (event == event_phase_vanished) &
+                     i_vanished_end = i_vanished
                end if
             end if
             if (located()) exit line_tracing
@@ -273,6 +301,7 @@ contains
           case(event_unstable, event_phase_vanished)
             end_event = event
             if (event == event_unstable) w_end = w_event
+            if (event == event_phase_vanished) i_vanished_end = i_vanished
             if (.not. have_saved) then
                call finish()
                exit line_tracing
@@ -295,9 +324,7 @@ contains
          ! ==============================================================
          ! If it did not exit, save the point and estimate the next one
          ! --------------------------------------------------------------
-         create_generalized_isoz_line%points = [&
-            create_generalized_isoz_line%points, point &
-            ]
+         call store(point)
          X_saved = X
          have_saved = .true.
          ! Let the step grow back after a bisection that did not end the line
@@ -326,12 +353,42 @@ contains
             dX = dX/2
          end do
 
+         ! A phase fraction heading to zero falls by at most a factor
+         ! 1/(1 - beta_shrink) per step, so the vanishing point is
+         ! approached geometrically, as an appearing phase grows at the
+         ! start of a line. The whole step is scaled to keep its
+         ! direction. Below beta_floor the step may cross zero, and the
+         ! end of the line is located by bisection.
+         do i=iBetas(1), iBetas(np+1)
+            if (X(i) > beta_floor .and. dX(i) < -beta_shrink*X(i)) then
+               dX = dX*(beta_shrink*X(i)/abs(dX(i)))
+            end if
+         end do
+
          dX_step = dX
          X = X + dX
          S = X(ns)
       end do line_tracing
 
+      create_generalized_isoz_line%points = points(:n_points)
+
    contains
+
+      subroutine store(p)
+         !! Save `p` after the `n_points` saved points; the capacity of
+         !! `points` doubles when full, so a line of m points copies O(m)
+         !! states instead of O(m^2).
+         type(MPEquilibriumState), intent(in) :: p !! State to save.
+         integer, parameter :: min_capacity = 16 !! First allocation.
+         type(MPEquilibriumState), allocatable :: grown(:)
+         if (n_points == size(points)) then
+            allocate(grown(max(min_capacity, 2*size(points))))
+            grown(:n_points) = points(:n_points)
+            call move_alloc(grown, points)
+         end if
+         n_points = n_points + 1
+         points(n_points) = p
+      end subroutine store
 
       subroutine try_fraction(f)
          !! Solve next the state at the fraction `f` of the last step.
@@ -351,8 +408,7 @@ contains
             <= onset_tol
          if (.not. located) return
          if (have_lo) then
-            create_generalized_isoz_line%points = [&
-               create_generalized_isoz_line%points, point_lo]
+            call store(point_lo)
          end if
          call finish()
       end function located
@@ -363,6 +419,8 @@ contains
             found_unstability = .true.
             create_generalized_isoz_line%found_unstability = .true.
             create_generalized_isoz_line%w_more_stable = w_end
+         else if (end_event == event_phase_vanished) then
+            create_generalized_isoz_line%vanished_phase = i_vanished_end
          end if
       end subroutine finish
 
@@ -632,10 +690,18 @@ contains
       !! # Description
       !! Successive substitution on the trial-phase mole numbers,
       !! \(\ln W_i^{k+1} = d_i - \ln\phi_i(W^k)\), which decreases \(tm\)
-      !! at every iteration (Michelsen and Mollerup, 2004, ch. 10). It stops
-      !! when \(\ln W\) changes by less than `ss_tol` or after
-      !! `ss_max_iters` iterations. The result is never above the \(tm\) of
-      !! `w0`. Stationary points with \(tm = 0\) include `z` itself.
+      !! at every iteration (Michelsen and Mollerup, 2004, ch. 10). The
+      !! \(tm\) of each iterate comes from the \(\ln\phi\) the iteration
+      !! already needs: \(tm = 1 + \sum_i W_i (\ln W_i + \ln\phi_i - d_i
+      !! - 1)\). The result is the lowest \(tm\) of the iterates, so it is
+      !! never above the \(tm\) of `w0`.
+      !!
+      !! It stops when \(\ln W\) changes by less than `ss_tol`, after
+      !! `ss_max_iters` iterations, or when \(|tm| <\) `tm_zero` for
+      !! `zero_iters` iterations in a row. The last case is convergence to
+      !! a stationary point with \(tm = 0\) (`z` itself or a phase in
+      !! equilibrium with it), which successive substitution approaches
+      !! slowly and which says the trial phase does not destabilize `z`.
       !!
       !! # References
       !! 1. M. L. Michelsen, J. M. Mollerup. Thermodynamic Models:
@@ -648,8 +714,20 @@ contains
       real(pr), intent(in) :: T !! Temperature [K].
       real(pr), intent(out) :: w(:) !! Composition at the minimum found.
 
-      integer, parameter :: ss_max_iters = 100 !! Iteration limit.
+      integer, parameter :: ss_max_iters = 100
+      !! Iteration limit. In the multiphase-paper workflow (5 fluids) the
+      !! slowest trial phase that destabilizes `z` needs 57 iterations to
+      !! reach \(tm < -10^{-3}\).
       real(pr), parameter :: ss_tol = 1e-8_pr !! Tolerance on \(\ln W\).
+      real(pr), parameter :: tm_zero = 1e-5_pr
+      !! \(|tm|\) below this counts as zero: 1% of the instability
+      !! threshold (\(-10^{-3}\)) of [[create_generalized_isoz_line]].
+      integer, parameter :: zero_iters = 3
+      !! Iterations in a row with \(|tm| <\) `tm_zero` that end the
+      !! search. Replaying the 3471 searches of the multiphase-paper
+      !! workflow, this halves the iterations (64417 to 30124) and gives
+      !! the same stable/unstable verdict in every search (2 in a row
+      !! also does; capping at 10 iterations misses 18 instabilities).
       real(pr), parameter :: lnW_min = -700._pr
       !! Lower bound of \(\ln W_i\), avoids underflow to zero.
 
@@ -657,31 +735,41 @@ contains
       real(pr) :: lnphi(size(z))
       real(pr) :: lnW(size(z))
       real(pr) :: lnW_new(size(z))
+      real(pr) :: W_it(size(z)) !! Trial mole numbers of the iterate.
+      real(pr) :: tm_it !! \(tm\) of the iterate.
       real(pr) :: V
       integer :: it
+      integer :: n_zero !! Iterations in a row with \(|tm| <\) `tm_zero`.
 
       call model%lnphi_pt(z, P=P, T=T, V=V, root_type="stable", lnPhi=lnphi)
       d = log(z) + lnphi
 
       lnW = log(max(w0, exp(lnW_min)))
-      min_tm_from = tm(model, z, exp(lnW), P, T, d=d)
+      min_tm_from = huge(1._pr)
       w = w0
+      n_zero = 0
       do it=1,ss_max_iters
+         W_it = exp(lnW)
          call model%lnphi_pt(&
-            exp(lnW), P=P, T=T, V=V, root_type="stable", lnPhi=lnphi)
+            W_it, P=P, T=T, V=V, root_type="stable", lnPhi=lnphi)
+         tm_it = 1 + sum(W_it*(lnW + lnphi - d - 1))
+         if (tm_it < min_tm_from) then
+            min_tm_from = tm_it
+            w = W_it/sum(W_it)
+         end if
+
+         if (abs(tm_it) < tm_zero) then
+            n_zero = n_zero + 1
+            if (n_zero >= zero_iters) exit
+         else
+            n_zero = 0
+         end if
+
          lnW_new = max(d - lnphi, lnW_min)
          if (any(isnan(lnW_new))) exit
-         if (maxval(abs(lnW_new - lnW)) < ss_tol) then
-            lnW = lnW_new
-            exit
-         end if
+         if (maxval(abs(lnW_new - lnW)) < ss_tol) exit
          lnW = lnW_new
       end do
-
-      if (tm(model, z, exp(lnW), P, T, d=d) < min_tm_from) then
-         min_tm_from = tm(model, z, exp(lnW), P, T, d=d)
-         w = exp(lnW)/sum(exp(lnW))
-      end if
    end function min_tm_from
 
    subroutine solve_generalized_point( &

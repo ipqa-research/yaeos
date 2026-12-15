@@ -4820,6 +4820,9 @@ class ArModel(ABC):
               unstable row of `ws_stability` (not the row itself).
             - found_unstability: boolean indicating if an unstable point was
               found, that is a minimized :math:`tm` below -1e-3.
+            - vanished_phase: column of `betas` (0-based; the last column is
+              the reference phase) of the phase whose fraction went to zero
+              and ended the line, or None if no phase vanished.
             - kinds_x: kinds of the main phases (as given)
             - kind_w: kind of the reference phase (as given)
 
@@ -4839,25 +4842,32 @@ class ArModel(ABC):
             number_of_phases=x_l0.shape[0], kinds_x=kinds_x, kind_w=kind_w
         )
 
-        x_ls, ws, betas, ts, ps, w_more_stable, found_unstability = (
-            yaeos_c.generalized_isopleth(
-                id=self.id,
-                kinds_x=kinds_x_as_number,
-                kind_w=kind_w_as_number,
-                z=z,
-                x_l0=x_l0,
-                w0=w0,
-                betas0=betas0,
-                p0=p0,
-                t0=t0,
-                spec_variable=spec_variable,
-                spec_variable_value=spec_variable_value,
-                ns0=ns0,
-                s0=s0,
-                ds0=ds0,
-                ws_stab=ws_stability,
-                max_points=max_points,
-            )
+        (
+            x_ls,
+            ws,
+            betas,
+            ts,
+            ps,
+            w_more_stable,
+            found_unstability,
+            vanished_phase,
+        ) = yaeos_c.generalized_isopleth(
+            id=self.id,
+            kinds_x=kinds_x_as_number,
+            kind_w=kind_w_as_number,
+            z=z,
+            x_l0=x_l0,
+            w0=w0,
+            betas0=betas0,
+            p0=p0,
+            t0=t0,
+            spec_variable=spec_variable,
+            spec_variable_value=spec_variable_value,
+            ns0=ns0,
+            s0=s0,
+            ds0=ds0,
+            ws_stab=ws_stability,
+            max_points=max_points,
         )
 
         msk = ~np.isnan(ts)
@@ -4869,6 +4879,9 @@ class ArModel(ABC):
             "P": ps[msk],
             "w_more_stable": w_more_stable,
             "found_unstability": found_unstability,
+            "vanished_phase": (
+                int(vanished_phase) - 1 if vanished_phase > 0 else None
+            ),
             "kinds_x": kinds_x,
             "kind_w": kind_w,
         }
