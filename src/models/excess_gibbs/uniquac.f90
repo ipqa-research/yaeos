@@ -22,7 +22,6 @@ module yaeos__models_ge_uniquac
    !!
    use yaeos__constants, only: pr, R
    use yaeos__models_ge, only: GeModel
-   use yaeos__math, only: derivative_dxk_dni, derivative_d2xk_dnidnj
    implicit none
 
    type, extends(GeModel) :: UNIQUAC
@@ -141,7 +140,7 @@ contains
       ! Main terms
       real(pr) :: thetak(size(n))
       real(pr) :: dthetak_dni(size(n), size(n))
-      real(pr) :: d2thetak_dnidnj(size(n), size(n), size(n))
+      real(pr), allocatable :: d2thetak_dnidnj(:,:,:)
 
       real(pr) :: tau(size(n), size(n)) !! UNIQUAC \(\tau_{lk}\) matrix.
       real(pr) :: dtau(size(n), size(n))
@@ -210,6 +209,9 @@ contains
       ! =======================================================================
       ! Logical variables
       ! -----------------------------------------------------------------------
+      ! O(nc^3) work arrays go on the heap, also with -fstack-arrays
+      allocate(d2thetak_dnidnj(size(n), size(n), size(n)))
+
       dt = present(GeT)
       dt2 = present(GeT2)
       dn = present(Gen)

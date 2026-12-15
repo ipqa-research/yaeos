@@ -153,9 +153,14 @@ contains
       integer :: i !! Loop index `i`.
       integer :: j !! Loop index `j`.
       integer :: nc !! Number of components.
-      real(pr) :: a(size(ai), size(ai), size(ai))
-      real(pr) :: dadt(size(ai), size(ai), size(ai))
-      real(pr) :: dadt2(size(ai), size(ai), size(ai))
+      real(pr), allocatable :: a(:,:,:)
+      real(pr), allocatable :: dadt(:,:,:)
+      real(pr), allocatable :: dadt2(:,:,:)
+
+      ! O(nc^3) work arrays go on the heap, also with -fstack-arrays
+      allocate(a(size(ai), size(ai), size(ai)))
+      allocate(dadt(size(ai), size(ai), size(ai)))
+      allocate(dadt2(size(ai), size(ai), size(ai)))
 
       nc = size(ai)
 
@@ -198,12 +203,15 @@ contains
       real(pr), intent(out) :: dBi(:) !! \(\frac{dB}{dn_i}\)
       real(pr), intent(out) :: dBij(:, :) !! \(\frac{d^2B}{dn_{ij}}\)
 
-      real(pr) :: bijk(size(n), size(n), size(n))
+      real(pr), allocatable :: bijk(:,:,:)
 
       integer :: i !! Loop index `i`.
       integer :: j !! Loop index `j`.
       integer :: l !! Loop index `l`.
       integer :: nc !! Number of components.
+
+      ! O(nc^3) work arrays go on the heap, also with -fstack-arrays
+      allocate(bijk(size(n), size(n), size(n)))
 
       nc = size(n)
 
@@ -275,8 +283,12 @@ contains
       integer :: j !! Loop index `j`.
       integer :: l !! Loop index `l`.
 
-      real(pr) :: k(size(ai), size(ai), size(ai)) !! Ternary interaction parameters \(k_{ijk}\)
-      real(pr) :: zeros(size(ai), size(ai), size(ai))
+      real(pr), allocatable :: k(:,:,:) !! Ternary interaction parameters \(k_{ijk}\)
+      real(pr), allocatable :: zeros(:,:,:)
+
+      ! O(nc^3) work arrays go on the heap, also with -fstack-arrays
+      allocate(k(size(ai), size(ai), size(ai)))
+      allocate(zeros(size(ai), size(ai), size(ai)))
 
       k = self%k
       zeros = 0
@@ -314,10 +326,16 @@ contains
       integer :: l !! Loop index `l`.
       integer :: nc !! Number of components.
 
-      real(pr) :: c(size(ai), size(ai), size(ai))
-      real(pr) :: k(size(ai), size(ai), size(ai)) !! Ternary interaction parameters \(k_{ijk}\)
-      real(pr) :: dkdt(size(ai), size(ai), size(ai))
-      real(pr) :: dkdt2(size(ai), size(ai), size(ai))
+      real(pr), allocatable :: c(:,:,:)
+      real(pr), allocatable :: k(:,:,:) !! Ternary interaction parameters \(k_{ijk}\)
+      real(pr), allocatable :: dkdt(:,:,:)
+      real(pr), allocatable :: dkdt2(:,:,:)
+
+      ! O(nc^3) work arrays go on the heap, also with -fstack-arrays
+      allocate(c(size(ai), size(ai), size(ai)))
+      allocate(k(size(ai), size(ai), size(ai)))
+      allocate(dkdt(size(ai), size(ai), size(ai)))
+      allocate(dkdt2(size(ai), size(ai), size(ai)))
 
       nc = size(ai)
       k = 0
