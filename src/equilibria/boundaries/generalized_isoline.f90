@@ -138,6 +138,10 @@ contains
       integer :: iters
       integer :: max_iters = 1000
       type(MPEquilibriumState) :: point
+      type(MPEquilibriumState), allocatable :: points(:)
+      !! Saved points; only `points(:n_points)` are used (the capacity
+      !! doubles when full, see `store`).
+      integer :: n_points !! Number of saved points.
 
       logical :: found_unstability
 
@@ -212,7 +216,8 @@ contains
       X = [log([(x_l0(i, :)/w0, i=1,np)]), betas0, log(P0), log(T0)]
 
       i_point = 0
-      allocate(create_generalized_isoz_line%points(0))
+      allocate(points(0))
+      n_points = 0
 
       iters = 0
       have_saved = .false.
@@ -319,9 +324,7 @@ contains
          ! ==============================================================
          ! If it did not exit, save the point and estimate the next one
          ! --------------------------------------------------------------
-         create_generalized_isoz_line%points = [&
-            create_generalized_isoz_line%points, point &
-            ]
+         call store(point)
          X_saved = X
          have_saved = .true.
          ! Let the step grow back after a bisection that did not end the line
@@ -367,7 +370,25 @@ contains
          S = X(ns)
       end do line_tracing
 
+      create_generalized_isoz_line%points = points(:n_points)
+
    contains
+
+      subroutine store(p)
+         !! Save `p` after the `n_points` saved points; the capacity of
+         !! `points` doubles when full, so a line of m points copies O(m)
+         !! states instead of O(m^2).
+         type(MPEquilibriumState), intent(in) :: p !! State to save.
+         integer, parameter :: min_capacity = 16 !! First allocation.
+         type(MPEquilibriumState), allocatable :: grown(:)
+         if (n_points == size(points)) then
+            allocate(grown(max(min_capacity, 2*size(points))))
+            grown(:n_points) = points(:n_points)
+            call move_alloc(grown, points)
+         end if
+         n_points = n_points + 1
+         points(n_points) = p
+      end subroutine store
 
       subroutine try_fraction(f)
          !! Solve next the state at the fraction `f` of the last step.
@@ -387,8 +408,7 @@ contains
             <= onset_tol
          if (.not. located) return
          if (have_lo) then
-            create_generalized_isoz_line%points = [&
-               create_generalized_isoz_line%points, point_lo]
+            call store(point_lo)
          end if
          call finish()
       end function located

@@ -22,7 +22,7 @@ module yaeos__equilibria_boundaries_phase_envelopes_mp
       envelope_running, envelope_max_pressure, envelope_min_pressure, &
       envelope_min_temperature, envelope_phase_fraction_limit
    use yaeos__equilibria_boundaries_mp_continuation, only: &
-      MPPoint, mp_residual_core, mp_phases_from_X, mp_solve_point, mp_trace, &
+      MPPoint, mp_append_point, mp_residual_core, mp_phases_from_X, mp_solve_point, mp_trace, &
       mp_wilson_seed
 
    implicit none
@@ -157,6 +157,7 @@ contains
       !! temperature when both temperature and pressure are decreasing.
 
       type(MPPoint), allocatable :: env_points(:) !! Accepted points.
+      integer :: n_points !! Number of accepted points in `env_points`.
       real(pr) :: X(size(z)*np + np + 2) !! Vector of variables.
       real(pr) :: max_P !! Maximum pressure [bar].
       logical :: anb !! Allow negative betas.
@@ -186,6 +187,8 @@ contains
       X(nX - 1) = log(P0)
       X(nX) = log(T0)
 
+      n_points = 0
+
       allocate(env_points(0), pt_envelope%Tc(0), pt_envelope%Pc(0))
 
       ! With "stable" root kinds the residuals jump where the stable root of
@@ -207,6 +210,7 @@ contains
             detect_discontinuities=jumps, keep_end_point=.true.)
       end if
 
+      env_points = env_points(:n_points)
       call move_alloc(env_points, pt_envelope%points)
 
    contains
@@ -241,9 +245,9 @@ contains
          real(pr) :: T !! Temperature [K].
 
          call get_values_from_X(Xp, np, z, beta_w, x_l, w, betas, P, T)
-         env_points = [env_points, MPPoint(&
+         call mp_append_point(env_points, n_points, MPPoint(&
             np=np, nc=nc, betas=betas, P=P, T=T, x_l=x_l, w=w, beta_w=beta_w, &
-            iters=iters, ns=ns, kinds_x=x_kinds, kind_w=w_kind, S=S, dS=dS)]
+            iters=iters, ns=ns, kinds_x=x_kinds, kind_w=w_kind, S=S, dS=dS))
       end subroutine save_point
 
       integer function check_point(X_last, Xp)
