@@ -78,3 +78,64 @@ def test_liquid_liquid_start_finds_the_cloud_point(case):
     cps = list(zip(env.critical_temperatures, env.critical_pressures))
     assert len(cps) == 3
     assert (tc, pc) == pytest.approx(cps[0], rel=1e-5)
+
+
+class _StubModel:
+    """Stability tests of a mixture that is unstable in given T windows.
+
+    ``tm`` is negative inside the windows and positive outside; the trial
+    phase of the stability analysis depends on the temperature, so the
+    tracking of the trial phase can be followed.
+    """
+
+    def __init__(self, windows):
+        self.windows = windows
+
+    def _unstable(self, t):
+        return any(lo <= t <= hi for lo, hi in self.windows)
+
+    def stability_analysis(self, z, pressure, temperature):
+        w = np.array([temperature / 1000.0, 1 - temperature / 1000.0])
+        tm = -1e-3 if self._unstable(temperature) else 1e-3
+        return {"w": w, "tm": tm}, {}
+
+    def stability_tm(self, z, w, pressure, temperature):
+        return -1e-3 if self._unstable(temperature) else 1e-3
+
+
+def _track(windows, t0, t_max=400.0, dt=2.0, scan_dt=10.0):
+    return yaeos.core.ArModel._track_unstable_phase(
+        _StubModel(windows),
+        np.array([0.5, 0.5]),
+        1500.0,
+        t0,
+        np.array([0.1, 0.9]),
+        t_max,
+        dt,
+        scan_dt,
+    )
+
+
+def test_tracking_stops_at_the_upper_limit_of_one_region():
+    """With one unstable region the seed is just below its upper limit."""
+    t, w = _track([(0.0, 299.0)], t0=250.0)
+    assert t == pytest.approx(298.0)
+    assert w == pytest.approx([0.298, 0.702])
+
+
+def test_tracking_jumps_to_a_second_region_at_higher_temperature():
+    """A stable gap does not stop the search: use the hotter region.
+
+    The first region found going up (below 299 K) is unstable, the gap up to
+    339 K is stable and a second region (340-361 K) is unstable again. The
+    seed must be on the higher-temperature one.
+    """
+    t, w = _track([(0.0, 299.0), (340.0, 361.0)], t0=250.0)
+    assert t == pytest.approx(360.0)
+    assert w == pytest.approx([0.36, 0.64])
+
+
+def test_tracking_ignores_the_region_above_t_max():
+    """Instability above the highest temperature to look at is not used."""
+    t, _ = _track([(0.0, 299.0), (420.0, 450.0)], t0=250.0, t_max=400.0)
+    assert t == pytest.approx(298.0)

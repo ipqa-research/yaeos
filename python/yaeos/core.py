@@ -3294,7 +3294,14 @@ class ArModel(ABC):
     # Phase envelopes
     # -------------------------------------------------------------------------
     def _track_unstable_phase(
-        self, z, pressure: float, t0: float, w0, t_max: float, dt: float
+        self,
+        z,
+        pressure: float,
+        t0: float,
+        w0,
+        t_max: float,
+        dt: float,
+        scan_dt: float = 10.0,
     ):
         """Raise the temperature while a trial phase keeps being unstable.
 
@@ -3302,8 +3309,12 @@ class ArModel(ABC):
         increased in steps of ``dt``. At each temperature the candidate trial
         phases are the minimum of the stability analysis and the previous
         trial phase; the one with the lowest :math:`tm` is kept while it is
-        negative (unstable). The result is the highest temperature found
-        below the cloud point, within ``dt``, and its trial phase.
+        negative (unstable). At the first stable temperature the region above
+        is scanned up to ``t_max`` in steps of ``scan_dt``: if it is unstable
+        again (a second liquid-liquid region, stable in between) the tracking
+        restarts there, so the result is the highest-temperature unstable
+        region found, within ``dt`` of its upper limit. Stable gaps narrower
+        than ``scan_dt`` are not detected.
 
         Parameters
         ----------
@@ -3318,31 +3329,50 @@ class ArModel(ABC):
         t_max : float
             Highest temperature [K] to reach
         dt : float
-            Temperature step [K]
+            Temperature step [K] of the tracking
+        scan_dt : float, optional
+            Temperature step [K] of the scan for another unstable region
+            above the one tracked, by default 10.0
 
         Returns
         -------
         tuple[float, numpy.ndarray]
             Temperature [K] and trial phase mole fractions
         """
+
+        def most_unstable(t, w_prev):
+            """Trial phase with the lowest tm at ``t`` and that tm."""
+            w_stab = np.asarray(
+                self.stability_analysis(z, pressure, t)[0]["w"], dtype=float
+            )
+            candidates = [w_stab, w_prev]
+            tms = [self.stability_tm(z, c, pressure, t) for c in candidates]
+            best = int(np.argmin(tms))
+            return candidates[best], tms[best]
+
         t = t0
         w = np.asarray(w0, dtype=float)
-        while t + dt <= t_max:
-            t_next = t + dt
-            w_stab = np.asarray(
-                self.stability_analysis(z, pressure, t_next)[0]["w"],
-                dtype=float,
-            )
-            candidates = [w_stab, w]
-            tms = [
-                self.stability_tm(z, c, pressure, t_next) for c in candidates
-            ]
-            best = int(np.argmin(tms))
-            if tms[best] >= 0:
-                break
-            t = t_next
-            w = candidates[best]
-        return t, w
+        while True:
+            # Track the unstable phase up to its upper temperature limit
+            while t + dt <= t_max:
+                w_next, tm = most_unstable(t + dt, w)
+                if tm >= 0:
+                    break
+                t += dt
+                w = w_next
+
+            # Look for another unstable region at higher temperatures
+            t_scan = t + dt + scan_dt
+            found = False
+            while t_scan <= t_max:
+                w_next, tm = most_unstable(t_scan, w)
+                if tm < 0:
+                    t, w = t_scan, w_next
+                    found = True
+                    break
+                t_scan += scan_dt
+            if not found:
+                return t, w
 
     def phase_envelope_pt(
         self,
