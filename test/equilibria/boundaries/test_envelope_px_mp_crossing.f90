@@ -7,14 +7,16 @@ program test_envelope_px_mp_crossing
    !!   point matches an independent critical-point calculation, the phase
    !!   kinds are swapped after it and every point satisfies isofugacity
    !!   and the material balance. Default ("stable") kinds give the same CP.
-   !! - Binary towards the critical point: the line stops at it.
+   !! - Binary towards the critical point: the line ends exactly at it.
    !! - Binary with `max_pressure`: no point above the limit.
    !! - Binary towards the pure heavy component: the step is limited so
-   !!   that \(z\) stays in [0, 1] and the line ends at the pure-component
-   !!   vapor pressure.
+   !!   that \(z\) stays in [0, 1] and the line ends exactly at the
+   !!   pure-component vapor pressure.
+   !! - Each line reports why it ended (`status`).
    !! - Formatted output (`write`) has one row per point.
    use yaeos, only: pr, CubicEoS, PengRobinson76, EquilibriumState, &
-      saturation_pressure, critical_point, spec_CP, PXEnvelMP, px_envelope
+      saturation_pressure, critical_point, spec_CP, PXEnvelMP, px_envelope, &
+      envelope_critical, envelope_max_points, envelope_max_pressure, envelope_composition_limit
    use testing_aux, only: assert, test_title
    implicit none
 
@@ -69,6 +71,7 @@ contains
       n = size(env%points)
 
       call assert(n == 80, "Ternary Px MP: all requested points computed")
+      call assert(env%status == envelope_max_points, "Ternary Px MP: status is max_points")
       call assert(abs(env%points(1)%P - sat%P) < 1e-6_pr*sat%P, "Ternary Px MP: first point is the seed")
 
       ! Critical point
@@ -97,7 +100,11 @@ contains
          call assert(maxval(abs(log(env%points(i)%x_l(1, :)) + lnphi_x &
             - log(env%points(i)%w) - lnphi_w)) < 1e-7_pr, &
             "Ternary Px MP: isofugacity at every point")
-         if (i > 1) call assert(env%alpha(i) > env%alpha(i-1), "Ternary Px MP: alpha increases monotonically")
+         if (i > 1 .and. i <= n_before) &
+            call assert(env%alpha(i) > env%alpha(i-1), "Ternary Px MP: alpha increases up to the CP")
+         if (i > 1) call assert(abs(env%alpha(i) - env%alpha(i-1)) < 0.06_pr &
+            .and. abs(log(env%points(i)%P/env%points(i-1)%P)) < 0.25_pr, &
+            "Ternary Px MP: no jumps between consecutive points")
       end do
 
       ! Without kinds the "stable" roots are used: same critical point
@@ -156,6 +163,9 @@ contains
       call assert(abs(cp%T - T) < 1e-6_pr, "Binary Px MP: independent CP converged")
       call assert(abs(env%points(n)%P - cp%P) < 1._pr, "Binary Px MP: line ends at the binary critical pressure")
       call assert(all(env%points%P <= cp%P + 0.1_pr), "Binary Px MP: no point beyond the critical pressure")
+      call assert(env%status == envelope_critical, "Binary Px MP: status is critical")
+      call assert(abs(env%points(n)%x_l(1, 1) - env%points(n)%w(1)) < 1e-12_pr &
+         .and. abs(env%points(n)%P - cp%P) < 1e-4_pr*cp%P, "Binary Px MP: last point is the critical point")
 
       ! Formatted output: one row per point, starting with alpha, P, T
       open(newunit=u, status="scratch", form="formatted", action="readwrite")
@@ -183,6 +193,7 @@ contains
       n = size(env%points)
       call assert(all(env%points%P <= 50._pr), "Binary Px MP: max_pressure respected")
       call assert(env%points(n)%P > 40._pr, "Binary Px MP: line traced up to the pressure limit")
+      call assert(env%status == envelope_max_pressure, "Binary Px MP: status is max_pressure")
 
       ! ------------------------------------------------------------------------
       ! Towards pure propane: z is kept inside [0, 1]
@@ -197,5 +208,8 @@ contains
       psat = saturation_pressure(model, [0._pr, 1._pr], T=T, kind="bubble", P0=10._pr)
       call assert(abs(env%points(n)%P - psat%P) < 1e-5_pr*psat%P, &
          "Binary Px MP: line ends at the pure propane vapor pressure")
+      z = env%alpha(n)*zi + (1 - env%alpha(n))*z0
+      call assert(env%status == envelope_composition_limit .and. abs(z(1)) < 1e-12_pr, &
+         "Binary Px MP: status is composition_limit, ending exactly at pure propane")
    end subroutine test_binary
 end program test_envelope_px_mp_crossing

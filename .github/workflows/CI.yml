@@ -1,5 +1,18 @@
 name: CI
-on: [push, pull_request, release]
+on:
+  push:
+  pull_request:
+  release:
+  workflow_dispatch:
+    inputs:
+      run_windows:
+        description: Run Windows tests and wheels
+        type: boolean
+        default: false
+      run_macos:
+        description: Run macOS tests and wheels
+        type: boolean
+        default: false
 
 
 jobs:
@@ -83,6 +96,10 @@ jobs:
 
   tests_windows:
     runs-on: windows-latest
+    if: >-
+      github.event_name == 'release' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.run_windows)
     strategy:
       fail-fast: false
       matrix:
@@ -127,6 +144,10 @@ jobs:
 
   tests_macos:
     name: Fortran tests on ${{ matrix.os }}
+    if: >-
+      github.event_name == 'release' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.run_macos)
     defaults:
       run:
         shell: bash
@@ -221,46 +242,62 @@ jobs:
       run: |
         cd python # && tox -r
 
-  build_wheels:
-    name: Build wheels on ${{ matrix.os }}
+  build_wheels_linux:
+    name: Build wheels on ubuntu-latest
     needs:
       - tests_and_coverage
-      - tests_windows
-      - tests_macos
       - Python-API
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # Native runners produce separate Intel and Apple Silicon wheels.
-        os: [ubuntu-latest, windows-latest, macos-15-intel, macos-15]
-    
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       # Used to host cibuildwheel
       - uses: actions/setup-python@v5
-      
+
       - name: Install Fortran
-        if: runner.os == 'Linux'
         run: |
           sudo apt install gfortran-14
           sudo update-alternatives --install /usr/bin/gfortran gfortran /usr/bin/gfortran-14 14
 
-      - name: Setup Fortran Compiler (macOS)
-        if: runner.os == 'macOS'
-        uses: fortran-lang/setup-fortran@v1
+      - name: Install fpm
+        uses: fortran-lang/setup-fpm@v10
         with:
-          compiler: gcc
-          version: '14'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      # The setup-fpm macOS binary requires GCC 12's libgfortran at runtime.
-      - name: Install fpm runtime (macOS)
-        if: runner.os == 'macOS'
-        run: brew install gcc@12
+      # CiBuildWheel
+      - name: Install dependencies
+        run: |
+          python -m pip install cibuildwheel
+
+      - name: Build wheels
+        run: |
+          python -m cibuildwheel python/ --output-dir wheelhouse --debug-traceback
+
+        env:
+          # Full build output, so a failure is diagnosable from the log.
+          CIBW_BUILD_VERBOSITY: 3
+          CIBW_BUILD_FRONTEND: build
+          CIBW_BEFORE_TEST: pip install pytest
+          CIBW_BEFORE_TEST_LINUX: pip install pytest fpm
+          CIBW_TEST_COMMAND: pytest {project}/python/tests --import-mode=importlib
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cibw-wheels-ubuntu-latest
+          path: ./wheelhouse/*.whl
+
+  build_wheels_windows:
+    name: Build wheels on windows-latest
+    needs:
+      - tests_windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Used to host cibuildwheel
+      - uses: actions/setup-python@v5
 
       - name: Setup MSYS2 (Windows)
-        if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -276,7 +313,6 @@ jobs:
             git
 
       - name: Add MSYS2 to PATH (Windows)
-        if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
           # -w for PATH, -m for tools that don't like backslashes (delvewheel,
@@ -294,22 +330,7 @@ jobs:
       # On Windows we deliberately use the UCRT64 fpm that comes with the
       # MSYS2 toolchain instead of the PyPI wheel (which ships a MINGW64
       # binary), see `fpm; platform_system != 'Windows'` in pyproject.toml.
-      - name: Install fpm (Linux/macOS)
-        if: runner.os != 'Windows'
-        uses: fortran-lang/setup-fpm@v10
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Show macOS wheel toolchain
-        if: runner.os == 'macOS'
-        run: |
-          uname -m
-          which fpm "$FC" "$CC"
-          fpm --version
-          "$FC" --version | head -n 1
-
       - name: Generate meson native file (Windows)
-        if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
           mkdir -p python/ci
@@ -330,17 +351,10 @@ jobs:
         run: |
           python -m cibuildwheel python/ --output-dir wheelhouse --debug-traceback
 
-        # to supply options, put them in 'env', like:
         env:
           # Full build output, so a failure is diagnosable from the log.
           CIBW_BUILD_VERBOSITY: 3
           CIBW_BUILD_FRONTEND: build
-
-          # Build only for the native architecture of each macOS runner.
-          # The wheel's minimum supported OS is macOS 15.
-          CIBW_ARCHS_MACOS: native
-          CIBW_ENVIRONMENT_MACOS: >
-            FC="$FC" CC="$CC" MACOSX_DEPLOYMENT_TARGET=15.0
 
           # Sanity-check the toolchain inside the build environment itself (the
           # isolated build env is what actually runs fpm/meson).
@@ -353,12 +367,77 @@ jobs:
           CIBW_CONFIG_SETTINGS_WINDOWS: >
             setup-args=--native-file=../ci/windows-mingw.ini
 
-          # MACOSX_DEPLOYMENT_TARGET: "13.0"
           # On Windows DO NOT install the PyPI `fpm` here: it ships a MINGW64
           # binary that dies silently (0xC0000142) against the UCRT64 runtime
           # DLLs on PATH. The MSYS2 UCRT64 fpm is already on PATH.
           CIBW_BEFORE_TEST: pip install pytest
-          CIBW_BEFORE_TEST_LINUX: pip install pytest fpm
+          CIBW_TEST_COMMAND: pytest {project}/python/tests --import-mode=importlib
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cibw-wheels-windows-latest
+          path: ./wheelhouse/*.whl
+
+  build_wheels_macos:
+    name: Build wheels on ${{ matrix.os }}
+    needs:
+      - tests_macos
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Native runners produce separate Intel and Apple Silicon wheels.
+        os: [macos-15-intel, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+
+      # Used to host cibuildwheel
+      - uses: actions/setup-python@v5
+
+      - name: Setup Fortran Compiler (macOS)
+        uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: gcc
+          version: '14'
+
+      # The setup-fpm macOS binary requires GCC 12's libgfortran at runtime.
+      - name: Install fpm runtime (macOS)
+        run: brew install gcc@12
+
+      - name: Install fpm
+        uses: fortran-lang/setup-fpm@v10
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Show macOS wheel toolchain
+        run: |
+          uname -m
+          which fpm "$FC" "$CC"
+          fpm --version
+          "$FC" --version | head -n 1
+
+      # CiBuildWheel
+      - name: Install dependencies
+        run: |
+          python -m pip install cibuildwheel
+
+      - name: Build wheels
+        run: |
+          python -m cibuildwheel python/ --output-dir wheelhouse --debug-traceback
+
+        env:
+          # Full build output, so a failure is diagnosable from the log.
+          CIBW_BUILD_VERBOSITY: 3
+          CIBW_BUILD_FRONTEND: build
+
+          # Build only for the native architecture of each macOS runner.
+          # The wheel's minimum supported OS is macOS 15.
+          CIBW_ARCHS_MACOS: native
+          CIBW_ENVIRONMENT_MACOS: >
+            FC="$FC" CC="$CC" MACOSX_DEPLOYMENT_TARGET=15.0
+
+          # MACOSX_DEPLOYMENT_TARGET: "13.0"
+          CIBW_BEFORE_TEST: pip install pytest
           CIBW_TEST_COMMAND: pytest {project}/python/tests --import-mode=importlib
 
       - uses: actions/upload-artifact@v4
@@ -369,7 +448,10 @@ jobs:
   publish_to_testpypi:
     name: Publish Python 🐍 wheels 🛞 to PyPI
     if: github.event_name == 'release'
-    needs: build_wheels
+    needs:
+      - build_wheels_linux
+      - build_wheels_windows
+      - build_wheels_macos
     runs-on: ubuntu-latest
     environment:
       name: pypi

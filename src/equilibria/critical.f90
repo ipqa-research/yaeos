@@ -464,9 +464,19 @@ contains
       !! # stability_check
       !!
       !! ## Description
-      !! Check the stability of a point in the critical line. The stability is
-      !! determined by a `tpd` scan over trial compositions (binary mixtures only).
-      use yaeos__equilibria_stability, only: min_tpd
+      !! Check the stability of a point in the critical line (binary mixtures
+      !! only). The reduced tangent-plane distance
+      !! \(tpd(y) = \sum_i y_i (\ln f_i(y) - \ln f_i(z))\) is scanned over
+      !! the trial compositions \(y_1 = 0.01, 0.02, \dots, 0.99\), and the
+      !! point is unstable when a trial has \(tpd < -0.01\).
+      !!
+      !! The scan is adaptive. A coarse pass evaluates every fifth trial
+      !! (plus both ends). The fine trials are then evaluated only between the
+      !! neighbours of coarse trials that are local minima of \(tpd\) or have
+      !! a negative \(tpd\). An incipient phase is a local minimum of
+      !! \(tpd\), so its basin is seen by the coarse pass unless it is
+      !! narrower than the coarse spacing. The first unstable trial, in
+      !! increasing \(y_1\), is returned, as with a full fine scan.
       class(ArModel), intent(in) :: model !! Equation of state model
       real(pr), intent(in) :: z0(:) !! Molar fractions of the first fluid
       real(pr), intent(in) :: zi(:) !! Molar fractions of the second fluid
@@ -475,22 +485,29 @@ contains
       real(pr), intent(in) :: Tc !! Temperature [K]
       real(pr), intent(in) :: a !! Molar fraction of the second fluid
       logical, intent(out) :: unstable !! `.true.` if a trial composition has \(tpd < -0.01\)
-      real(pr), intent(out) :: V_other !! Volume of the last trial phase evaluated [L/mol]
+      real(pr), intent(out) :: V_other !! Volume of the returned trial phase [L/mol] (last evaluated one when stable)
       real(pr), intent(out) :: y_other(:) !! First trial composition found with negative \(tpd\) (set only when `unstable`)
 
-      real(pr) :: z(2) !! Feed or overall composition.
-      real(pr) :: y(2) !! Incipient/second phase composition.
-      real(pr) :: dy
-      real(pr) :: fug_z(2)
-      real(pr) :: fug_y(2)
-      real(pr) :: P
-      real(pr) :: mintpd
-      integer :: istab
-      integer :: istab0
-      real(pr) :: tpd
+      integer, parameter :: n_fine = 99 !! Number of fine trials, \(y_1 = i/100\).
+      integer, parameter :: stride = 5 !! Fine trials between two coarse trials.
+      real(pr), parameter :: tpd_unstable = -1e-2_pr !! \(tpd\) below which the point is unstable.
+      real(pr), parameter :: tpd_refine = 0._pr !! Coarse \(tpd\) below which its neighbourhood is refined, besides the minima.
 
-      logical :: first
-      logical :: possible
+      real(pr) :: z(2) !! Feed or overall composition.
+      real(pr) :: fug_z(2) !! Log-fugacities of the feed at \((V_c, T_c)\).
+      real(pr) :: tpds(n_fine) !! \(tpd\) of each evaluated fine trial.
+      real(pr) :: vols(n_fine) !! Stable volume of each evaluated fine trial [L/mol].
+      logical :: done(n_fine) !! Whether each fine trial has been evaluated.
+      logical :: refine(n_fine) !! Whether each fine trial must be evaluated in the second pass.
+      integer :: coarse(n_fine/stride + 2) !! Fine indices of the coarse trials, increasing.
+      integer :: n_coarse !! Number of coarse trials.
+      integer :: n_eval !! Number of coarse trials evaluated before an unstable one (inclusive).
+      integer :: last !! Last fine index to scan in the second pass.
+      integer :: i !! Fine trial index.
+      integer :: j !! Coarse trial index.
+      integer :: lo !! First fine index of a refined window.
+      integer :: hi !! Last fine index of a refined window.
+      logical :: is_min !! Whether a coarse trial is a local minimum of the coarse \(tpd\).
 
       if (size(z0) /= 2) then
          error stop "Stability check only for binary mixtures"
@@ -500,36 +517,72 @@ contains
       call model%lnfug_vt(n=z, V=Vc, T=Tc, lnf=fug_z)
 
       unstable = .false.
-      first = .true.
+      V_other = 0
+      done = .false.
+      refine = .false.
 
-      istab0 = 1
+      n_coarse = 1
+      coarse(1) = 1
+      do i = stride, n_fine - 1, stride
+         n_coarse = n_coarse + 1
+         coarse(n_coarse) = i
+      end do
+      n_coarse = n_coarse + 1
+      coarse(n_coarse) = n_fine
 
-      ! TODO #optimization: Make an adaptative step of this
-      possible = .false.
-      istab0 = 0
+      ! Coarse pass, stopping at the first unstable trial
+      last = n_fine
+      n_eval = n_coarse
+      do j = 1, n_coarse
+         call evaluate(coarse(j))
+         if (tpds(coarse(j)) < tpd_unstable) then
+            last = coarse(j)
+            n_eval = j
+            exit
+         end if
+      end do
 
-      y(1) = 0
-      y(2) = 1
+      ! Mark the windows around coarse minima and near-zero coarse trials
+      do j = 1, n_eval
+         is_min = .true.
+         if (j > 1) is_min = tpds(coarse(j)) <= tpds(coarse(j - 1))
+         if (j < n_eval) is_min = is_min .and. tpds(coarse(j)) <= tpds(coarse(j + 1))
+         if (is_min .or. tpds(coarse(j)) < tpd_refine) then
+            lo = 1
+            hi = last
+            if (j > 1) lo = coarse(j - 1) + 1
+            if (j < n_coarse) hi = min(coarse(j + 1) - 1, last)
+            refine(lo:hi) = .true.
+         end if
+      end do
 
-      dy = 0.01_pr
-      ! do while (istab0 < 2)
-      !    istab = istab0
-
-      do while(y(1) < 1-dy)
-         y(1) = y(1) + dy
-         y(2) = 1 - y(1)
-
-         call model%volume(n=y, P=Pc, T=Tc, V=V_other, root_type="stable")
-         call model%lnfug_vt(n=y, V=V_other, T=Tc, lnf=fug_y, P=P)
-
-         tpd = sum(y * (fug_y - fug_z))
-         if (tpd < -1e-2 ) then
-            ! TODO: This should be finding the mimima
+      ! Fine pass in increasing y1, returning the first unstable trial
+      do i = 1, last
+         if (.not. (refine(i) .or. done(i))) cycle
+         if (.not. done(i)) call evaluate(i)
+         if (tpds(i) < tpd_unstable) then
             unstable = .true.
-            y_other = y
+            y_other = [i/100._pr, 1 - i/100._pr]
+            V_other = vols(i)
             return
          end if
       end do
+
+   contains
+
+      subroutine evaluate(k)
+         !! Evaluate the \(tpd\) of the fine trial `k`.
+         integer, intent(in) :: k !! Fine trial index.
+         real(pr) :: y(2) !! Trial composition.
+         real(pr) :: fug_y(2) !! Log-fugacities of the trial.
+         real(pr) :: P !! Pressure returned by the fugacity evaluation [bar].
+         y = [k/100._pr, 1 - k/100._pr]
+         call model%volume(n=y, P=Pc, T=Tc, V=vols(k), root_type="stable")
+         call model%lnfug_vt(n=y, V=vols(k), T=Tc, lnf=fug_y, P=P)
+         tpds(k) = sum(y * (fug_y - fug_z))
+         V_other = vols(k)
+         done(k) = .true.
+      end subroutine evaluate
 
    end subroutine stability_check
 

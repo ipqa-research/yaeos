@@ -1,5 +1,5 @@
 name = "yaeos"
-version = "4.6.0"
+version = "4.7.0"
 license = "MPL"
 author = "Federico E. Benelli"
 maintainer = "federico.benelli@unc.edu.ar"
@@ -21,14 +21,19 @@ implicit-external = true
 source-form = "free"
 
 [dependencies]
-stdlib = { git="https://github.com/fortran-lang/stdlib", branch="stdlib-fpm" }
-forbear = {git="https://github.com/szaghi/forbear"}
-json-fortran = {git="https://github.com/jacobwilliams/json-fortran"}
-forsus = {git="https://github.com/ipqa-research/forsus"}
-fortime = { git = "https://github.com/gha3mi/fortime.git" }
-PowellOpt = { git = "https://github.com/jacobwilliams/PowellOpt/" }
-minpack = {git = "https://github.com/fortran-lang/minpack" }
-finterp = { git = "https://github.com/jacobwilliams/finterp.git" }
+# Pinned to revisions that pass the CI: a new release of a dependency must not
+# change the builds. To update one, change its `rev` and run all the tests.
+# Branch stdlib-fpm
+stdlib = { git = "https://github.com/fortran-lang/stdlib", rev = "8088b316379e7af18ee577640c0a72311d388690" }
+forbear = { git = "https://github.com/szaghi/forbear", rev = "c36da094f4ab562f294c657f57dcf67c551dba0d" }
+# With 10.2.0 (4b69403) and gfortran 14 on Linux, reading a substance with
+# forsus crashes (invalid free in json_file%get_core).
+json-fortran = { git = "https://github.com/jacobwilliams/json-fortran", rev = "b8dce0e88610efa0a39c2f4c98dd7b18df53085f" }
+forsus = { git = "https://github.com/ipqa-research/forsus", rev = "ec2c2e54ee430762a5c3e69cca81ee3018aff489" }
+fortime = { git = "https://github.com/gha3mi/fortime.git", rev = "5a31be5a47bf2c0bf49c4d0fb7b67415ccc0a1e7" }
+PowellOpt = { git = "https://github.com/jacobwilliams/PowellOpt/", rev = "0987cd09d695cec968a3d02c8230d4ce5af33533" }
+minpack = { git = "https://github.com/fortran-lang/minpack", rev = "c0b5aea9fcd2b83865af921a7a7e881904f8d3c2" }
+finterp = { git = "https://github.com/jacobwilliams/finterp.git", rev = "e759c6125f46d2e62bd9986528866ed05b34ac6e" }
 
 [dev-dependencies]
 # Test helpers (testing_aux and fixtures), see test/support/fpm.toml
@@ -235,6 +240,21 @@ source-dir = "test/equilibria/boundaries"
 main       = "test_envelope_pt_3.f90"
 
 [[test]]
+name       = "envelope_pt_mp_oil_b71"
+source-dir = "test/equilibria/boundaries"
+main       = "test_envelope_pt_mp_oil_b71.f90"
+
+[[test]]
+name       = "envelope_pt_mp_co2_bch"
+source-dir = "test/equilibria/boundaries"
+main       = "test_envelope_pt_mp_co2_bch.f90"
+
+[[test]]
+name       = "envelope_pt_mp_critical_fixed_kinds"
+source-dir = "test/equilibria/boundaries"
+main       = "test_envelope_pt_mp_critical_fixed_kinds.f90"
+
+[[test]]
 name       = "envelope_px_3"
 source-dir = "test/equilibria/boundaries"
 main       = "test_envelope_px_3.f90"
@@ -243,6 +263,11 @@ main       = "test_envelope_px_3.f90"
 name       = "envelope_px_mp_crossing"
 source-dir = "test/equilibria/boundaries"
 main       = "test_envelope_px_mp_crossing.f90"
+
+[[test]]
+name       = "envelope_px_mp_robust"
+source-dir = "test/equilibria/boundaries"
+main       = "test_envelope_px_mp_robust.f90"
 
 [[test]]
 name       = "flash"
@@ -293,6 +318,16 @@ main       = "test_ge_hyperdual.f90"
 name       = "generalized_line"
 source-dir = "test/equilibria/boundaries"
 main       = "test_generalized_line.f90"
+
+[[test]]
+name       = "generalized_line_onset"
+source-dir = "test/equilibria/boundaries"
+main       = "test_generalized_line_onset.f90"
+
+[[test]]
+name       = "generalized_line_vanish"
+source-dir = "test/equilibria/boundaries"
+main       = "test_generalized_line_vanish.f90"
 
 [[test]]
 name       = "generic_cubic_setters"
@@ -360,6 +395,11 @@ source-dir = "test/math"
 main       = "test_linalg_eigen.f90"
 
 [[test]]
+name       = "linalg_solve"
+source-dir = "test/math"
+main       = "test_linalg_solve.f90"
+
+[[test]]
 name       = "linear_volume_translation"
 source-dir = "test/models/residual_helmholtz/volume_translations"
 main       = "test_linear_volume_translation.f90"
@@ -383,6 +423,11 @@ main       = "test_mixing_base.f90"
 name       = "models_ar_cubic_quadrating_mixing"
 source-dir = "test/models/residual_helmholtz/cubic/mixing_rules"
 main       = "test_models_ar_cubic_quadrating_mixing.f90"
+
+[[test]]
+name       = "mp_continuation"
+source-dir = "test/equilibria/boundaries"
+main       = "test_mp_continuation.f90"
 
 [[test]]
 name       = "newton_lm_armijo"
@@ -415,6 +460,11 @@ source-dir = "test/models/residual_helmholtz/saft"
 main       = "test_pcsaft_tapenade_routines.f90"
 
 [[test]]
+name       = "phase_diagram_oil_b71"
+source-dir = "test/equilibria/boundaries"
+main       = "test_phase_diagram_oil_b71.f90"
+
+[[test]]
 name       = "pr76"
 source-dir = "test/models/residual_helmholtz/cubic/implementations"
 main       = "test_pr76.f90"
@@ -443,11 +493,6 @@ main       = "test_psrk_parameters.f90"
 name       = "purePsat"
 source-dir = "test/equilibria/boundaries"
 main       = "test_purePsat.f90"
-
-[[test]]
-name       = "px3_solve_point_beta"
-source-dir = "test/equilibria/boundaries"
-main       = "test_px3_solve_point_beta.f90"
 
 [[test]]
 name       = "rkpr"
@@ -493,6 +538,11 @@ main       = "test_saturation_temperature.f90"
 name       = "saturation_temperature_settings"
 source-dir = "test/equilibria"
 main       = "test_saturation_temperature_settings.f90"
+
+[[test]]
+name       = "cubic_volume_fixed_nt"
+source-dir = "test/models/residual_helmholtz/cubic"
+main       = "test_cubic_volume_fixed_nt.f90"
 
 [[test]]
 name       = "sddlc"

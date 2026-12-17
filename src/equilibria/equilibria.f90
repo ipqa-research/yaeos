@@ -44,6 +44,13 @@ module yaeos__equilibria
    use yaeos__equilibria_auxiliar, only: k_wilson, p_wilson
 
    ! Phase equilibria boundaries
+   use yaeos__equilibria_boundaries_status, only: &
+      envelope_running, envelope_critical, envelope_composition_limit, &
+      envelope_max_pressure, envelope_max_points, envelope_not_converged, &
+      envelope_step_rejected, envelope_stalled, envelope_user_stop, &
+      envelope_min_pressure, envelope_min_temperature, &
+      envelope_phase_fraction_limit, envelope_discontinuity, &
+      envelope_status_name
    use yaeos__equilibria_boundaries_pure_saturation, only: &
       PurePsat, pure_saturation_line
    use yaeos__equilibria_boundaries_phase_envelopes_px, only: &
@@ -55,7 +62,7 @@ module yaeos__equilibria
    use yaeos__equilibria_boundaries_phase_envelopes_pt3, only: &
       PTEnvel3, pt_envelope_3ph
    use yaeos__equilibria_boundaries_phase_envelopes_px3, only: &
-      PXEnvel3, PX_envelope_3ph
+      px_envelope_3ph
    use yaeos__equilibria_boundaries_phase_envelopes_mp, only: &
       PTEnvelMP, pt_envelope
    use yaeos__equilibria_boundaries_phase_envelopes_mp_px, only: &

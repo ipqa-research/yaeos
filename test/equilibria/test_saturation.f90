@@ -149,7 +149,7 @@ contains
    subroutine test_px2_envelope()
       use yaeos, only: pr, EquilibriumState, saturation_pressure, ArModel
       use yaeos, only: &
-         px_envelope_2ph, PXEnvel2
+         px_envelope_2ph, PXEnvel2, envelope_critical
       use fixtures_models, only: binary_PR76
 
       type(EquilibriumState) :: bubble
@@ -158,6 +158,7 @@ contains
       real(pr) :: z(2) = [0.01_pr, 0.99_pr]
       real(pr) :: z_inj(2) = [1,  0]
       integer :: i
+      integer :: n
 
       z = z/sum(z)
 
@@ -169,6 +170,13 @@ contains
          )
 
       call assert(size(envelope%cps) == 1, "PX2 envelope: exactly one critical point detected")
+      n = size(envelope%points)
+      call assert(envelope%status == envelope_critical, "PX2 envelope: binary line ends at the critical point")
+      call assert(envelope%points(n)%kind == "critical" &
+         .and. maxval(abs(envelope%points(n)%x - envelope%points(n)%y)) < 1e-12_pr &
+         .and. abs(envelope%points(n)%P - envelope%cps(1)%P) < 1e-10_pr*envelope%cps(1)%P, &
+         "PX2 envelope: last point is the critical point")
+      call assert(all(envelope%points(:n-1)%kind == "bubble"), "PX2 envelope: bubble points before it")
    end subroutine test_px2_envelope
 
    subroutine test_pure_psat()
