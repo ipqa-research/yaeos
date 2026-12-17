@@ -192,7 +192,7 @@ contains
       integer, intent(in) :: its !! Corrector iteration count at the current point.
       real(pr), intent(in out) :: X(:) !! Current packed equilibrium unknowns.
       real(pr), intent(in out) :: dF(:, :) !! Current residual Jacobian.
-      real(pr), intent(in out) :: dXdS(:) !! Tangent vector; normalized on return.
+      real(pr), intent(out) :: dXdS(:) !! Tangent vector, normalized for the selected variable.
       integer, intent(in out) :: ns !! Index of the selected specification variable.
       real(pr), intent(in out) :: dS !! Signed continuation step, updated in place.
 
@@ -203,9 +203,11 @@ contains
       dFdS(size(X)) = -1
       nc = (size(X) - 3)/2
 
+      ! The tangent must be updated before selecting the variable: on entry
+      ! dXdS is the one of the previous point (undefined at the first one).
+      dXdS = solve_system(dF, -dFdS)
       ns = maxloc(abs(dXdS), dim=1)
 
-      dXdS = solve_system(dF, -dFdS)
       dS = dXdS(ns)*dS
       dXdS = dXdS/dXdS(ns)
 
