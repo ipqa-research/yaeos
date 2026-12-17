@@ -62,7 +62,7 @@ module yaeos__equilibria
    use yaeos__equilibria_boundaries_phase_envelopes_pt3, only: &
       PTEnvel3, pt_envelope_3ph
    use yaeos__equilibria_boundaries_phase_envelopes_px3, only: &
-      PXEnvel3, PX_envelope_3ph
+      px_envelope_3ph
    use yaeos__equilibria_boundaries_phase_envelopes_mp, only: &
       PTEnvelMP, pt_envelope
    use yaeos__equilibria_boundaries_phase_envelopes_mp_px, only: &

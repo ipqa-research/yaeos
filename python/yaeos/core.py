@@ -25,6 +25,9 @@ from yaeos.envelopes import (
 from yaeos.lib import yaeos_c
 
 MAX_POINTS_ENVELOPES = 1000
+LL_SEED_TEMPERATURE_STEP = 2.0
+"""Temperature step [K] used to track the unstable trial phase upwards
+to the liquid-liquid cloud point when seeding a PT liquid-liquid line."""
 
 
 def adjust_root_kind(number_of_phases: int, kinds_x=None, kind_w=None):
@@ -3290,6 +3293,87 @@ class ArModel(ABC):
     # =========================================================================
     # Phase envelopes
     # -------------------------------------------------------------------------
+    def _track_unstable_phase(
+        self,
+        z,
+        pressure: float,
+        t0: float,
+        w0,
+        t_max: float,
+        dt: float,
+        scan_dt: float = 10.0,
+    ):
+        """Raise the temperature while a trial phase keeps being unstable.
+
+        Starting from an unstable state ``(t0, w0)``, the temperature is
+        increased in steps of ``dt``. At each temperature the candidate trial
+        phases are the minimum of the stability analysis and the previous
+        trial phase; the one with the lowest :math:`tm` is kept while it is
+        negative (unstable). At the first stable temperature the region above
+        is scanned up to ``t_max`` in steps of ``scan_dt``: if it is unstable
+        again (a second liquid-liquid region, stable in between) the tracking
+        restarts there, so the result is the highest-temperature unstable
+        region found, within ``dt`` of its upper limit. Stable gaps narrower
+        than ``scan_dt`` are not detected.
+
+        Parameters
+        ----------
+        z : array_like
+            Global mole fractions
+        pressure : float
+            Pressure [bar]
+        t0 : float
+            Temperature [K] of the unstable state
+        w0 : array_like
+            Trial phase mole fractions that is unstable at ``t0``
+        t_max : float
+            Highest temperature [K] to reach
+        dt : float
+            Temperature step [K] of the tracking
+        scan_dt : float, optional
+            Temperature step [K] of the scan for another unstable region
+            above the one tracked, by default 10.0
+
+        Returns
+        -------
+        tuple[float, numpy.ndarray]
+            Temperature [K] and trial phase mole fractions
+        """
+
+        def most_unstable(t, w_prev):
+            """Trial phase with the lowest tm at ``t`` and that tm."""
+            w_stab = np.asarray(
+                self.stability_analysis(z, pressure, t)[0]["w"], dtype=float
+            )
+            candidates = [w_stab, w_prev]
+            tms = [self.stability_tm(z, c, pressure, t) for c in candidates]
+            best = int(np.argmin(tms))
+            return candidates[best], tms[best]
+
+        t = t0
+        w = np.asarray(w0, dtype=float)
+        while True:
+            # Track the unstable phase up to its upper temperature limit
+            while t + dt <= t_max:
+                w_next, tm = most_unstable(t + dt, w)
+                if tm >= 0:
+                    break
+                t += dt
+                w = w_next
+
+            # Look for another unstable region at higher temperatures
+            t_scan = t + dt + scan_dt
+            found = False
+            while t_scan <= t_max:
+                w_next, tm = most_unstable(t_scan, w)
+                if tm < 0:
+                    t, w = t_scan, w_next
+                    found = True
+                    break
+                t_scan += scan_dt
+            if not found:
+                return t, w
+
     def phase_envelope_pt(
         self,
         z,
@@ -3328,7 +3412,9 @@ class ArModel(ABC):
             will use the k_wilson correlation. In the case of liquid-liquid
             envelope it will make a search for the first unstable component
             when decreasing temperature at the given pressure, and use the
-            minimum of the stability analysis at that temperature.
+            minimum of the stability analysis at that temperature. Then the
+            unstable trial phase is tracked upwards in temperature to the
+            cloud point, where the first point is calculated.
         stop_pressure : float, optional
             Stop on pressures above stop_pressure [bar], by default 2500.0.
             If the initial guess pressure is above this value, the
@@ -3423,8 +3509,21 @@ class ArModel(ABC):
                 # where the instability was found. A nearly pure trial phase
                 # is a poor seed: the first point can then converge to
                 # the trivial solution or wander near the spinodal.
+                t_max = t0
                 t0 = ts[i] + 50
                 w0 = self.stability_analysis(z, p0, t0)[0]["w"]
+
+                # The scan above stops at a deep instability that can be
+                # far below the cloud point (123 K in a CO2 + bicyclohexyl
+                # mixture at 1500 bar), and the first Newton solve only
+                # converges close to the cloud point (a few K): it slides to
+                # the trivial solution otherwise. Track the unstable trial
+                # phase upwards, from the stability analysis and from the
+                # previous trial phase (the analysis can miss a shallow
+                # minimum near criticality), while some of them is unstable.
+                t0, w0 = self._track_unstable_phase(
+                    z, p0, t0, w0, t_max, LL_SEED_TEMPERATURE_STEP
+                )
 
             kinds_x = ["liquid"]
             kind_w = "liquid"

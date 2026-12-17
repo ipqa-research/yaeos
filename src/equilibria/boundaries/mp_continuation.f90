@@ -152,6 +152,7 @@ module yaeos__equilibria_boundaries_mp_continuation
       end subroutine mp_critical
    end interface
 
+
 contains
    subroutine mp_append_point(points, n, point)
       !! # mp_append_point
@@ -707,8 +708,12 @@ contains
       !! \(S = \mp 0.025\), on the other side of the critical point. A
       !! rejected step is halved up to three times. If it is still rejected
       !! (e.g. a near-critical neck where \(S\) has a minimum
-      !! without crossing zero) the tangent specification is used until the
-      !! line leaves the near-critical region, with the secant through the
+      !! without crossing zero) the tangent specification is used for
+      !! `combo_retry_points` accepted points (or until the line leaves the
+      !! near-critical region), and then \(S\) is tried again: the line may
+      !! stay near-critical up to the next critical point of the mixture
+      !! (a CO2 + bicyclohexyl line has three) and approaching it without
+      !! \(S\) stalls. The tangent specification uses the secant through the
       !! last two points as predictor (the trivial solution branch makes the
       !! tangent unreliable there) and steps limited relative to
       !! \(\max|\ln K|\).
@@ -768,6 +773,12 @@ contains
 
       integer, parameter :: max_halvings = 15 !! Step halvings before giving up.
       integer, parameter :: max_combo_halvings = 3
+      integer, parameter :: combo_retry_points = 5
+      !! Accepted points with the tangent specification after a failed
+      !! \(\ln K_i - \ln K_j\) specification before trying it again: it
+      !! can fail at a fold of that combination (not at a critical point)
+      !! and the line may stay near-critical long after, up to the next
+      !! critical point.
       !! Halvings of a near-critical \(\ln K_i - \ln K_j\) step before using
       !! the tangent specification.
       integer, parameter :: near_critical_iterations = 50
@@ -840,6 +851,7 @@ contains
       logical :: combo !! The current step specifies \(\ln K_i - \ln K_j\).
       logical :: in_region !! The last point is near a critical point.
       logical :: combo_failed !! The \(\ln K_i - \ln K_j\) specification failed in this region.
+      integer :: n_tangent !! Points accepted with the tangent specification after `combo_failed`.
       logical :: end_line !! The critical point ends the line.
       logical :: pair_set !! The near-critical pair of components is fixed.
       logical :: jumps !! Continue across discontinuities.
@@ -858,6 +870,7 @@ contains
       status = envelope_running
       in_region = .false.
       combo_failed = .false.
+      n_tangent = 0
       pair_set = .false.
       iters_max = max_iterations
       dS_min = min(1e-6_pr, 1e-3_pr*abs(dS0))
@@ -916,6 +929,7 @@ contains
          call near_critical(nc, np, X_last, in_region, l_entry, i_entry, j_entry)
          if (.not. in_region) then
             combo_failed = .false.
+            n_tangent = 0
             pair_set = .false.
          else if (.not. pair_set) then
             l_nc = l_entry
@@ -1066,6 +1080,14 @@ contains
          dF_last = dF
          its_last = its
          if (status /= envelope_running) exit
+         if (combo_failed) then
+            n_tangent = n_tangent + 1
+            if (n_tangent >= combo_retry_points) then
+               combo_failed = .false.
+               pair_set = .false.
+               n_tangent = 0
+            end if
+         end if
 
          if (to_bound) then
             status = envelope_composition_limit
