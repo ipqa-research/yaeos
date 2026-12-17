@@ -38,7 +38,7 @@ In `yaeos` it is possible to calculate two-phase envelopes of different kinds.
 - Isopleths, at constant composition (this page).
 - P-x and T-x envelopes, at constant pressure or temperature while the
   composition changes, through [[px_envelope_2ph]] and [[tx_envelope_2ph]].
-- Three-phase envelopes, through [[pt_envelope_3ph]].
+- Three-phase envelopes, through [[pt_envelope_3ph]] and [[px_envelope_3ph]].
 
 ## How a point is solved
 
@@ -209,6 +209,7 @@ Gives the following plot:
 | [[px_envelope_2ph]] | P-x at constant temperature | Temperature and a feed/injection pair |
 | [[tx_envelope_2ph]] | T-x at constant pressure | Pressure and a feed/injection pair |
 | [[pt_envelope_3ph]] | P-T for a three-phase line | Composition and initial phase compositions |
+| [[px_envelope_3ph]] | P-x for a three-phase line | Temperature, a feed/injection pair and initial phase compositions |
 
 The P-x and T-x routines take two compositions, `z0` (the main phase) and
 `z_injection` (the injected fluid), plus a mixing parameter `alpha0`. They are
