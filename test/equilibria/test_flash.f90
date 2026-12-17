@@ -29,8 +29,8 @@ contains
       integer :: i
 
       forsus_dir = "build/dependencies/forsus/data/json"
-      sus(1) = Substance("methane")
-      sus(2) = Substance("hydrogen sulfide")
+      sus(1) = Substance("methane", only=["critical"])
+      sus(2) = Substance("hydrogen sulfide", only=["critical"])
 
       z = [0.13, 1-0.13]
       z = z/sum(z)

@@ -133,14 +133,23 @@ contains
             ! phase. It is the natural initial estimate when no vapour-like
             ! root exists in the model.
             call min_tpd(model, z, P_spec, T, mintpd, w)
-            K = w/z
+            where (z /= 0._pr)
+               K = w/z
+            elsewhere
+               K = 0._pr
+            end where
          end select
       end if
 
       ! A null K-factor would put all of a component in a single phase and make
       ! the composition logarithms undefined. A tiny positive value keeps the
       ! initialization inside the admissible region.
-      K = max(K, 1e-30_pr)
+      where (z /= 0._pr)
+         K = max(K, 1e-30_pr)
+      elsewhere
+         ! Neutral ratio for absent species in the Rachford-Rice initialization.
+         K = 1._pr
+      end where
 
       ! Make sure that the K-factors are usable for a two-phase initialization.
       call betato01(z, K)
@@ -150,7 +159,11 @@ contains
       ! minimization with one of the phases almost absent.
       beta = 0.5_pr
       l = z*(1 - beta)/(1 + beta*(K - 1))
-      theta = l/z
+      where (z /= 0._pr)
+         theta = l/z
+      elsewhere
+         theta = 0.5_pr
+      end where
 
       ! ========================================================================
       ! Gibbs energy minimization
@@ -341,13 +354,24 @@ contains
             )
       end select
 
-      Gibbs = sum(l*(log(x) + lnphi_l)) + sum(v*(log(y) + lnphi_v))
-      g = log(x) + lnphi_l - log(y) - lnphi_v
+      ! Exclude absent species from the ideal-mixing terms and the Newton step.
+      where (z /= 0._pr)
+         lnphi_l = log(x) + lnphi_l
+         lnphi_v = log(y) + lnphi_v
+      elsewhere
+         lnphi_l = 0._pr
+         lnphi_v = 0._pr
+      end where
+      Gibbs = sum(l*lnphi_l) + sum(v*lnphi_v)
+      g = lnphi_l - lnphi_v
 
       ! Q + Phi, with Q the ideal-mixing contribution and Phi the fugacity
       ! coefficient derivatives of both phases.
+      H = 0._pr
       do j = 1, nc
+         if (z(j) == 0._pr) cycle
          do i = 1, nc
+            if (z(i) == 0._pr) cycle
             H(i, j) = -1/Ltot - 1/Vtot + dlnphi_l(i, j) + dlnphi_v(i, j)
          end do
          H(j, j) = H(j, j) + 1/l(j) + 1/v(j)
