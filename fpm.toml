@@ -23,7 +23,10 @@ source-form = "free"
 [dependencies]
 stdlib = { git="https://github.com/fortran-lang/stdlib", branch="stdlib-fpm" }
 forbear = {git="https://github.com/szaghi/forbear"}
-json-fortran = {git="https://github.com/jacobwilliams/json-fortran"}
+# Pinned: with 10.2.0 (4b69403) and gfortran 14 on Linux, reading a substance
+# with forsus crashes (invalid free in json_file%get_core). Last revision with
+# a passing CI.
+json-fortran = {git="https://github.com/jacobwilliams/json-fortran", rev="b8dce0e88610efa0a39c2f4c98dd7b18df53085f"}
 forsus = {git="https://github.com/ipqa-research/forsus"}
 fortime = { git = "https://github.com/gha3mi/fortime.git" }
 PowellOpt = { git = "https://github.com/jacobwilliams/PowellOpt/" }
