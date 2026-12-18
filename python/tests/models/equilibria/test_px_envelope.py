@@ -73,6 +73,22 @@ def test_line_without_critical_point_reaches_the_pressure_limit():
     assert env.pressures.max() > 4000
 
 
+
+@pytest.mark.parametrize("stop_pressure", [2000.0, 12000.0])
+def test_stop_pressure_sets_the_pressure_limit(stop_pressure):
+    """The same line ends at the requested limit, above or below 5000 bar.
+
+    Without a critical point the line keeps rising in pressure, so it can
+    only end at the limit. The point that crosses it is not saved.
+    """
+    model = co2_model(723.0, 14.0, 0.717404, 0.105)
+    env = bubble_line(model, 353.2, stop_pressure=stop_pressure)
+
+    assert env.end_status is EnvelopeStatus.MAX_PRESSURE
+    assert env.pressures.max() < stop_pressure
+    assert env.pressures.max() > 0.8 * stop_pressure
+
+
 @pytest.mark.parametrize("p0", [None, 0.1, 10.0, 40.0, 100.0])
 def test_first_point_near_the_heavy_critical_temperature(p0):
     """CO2 + n-C4 at 418.1 K (n-C4 Tc 425.12 K) starts for any p0.

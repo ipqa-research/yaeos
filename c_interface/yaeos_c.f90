@@ -2015,7 +2015,7 @@ contains
 
    subroutine px_mp_phase_envelope(&
       id, z0, zi, np, T, x_l0, w0, betas0, P0, alpha0, ns0, ds0, &
-      beta_w, kinds_x, kind_w, max_points, &
+      beta_w, kinds_x, kind_w, max_points, stop_pressure, &
       x_ls, ws, betas, Ps, alphas, iters, ns, main_kinds, ref_kinds, Pcs, acs, &
       status &
       )
@@ -2037,6 +2037,8 @@ contains
       integer(c_int), intent(in) :: kinds_x(np)
       integer(c_int), intent(in) :: kind_w
       integer(c_int), intent(in) :: max_points
+      real(c_double), intent(in) :: stop_pressure
+      !! The line ends above this pressure [bar].
 
       real(c_double), intent(out) :: x_ls(max_points, np, size(z0))
       real(c_double), intent(out) :: ws(max_points, size(z0))
@@ -2074,7 +2076,8 @@ contains
       px_mp = px_envelope(&
          model=ar_models(id)%model, np=np, z0=z0, zi=zi, T=T, x_l0=x_l0, &
          w0=w0, betas0=betas0, P0=P0, alpha0=alpha0, ns0=ns0, ds0=ds0, &
-         beta_w=beta_w, kinds_x=x_kinds, kind_w=w_kind, points=max_points &
+         beta_w=beta_w, kinds_x=x_kinds, kind_w=w_kind, points=max_points, &
+         max_pressure=stop_pressure &
          )
 
       do i=1,size(px_mp%points)

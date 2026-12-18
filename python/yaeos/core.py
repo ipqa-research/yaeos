@@ -3575,6 +3575,7 @@ class ArModel(ABC):
         a0=1e-2,
         ns0=None,
         ds0=1e-5,
+        stop_pressure=5000,
     ) -> PXEnvelope:
         """Two phase envelope calculation (PX).
 
@@ -3620,6 +3621,9 @@ class ArModel(ABC):
             the last two values are the pressure and alpha.
         ds0 : float, optional
             Step for the first specified variable, by default 1e-5
+        stop_pressure : float, optional
+            The line ends at pressures above `stop_pressure` [bar], by
+            default 5000.
 
         Returns
         -------
@@ -3699,6 +3703,7 @@ class ArModel(ABC):
                 max_points=max_points,
                 kinds_x=kind_x,
                 kind_w=kind_w,
+                stop_pressure=stop_pressure,
             )
             if envelope.end_status != EnvelopeStatus.NOT_CONVERGED:
                 break
@@ -3720,6 +3725,7 @@ class ArModel(ABC):
                 max_points=max_points,
                 kinds_x=kind_x,
                 kind_w=kind_w,
+                stop_pressure=stop_pressure,
             )
 
         return envelope
@@ -4155,6 +4161,7 @@ class ArModel(ABC):
         max_points=MAX_POINTS_ENVELOPES,
         kinds_x=None,
         kind_w=None,
+        stop_pressure=5000,
     ) -> PXEnvelope:
         """Multi-phase PX envelope.
 
@@ -4201,6 +4208,9 @@ class ArModel(ABC):
         kind_w: str, optional
             Kind of reference phase, defaults to stable. Options are
             "stable", "liquid" and "vapor".
+        stop_pressure: float, optional
+            The line ends at pressures above `stop_pressure` [bar], by
+            default 5000.
 
         Returns
         -------
@@ -4245,6 +4255,7 @@ class ArModel(ABC):
             ns0=ns0,
             ds0=ds0,
             max_points=max_points,
+            stop_pressure=stop_pressure,
         )
 
         return PXEnvelope(
