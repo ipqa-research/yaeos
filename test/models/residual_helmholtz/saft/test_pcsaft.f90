@@ -36,7 +36,7 @@ program test_pcsaft
 contains
    subroutine esper_five_components()
       use yaeos__models_ar_saft_pcsaft_no_assoc, only: PCSAFTNoAssoc, init_pcsaft_no_assoc
-      use yaeos__models_association_pcsaft, only: PCSAFTAssociation, init_pcsaft_association
+      use yaeos__models_ar_saft_pcsaft_association, only: PCSAFTAssociation, init_pcsaft_association
       ! Esper et al. parameters from the FeOs PC-SAFT database. Order:
       ! 1,3-butanediol, acetone, methanol, ethyl acetate, hexane.
       ! A and B labels are exchanged globally to match the notebook.
@@ -151,7 +151,7 @@ contains
 
    subroutine esper_five_non_associating_components()
       use yaeos__models_ar_saft_pcsaft_no_assoc, only: PCSAFTNoAssoc, init_pcsaft_no_assoc
-      use yaeos__models_association_pcsaft, only: PCSAFTAssociation, init_pcsaft_association
+      use yaeos__models_ar_saft_pcsaft_association, only: PCSAFTAssociation, init_pcsaft_association
       ! Esper et al. parameters from the FeOs PC-SAFT database. Order:
       ! Methane, ethane, propane, pentane, cyclohexane.
       real(pr), parameter :: m(5) = [1.0_pr, 1.60689_pr, 1.98602_pr, 2.74869_pr, 2.50027_pr]
@@ -258,7 +258,7 @@ contains
    end subroutine esper_five_non_associating_components
 
    subroutine association_sum(complete, n, V, T)
-      use yaeos__models_association_pcsaft, only: PCSAFTAssociation, init_pcsaft_association
+      use yaeos__models_ar_saft_pcsaft_association, only: PCSAFTAssociation, init_pcsaft_association
       use yaeos__models_ar_saft_pcsaft_no_assoc, only: PCSAFTNoAssoc, init_pcsaft_no_assoc
       type(PCSAFT), intent(in) :: complete
       real(pr), intent(in) :: n(:)

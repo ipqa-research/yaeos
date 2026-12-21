@@ -232,6 +232,7 @@ contains
       !! ```fortran
       !! call term%solve(n, V, T, X, DAiBj, converged)
       !! ```
+      use, intrinsic :: iso_fortran_env, only: error_unit
       class(AssociationTerm), intent(in) :: self
       real(pr), intent(in) :: n(:)
       !! Component amounts [mol].
@@ -325,7 +326,8 @@ contains
       ! ========================================================================
       ! Failed resolution
       ! ------------------------------------------------------------------------
-      print *, "WARNING: Bad association solution at ", n, V, T, X, res
+      write(error_unit, *) "WARNING: Bad association solution at ", n, V, T, X, res
+
    contains
       function newton_step(dg, residual) result(dx)
          real(pr), intent(in) :: dg(:,:)

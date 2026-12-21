@@ -1,7 +1,7 @@
 program test_pcsaft_association
    use testing_aux, only: assert
    use yaeos__constants, only: pr
-   use yaeos__models_association_pcsaft, only: PCSAFTAssociation, init_pcsaft_association
+   use yaeos__models_ar_saft_pcsaft_association, only: PCSAFTAssociation, init_pcsaft_association
    implicit none
 
    real(pr), parameter :: n(4) = [5._pr, 4._pr, 10._pr, 15._pr] ! mol

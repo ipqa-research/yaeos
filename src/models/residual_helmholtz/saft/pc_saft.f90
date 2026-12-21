@@ -3,7 +3,7 @@ module yaeos__models_ar_saft_pcsaft
    use yaeos__constants, only: pr
    use yaeos__models_ar, only: ArModel
    use yaeos__models_ar_saft_pcsaft_no_assoc, only: PCSAFTNoAssoc, init_pcsaft_no_assoc
-   use yaeos__models_association_pcsaft, only: PCSAFTAssociation, init_pcsaft_association
+   use yaeos__models_ar_saft_pcsaft_association, only: PCSAFTAssociation, init_pcsaft_association
    implicit none
    private
    public :: PCSAFT, init_pcsaft

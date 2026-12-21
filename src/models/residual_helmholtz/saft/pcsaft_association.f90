@@ -1,4 +1,4 @@
-module yaeos__models_association_pcsaft
+module yaeos__models_ar_saft_pcsaft_association
    !! # PC-SAFT association contribution
    !! Association energy for molecules with A and B sites.
    !!
@@ -779,4 +779,4 @@ contains
          end do
       end do
    end subroutine pcsaft_association_strength
-end module yaeos__models_association_pcsaft
+end module yaeos__models_ar_saft_pcsaft_association
