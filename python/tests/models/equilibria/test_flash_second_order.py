@@ -156,8 +156,10 @@ def test_ge_unifac_matches_flash_t():
     from_k0 = model.flash_t_second_order(z, temperature, k0=k0)
 
     # The default initialization uses a stability analysis.
+    successive_from_stability = model.flash_t(z, temperature)
     from_stability = model.flash_t_second_order(z, temperature)
 
+    _assert_same_split(successive_from_stability, reference)
     _assert_same_split(from_k0, reference)
     _assert_same_split(from_stability, reference)
 
@@ -180,6 +182,38 @@ def test_ge_nrtl_matches_flash_t():
     result = model.flash_t_second_order(z, temperature, k0=k0)
 
     _assert_same_split(result, reference)
+
+
+def test_ge_nrtl_flashes_with_absent_component():
+    """Both flashes preserve an absent species in a liquid-liquid split."""
+    a = np.zeros((3, 3))
+    b = np.zeros((3, 3))
+    c = np.zeros((3, 3))
+    a[0, 2] = a[2, 0] = 5.0
+    c[0, 2] = c[2, 0] = 0.3
+    model = NRTL(a, b, c)
+
+    z = np.array([0.3, 0.0, 0.7])
+    temperature = 300.0
+    successive = model.flash_t(z, temperature)
+    second_order = model.flash_t_second_order(z, temperature)
+
+    for result in (successive, second_order):
+        beta = result["beta"]
+        assert 0.0 < beta < 1.0
+        assert result["x"][1] == result["y"][1] == 0.0
+        x, y = result["x"], result["y"]
+        activity_x = x * np.exp(model.ln_gamma(x, temperature))
+        activity_y = y * np.exp(model.ln_gamma(y, temperature))
+        np.testing.assert_allclose(activity_x, activity_y, rtol=1e-6, atol=0)
+        np.testing.assert_allclose(
+            (1.0 - beta) * result["x"] + beta * result["y"],
+            z,
+            rtol=0,
+            atol=1e-8,
+        )
+
+    _assert_same_split(second_order, successive)
 
 
 def test_ge_uniquac_successive_substitution_failure_point():

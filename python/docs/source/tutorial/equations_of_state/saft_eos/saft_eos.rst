@@ -1,8 +1,9 @@
 SAFT Equations of State
 =======================
 
-This notebook introduces PC-SAFT construction and calculations. Prepare
-segment numbers (dimensionless), diameters (angstrom), energy parameters
+This notebook introduces PC-SAFT construction and calculations, including
+pressure and residual Helmholtz energy for a mixture with A–B association.
+Prepare segment numbers (dimensionless), diameters (angstrom), energy parameters
 (K), and any binary interactions for the same parameterization. They are
 not substitutes for the critical constants used by cubic EoS.
 
