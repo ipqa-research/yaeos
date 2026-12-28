@@ -426,3 +426,34 @@ def test_same_as_caleb_vt():
         ln_phi = model.lnphi_vt(n, v, t)
 
         assert np.allclose(ln_phi_e[idx], ln_phi, atol=1e-7)
+
+
+def test_lnphi_values_only():
+    """Without derivatives, ln(phi) comes from its own entry point.
+
+    It must equal the value returned together with the derivatives, for each
+    volume root and with moles given as a list, an array or a strided view.
+    """
+    tc = np.array([190.564, 369.83, 507.6])
+    pc = np.array([45.99, 42.48, 30.25])
+    w = np.array([0.0115, 0.1523, 0.3013])
+    kij = np.array([[0.0, 0.01, 0.03], [0.01, 0.0, 0.02], [0.03, 0.02, 0.0]])
+    model = yaeos.PengRobinson76(tc, pc, w, yaeos.QMR(kij, 0 * kij))
+
+    n, t, p = [0.5, 0.3, 0.2], 300.0, 20.0
+
+    ln_phi = {}
+    for root in ("liquid", "vapor", "stable"):
+        ln_phi[root] = model.lnphi_pt(n, p, t, root=root)
+        with_derivatives, _ = model.lnphi_pt(n, p, t, root=root, dn=True)
+        assert np.allclose(ln_phi[root], with_derivatives, rtol=1e-12)
+    # The root selection reaches the model
+    assert not np.allclose(ln_phi["liquid"], ln_phi["vapor"])
+
+    for v in (0.1, 1.5):
+        with_derivatives, _ = model.lnphi_vt(n, v, t, dt=True)
+        strided = np.repeat(n, 2)[::2]
+        for moles in (n, np.array(n), strided):
+            assert np.allclose(
+                model.lnphi_vt(moles, v, t), with_derivatives, rtol=1e-12
+            )

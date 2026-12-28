@@ -5,10 +5,11 @@ program test_flash_single_phase
    !! single phase. Every result is compared with a stability analysis.
    !! Also covers feeds with traces of a component, where the search of
    !! K-factors with a valid phase fraction took a time proportional to the
-   !! inverse of the mole fraction of the trace.
+   !! inverse of the mole fraction of the trace, and feeds where a component of
+   !! the model is absent (`z = 0`).
    use yaeos, only: &
-      pr, ArModel, PengRobinson76, PengRobinson78, EquilibriumState, flash, &
-      min_tpd
+      pr, ArModel, NRTL, PengRobinson76, PengRobinson78, EquilibriumState, &
+      flash, min_tpd
    use yaeos__equilibria_rachford_rice, only: betato01
    use testing_aux, only: assert, test_title
    implicit none
@@ -22,6 +23,8 @@ program test_flash_single_phase
    call test_traces()
    call test_betato01()
    call test_volume_specification()
+   call test_absent_component()
+   call test_absent_component_ge()
 
 contains
 
@@ -179,6 +182,16 @@ contains
       call betato01(z, K)
       call assert(sum(z*K) > 1 .and. sum(z/K) > 1, "betato01: traces")
 
+      ! Components that are absent from the feed do not change the result
+      K0 = [1._pr, 1.005_pr]
+      K = K0
+      call betato01([0._pr, 1._pr], K)
+      call assert(all(K == K0), "betato01: absent component, K close to one")
+      K0 = [100._pr, 1.005_pr]
+      K = K0
+      call betato01([0._pr, 1._pr], K)
+      call assert(all(K == K0), "betato01: K of the absent component is ignored")
+
       ! K-factors with a valid phase fraction are not modified
       z = [0.3_pr, 0.7_pr]
       K0 = [4._pr, 0.7_pr]
@@ -216,6 +229,130 @@ contains
             "Oscillating volume flash: same beta as at its pressure")
       end do
    end subroutine test_volume_specification
+
+   subroutine test_absent_component()
+      !! CO2 + propane + n-decane, without n-decane in the feed. The result
+      !! must be the one of the CO2 + propane model, for any position of the
+      !! absent component.
+      class(ArModel), allocatable :: binary
+      class(ArModel), allocatable :: ternary
+      type(EquilibriumState) :: fb
+      type(EquilibriumState) :: ft
+      real(pr), parameter :: T = 311._pr
+      real(pr), parameter :: Tc(nc) = [304.14_pr, 369.83_pr]
+      real(pr), parameter :: Pc(nc) = [73.75_pr, 42.48_pr]
+      real(pr), parameter :: w(nc) = [0.239_pr, 0.153_pr]
+      real(pr) :: kij(nc+1, nc+1)
+      real(pr) :: zb(nc)
+      real(pr) :: zt(nc+1)
+      real(pr) :: P
+      integer :: present_ids(nc)
+      integer :: absent
+      integer :: i
+      integer :: j
+      integer :: splits
+      integer :: failures
+
+      binary = co2_propane()
+      splits = 0
+      failures = 0
+
+      do absent = 1, nc + 1
+         present_ids = pack([1, 2, 3], [1, 2, 3] /= absent)
+         kij = 0
+         kij(present_ids(1), present_ids(2)) = 0.15_pr
+         kij(present_ids(2), present_ids(1)) = 0.15_pr
+         ternary = PengRobinson76( &
+            with_absent(Tc, 617.7_pr, absent), &
+            with_absent(Pc, 21.1_pr, absent), &
+            with_absent(w, 0.4923_pr, absent), kij=kij)
+
+         do i = 1, 9
+            zb = [0.08_pr*i, 1 - 0.08_pr*i]
+            zt = with_absent(zb, 0._pr, absent)
+            do j = 0, 14
+               P = 20 + 1._pr*j
+               fb = flash(binary, zb, T, p_spec=P)
+               ft = flash(ternary, zt, T, p_spec=P)
+               call assert(ft%kind == fb%kind, "Absent component: same kind")
+               call assert( &
+                  abs(ft%beta - fb%beta) < 1e-8_pr, &
+                  "Absent component: same beta")
+
+               if (fb%kind == "failed") then
+                  failures = failures + 1
+                  call assert(ft%P == -1, "Absent component: failed, P = -1")
+                  cycle
+               end if
+
+               splits = splits + 1
+               call assert( &
+                  ft%x(absent) == 0 .and. ft%y(absent) == 0, &
+                  "Absent component: not in the phases")
+               call assert( &
+                  maxval(abs(ft%x(present_ids) - fb%x)) < 1e-8_pr &
+                  .and. maxval(abs(ft%y(present_ids) - fb%y)) < 1e-8_pr, &
+                  "Absent component: same phases")
+            end do
+         end do
+
+         ! Volume specification
+         zb = [0.4_pr, 0.6_pr]
+         zt = with_absent(zb, 0._pr, absent)
+         fb = flash(binary, zb, T, v_spec=0.3_pr)
+         ft = flash(ternary, zt, T, v_spec=0.3_pr)
+         call assert(fb%kind == "split", "Absent component: volume, split")
+         call assert(ft%kind == "split", "Absent component: volume, same kind")
+         call assert( &
+            abs(ft%beta - fb%beta) < 1e-6_pr &
+            .and. abs(ft%P - fb%P) < 1e-5_pr*fb%P, &
+            "Absent component: volume, same beta and pressure")
+      end do
+
+      call assert(splits > 0, "Absent component: there are splits")
+      call assert(failures > 0, "Absent component: there are single phases")
+   end subroutine test_absent_component
+
+   subroutine test_absent_component_ge()
+      !! NRTL feed with a single liquid phase, with and without an absent
+      !! component. The split of the same model is in
+      !! `test_flash_second_order`.
+      type(NRTL) :: model
+      type(EquilibriumState) :: fr
+      real(pr) :: a(3, 3), b(3, 3), c(3, 3)
+
+      a = 0
+      b = 0
+      c = 0
+      a(1, 3) = 5
+      a(3, 1) = 5
+      c(1, 3) = 0.3_pr
+      c(3, 1) = 0.3_pr
+      model = NRTL(a, b, c)
+
+      fr = flash(model, [0.3_pr, 0._pr, 0.7_pr], 300._pr)
+      call assert(fr%kind == "split", "NRTL absent component: split")
+
+      fr = flash(model, [1e-4_pr, 0._pr, 1 - 1e-4_pr], 300._pr)
+      call assert(fr%kind == "failed", "NRTL absent component: single phase")
+      call assert(fr%beta == -1, "NRTL absent component: beta = -1")
+
+      fr = flash( &
+         model, [1e-4_pr, 0._pr, 1 - 1e-4_pr], 300._pr, &
+         k0=[50._pr, 0._pr, 0.1_pr])
+      call assert( &
+         fr%kind == "failed", "NRTL absent component: single phase with k0")
+   end subroutine test_absent_component_ge
+
+   pure function with_absent(values, absent_value, position) result(res)
+      !! Insert the value of the absent component at the given position.
+      real(pr), intent(in) :: values(:)
+      real(pr), intent(in) :: absent_value
+      integer, intent(in) :: position
+      real(pr) :: res(size(values) + 1)
+
+      res = [values(:position-1), absent_value, values(position:)]
+   end function with_absent
 
    logical function in_equilibrium(model, z, fr)
       !! Isofugacity, material balance, and Gibbs energy lower than the feed.

@@ -537,8 +537,7 @@ class GeModel(ABC):
                 - beta: "phase 2" fraction
         """
         if k0 is None:
-            mintpd, _ = self.stability_analysis(z, temperature)
-            k0 = mintpd["w"] / np.array(z)
+            k0 = np.zeros(len(z))
 
         x, y, pressure, temperature, volume_x, volume_y, beta = (
             yaeos_c.flash_ge(self.id, z, t=temperature, k0=k0)
@@ -831,6 +830,11 @@ class ArModel(ABC):
 
             print(model.lnphi_vt([5.0, 5.6], 1.0, 300.0, dt=True))
         """
+        if not (dt or dp or dn):
+            return yaeos_c.lnphi_vt_only(
+                self.id, moles, volume, temperature
+            )
+
         nc = len(moles)
 
         dt = np.empty(nc, order="F") if dt else None
@@ -847,18 +851,14 @@ class ArModel(ABC):
             dlnphidn=dn,
         )
 
-        if dt is None and dp is None and dn is None:
-            ...
-        else:
-            res = (
-                res,
-                {
-                    "dt": dt,
-                    "dp": dp,
-                    "dn": dn,
-                },
-            )
-        return res
+        return (
+            res,
+            {
+                "dt": dt,
+                "dp": dp,
+                "dn": dn,
+            },
+        )
 
     def pressure(
         self,
@@ -1536,6 +1536,11 @@ class ArModel(ABC):
 
             print(model.lnphi_pt([5.0, 5.6], 10.0, 300.0, dt=True))
         """
+        if not (dt or dp or dn):
+            return yaeos_c.lnphi_pt_only(
+                self.id, moles, pressure, temperature, root
+            )
+
         nc = len(moles)
 
         dt = np.empty(nc, order="F") if dt else None
@@ -1553,18 +1558,14 @@ class ArModel(ABC):
             dlnphidn=dn,
         )
 
-        if dt is None and dp is None and dn is None:
-            ...
-        else:
-            res = (
-                res,
-                {
-                    "dt": dt,
-                    "dp": dp,
-                    "dn": dn,
-                },
-            )
-        return res
+        return (
+            res,
+            {
+                "dt": dt,
+                "dp": dp,
+                "dn": dn,
+            },
+        )
 
     def helmholtz_residual_pt(
         self,
@@ -5411,4 +5412,5 @@ class ArModel(ABC):
 
     def __del__(self) -> None:
         """Delete the model from the available models list (Fortran side)."""
-        yaeos_c.make_available_ar_models_list(self.id)
+        if hasattr(self, "id"):
+            yaeos_c.make_available_ar_models_list(self.id)

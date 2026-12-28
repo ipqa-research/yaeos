@@ -37,7 +37,7 @@ module yaeos_c
    ! Multifluid equations
    public :: multifluid_gerg2008
    ! SAFT equations
-   public :: pcsaft, pcsaft_set_kij
+   public :: pcsaft, pcsaft_associating, pcsaft_set_kij
 
    ! Volume Translations
    public :: constant_volume_translation, linear_volume_translation
@@ -61,12 +61,14 @@ module yaeos_c
 
    ! Thermoprops ArModels
    ! VT properties
-   public :: lnphi_vt, pressure, volume, enthalpy_residual_vt
+   public :: lnphi_vt, lnphi_vt_only
+   public :: pressure, volume, enthalpy_residual_vt
    public :: gibbs_residual_vt, helmholtz_residual_vt, entropy_residual_vt
    public :: Cv_residual_vt, Cp_residual_vt, internal_energy_residual_vt
 
    ! PT properties
-   public :: lnphi_pt, helmholtz_residual_pt, enthalpy_residual_pt
+   public :: lnphi_pt, lnphi_pt_only
+   public :: helmholtz_residual_pt, enthalpy_residual_pt
    public :: gibbs_residual_pt, entropy_residual_pt, internal_energy_residual_pt
    public :: Cv_residual_pt, Cp_residual_pt
 
@@ -825,6 +827,26 @@ contains
       call extend_ar_models_list(id)
    end subroutine pcsaft
 
+   subroutine pcsaft_associating(id, m, sigma, epsilon_k, kij, sites_a, sites_b, &
+      epsilon_assoc, kappa_assoc, fixed_point_iterations, newton_iterations)
+      use yaeos, only: init_pcsaft
+      integer(c_int), intent(out) :: id
+      real(c_double), intent(in) :: m(:)
+      real(c_double), intent(in) :: sigma(size(m))
+      real(c_double), intent(in) :: epsilon_k(size(m))
+      real(c_double), intent(in) :: kij(size(m), size(m))
+      integer(c_int), intent(in) :: sites_a(size(m))
+      integer(c_int), intent(in) :: sites_b(size(m))
+      real(c_double), intent(in) :: epsilon_assoc(size(m))
+      real(c_double), intent(in) :: kappa_assoc(size(m))
+      integer(c_int), intent(in) :: fixed_point_iterations
+      integer(c_int), intent(in) :: newton_iterations
+
+      ar_model = init_pcsaft(m, sigma, epsilon_k, kij, sites_a, sites_b, &
+         epsilon_assoc, kappa_assoc, fixed_point_iterations, newton_iterations)
+      call extend_ar_models_list(id)
+   end subroutine pcsaft_associating
+
    subroutine pcsaft_set_kij(ar_id, i, j, kij)
       use yaeos, only: pcsaft
       integer(c_int), intent(in) :: ar_id
@@ -835,8 +857,7 @@ contains
       associate (ar_model => ar_models(ar_id)%model)
          select type(ar_model)
           class is (PCSAFT)
-            ar_model%kij(i, j) = kij
-            ar_model%kij(j, i) = kij
+            call ar_model%set_kij(i, j, kij)
          end select
       end associate
    end subroutine pcsaft_set_kij
@@ -902,6 +923,23 @@ contains
          Ar=Ar, ArV=ArV, ArT=ArT, ArTV=ArTV, &
          ArV2=ARV2, ArT2=ArT2, Arn=Arn, ArVn=ArVn, ArTn=ArTn, Arn2=Arn2)
    end subroutine helmholtz_residual_vt
+
+   subroutine lnphi_vt_only(id, n, v, t, lnphi)
+      !! # lnphi_vt_only
+      !! \(\ln \phi_i\) at given volume, without derivatives.
+      !!
+      !! # Description
+      !! f2py passes every optional array as present, so `lnphi_vt` called
+      !! from Python always computes all the derivatives. This is the entry
+      !! point for the values alone.
+      integer(c_int), intent(in) :: id !! Handle of the model
+      real(c_double), intent(in) :: n(:) !! Moles vector [mol]
+      real(c_double), intent(in) :: v !! Volume [L]
+      real(c_double), intent(in) :: t !! Temperature [K]
+      real(c_double), intent(out) :: lnphi(size(n)) !! \(\ln \phi_i\)
+
+      call ar_models(id)%model%lnphi_vt(n=n, V=v, T=t, lnPhi=lnphi)
+   end subroutine lnphi_vt_only
 
    subroutine lnphi_vt(id, n, v, t, lnphi, dlnphidp, dlnphidt, dlnphidn)
       integer(c_int), intent(in) :: id
@@ -999,6 +1037,24 @@ contains
    end subroutine Cp_residual_vt
 
    ! PT properties
+   subroutine lnphi_pt_only(id, n, p, t, root_type, lnphi)
+      !! # lnphi_pt_only
+      !! \(\ln \phi_i\) at given pressure, without derivatives.
+      !!
+      !! # Description
+      !! The counterpart of `lnphi_vt_only` for `lnphi_pt`.
+      integer(c_int), intent(in) :: id !! Handle of the model
+      real(c_double), intent(in) :: n(:) !! Moles vector [mol]
+      real(c_double), intent(in) :: p !! Pressure [bar]
+      real(c_double), intent(in) :: t !! Temperature [K]
+      character(len=15), intent(in) :: root_type
+      !! Volume root: "liquid", "vapor" or "stable"
+      real(c_double), intent(out) :: lnphi(size(n)) !! \(\ln \phi_i\)
+
+      call ar_models(id)%model%lnphi_pt(&
+         n=n, P=p, T=t, root_type=root_type, lnPhi=lnphi)
+   end subroutine lnphi_pt_only
+
    subroutine lnphi_pt(id, n, p, t, root_type, lnphi, dlnphidp, dlnphidt, dlnphidn)
       integer(c_int), intent(in) :: id
       real(c_double), intent(in) :: n(:), p, t

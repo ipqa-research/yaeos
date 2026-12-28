@@ -45,11 +45,12 @@ contains
       !!
       !! - TP (with T and P_spec variables)
       !! - TV (with T and V_spec variables)
+      !! - T for a GeModel
       !!
-      !! This algorithm assumes that the specified T and P/V correspond to
-      !! vapor-liquid separation predicted by the provided model (\(0 \lt \beta \lt 1\)) and
-      !! solves the equilibria and mass-balance equations with a fixed-point
-      !! method.
+      !! For a GeModel, omitting `k0` initializes the liquid-liquid split from
+      !! the trial composition that minimizes the tangent-plane distance.
+      !! The fixed-point iteration solves the phase equilibrium and material
+      !! balance equations for a two-phase split (\(0 \lt \beta \lt 1\)).
       !!
       !! Iterates until \(\max|\Delta \ln K_i| \le 10^{-6}\) or 500
       !! iterations.
@@ -68,7 +69,7 @@ contains
       !!
       !! When the K-factors become NaN and the iteration goes on with them,
       !! `x`, `y` and `beta` are NaN and `kind = "split"`.
-      use yaeos__auxiliar, only: optval
+      use yaeos__equilibria_stability, only: min_tpd
       class(BaseModel), intent(in) :: model !! Thermodynamic model
       real(pr), intent(in) :: z(:) !! Global composition (molar fractions)
       real(pr), intent(in) :: t !! Temperature [K]
@@ -96,13 +97,14 @@ contains
 
       real(pr) :: g0 !! function g valuated at beta=0 and 1, based on Wilson K factors
       real(pr) :: g1 !! function g valuated at beta=0 and 1, based on Wilson K factors
+      real(pr), dimension(size(z)) :: lnK_xy !! \(\ln K\) that gave `x` and `y`
       logical :: is_split !! The final K-factors correspond to a phase split
       real(pr) :: bmin
       real(pr) :: bmax
       real(pr) :: Vy
       real(pr) :: Vx
 
-      character(len=2) :: spec !! Flash specification [PT | VT]
+      character(len=2) :: spec !! Flash specification [TP | TV | T]
 
 
       ! ========================================================================
@@ -138,13 +140,37 @@ contains
          end if
 
        class is (GeModel)
+         if (present(v_spec) .or. present(p_spec)) then
+            write(error_unit, *) "Flash: GeModel can only spec T"
+            return
+         end if
+
+         spec = "T"
+         P = 1._pr ! Reference pressure for the activity-coefficient stability call.
+         Vx = 0._pr
+         Vy = 0._pr
+
          if (present(K0)) then
             K = K0
          else
-            error stop "Flash: GeModel requires K0 to initialize"
+            block
+               real(pr) :: mintpd
+
+               ! Store the trial composition in K, then convert it to phase ratios.
+               call min_tpd(model, z, P=P, T=T, mintpd=mintpd, w=K)
+               where (z /= 0._pr)
+                  K = K/z
+               elsewhere
+                  K = 0._pr
+               end where
+            end block
          end if
       end select
 
+
+      ! Absent species have no phase ratio. Use a neutral value in the solver
+      ! so they contribute zero to Rachford-Rice and can enter log(K).
+      where (z == 0._pr) K = 1._pr
 
       ! Get K values that assure that beta is between 0 and 1
       call betato01(z, K)
@@ -154,6 +180,7 @@ contains
       beta = (bmin + bmax)/2 ! first guess for beta
 
       lnK = log(K)
+      where (z == 0._pr) lnK = 0._pr
 
       ! ========================================================================
       ! Solve with successive substitutions
@@ -183,6 +210,7 @@ contains
          end if
 
          call betato01(z, K)
+         lnK_xy = log(K)
          call solve_rr(z, K, beta, bmin, bmax)
 
          y = z * K / (1 + beta*(K - 1._pr))
@@ -192,10 +220,6 @@ contains
 
          select type (model)
           class is (GeModel)
-            if (present(v_spec) .or. present(p_spec)) then
-               write(error_unit, *) "Flash: GeModel can only spec T"
-               return
-            end if
             call model%ln_activity_coefficient(y, T, lngamma=lnfug_y)
             call model%ln_activity_coefficient(x, T, lngamma=lnfug_x)
           class is (ArModel)
@@ -215,6 +239,7 @@ contains
          lnKold = lnK
 
          lnK = lnfug_x - lnfug_y
+         where (z == 0._pr) lnK = 0._pr
          dK = lnK - lnKold
 
          if (its > OSCILLATION_ITERS .and. dot_product(dK, dKold) < 0) then
@@ -239,9 +264,9 @@ contains
       ! `betato01` scales the K-factors that have no solution in 0 < beta < 1.
       ! The iteration can converge to such K-factors, those of a feed with a
       ! single phase. They are not the ones that gave `x` and `y`, so these
-      ! phases are not in equilibrium.
+      ! phases are not in equilibrium. Absent species have no phase ratio.
       is_split = .not. ( &
-         maxval(abs(lnK - log(y/x))) > 1.e-5_pr &
+         maxval(abs(lnK - lnK_xy), mask=z /= 0._pr) > 1.e-5_pr &
          .or. sum(z*K) <= 1 .or. sum(z/K) <= 1 &
          .or. (any(isnan(lnK)) .and. .not. isnan(beta)))
 

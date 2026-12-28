@@ -33,7 +33,8 @@ contains
       !! steps may not find it. After `MAX_STEPS` the geometric mean of both
       !! limits is used, which is always inside of it.
       !!
-      !! K-factors closer than 0.01 to one are not modified.
+      !! K-factors closer than 0.01 to one are not modified. Components that
+      !! are absent from the feed are not considered in this comparison.
       real(pr), intent(in) :: z(:) !! Molar fractions of the system
       real(pr), intent(in out) :: K(:) !! K factors \(\frac{y_i}{x_i}\)
 
@@ -49,8 +50,8 @@ contains
          g1 = 1._pr - sum(z/K)
          if (&
             any(isnan([g0, g1])) &
-            .or. all(K==0) &
-            .or. maxval(abs(K - 1)) < 0.01_pr) return
+            .or. all(K==0 .or. z==0) &
+            .or. maxval(abs(K - 1), mask=z/=0) < 0.01_pr) return
 
          if (g0 < 0) then
             ! Increased volatiliy will bring the solution from
@@ -145,7 +146,7 @@ contains
 
       do while (abs(g) > 1.d-5 .and. abs(step) > 1.d-10)
          call rachford_rice(z, k, beta, g, dgdb)
-         if (dgdb == 0) exit ! K = 1 in all components: any beta is a solution
+         if (dgdb == 0) exit ! K = 1 in all species: any beta is a solution
          step = -g/dgdb
          beta = beta + step
          do while ((beta < beta_min .or. beta_max < beta) .and. abs(step) > 1e-10)
