@@ -6,11 +6,38 @@ program test_pr78
 
    write(*, *) test_title("PengRobinson78")
 
+   call test_pr78_k()
    call test_pr78_individual_calls()
    call test_pr78_cons_mixture()
    call test_pr78_cons_pure()
 
 contains
+
+   subroutine test_pr78_k()
+      !! The constants of \(k(\omega)\) must have double precision, and
+      !! \(\omega = 0.491\) belongs to the first correlation.
+      use yaeos, only: pr, PengRobinson78, CubicEoS, AlphaSoave
+
+      type(CubicEoS) :: model
+      real(pr), parameter :: w(3) = [0.2_pr, 0.491_pr, 0.8_pr]
+      real(pr) :: k(3)
+
+      k(1:2) = 0.37464_pr + 1.54226_pr*w(1:2) - 0.26992_pr*w(1:2)**2
+      k(3) = 0.379642_pr + 1.48503_pr*w(3) - 0.164423_pr*w(3)**2 &
+         + 0.016666_pr*w(3)**3
+
+      model = PengRobinson78( &
+         [400._pr, 500._pr, 700._pr], [40._pr, 30._pr, 15._pr], w)
+
+      select type (alpha => model%alpha)
+       type is (AlphaSoave)
+         call assert( &
+            maxval(abs(alpha%k/k - 1)) < 1e-14_pr, &
+            "PR78: constants of k(w) in double precision")
+       class default
+         call assert(.false., "PR78 uses AlphaSoave")
+      end select
+   end subroutine test_pr78_k
 
    subroutine test_pr78_individual_calls()
       use yaeos, only: pr, PengRobinson78, ArModel
