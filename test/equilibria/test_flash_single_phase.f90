@@ -1,0 +1,240 @@
+program test_flash_single_phase
+   !! Two-phase flash at conditions around the phase boundaries.
+   !! `flash` must report a split only when both phases are in equilibrium, and
+   !! a failure (`kind = "failed"`, `P = -1`, `beta = -1`) when the feed has a
+   !! single phase. Every result is compared with a stability analysis.
+   !! Also covers feeds with traces of a component, where the search of
+   !! K-factors with a valid phase fraction took a time proportional to the
+   !! inverse of the mole fraction of the trace.
+   use yaeos, only: &
+      pr, ArModel, PengRobinson76, PengRobinson78, EquilibriumState, flash, &
+      min_tpd
+   use yaeos__equilibria_rachford_rice, only: betato01
+   use testing_aux, only: assert, test_title
+   implicit none
+   integer, parameter :: nc = 2
+
+   write(*, *) test_title("Flash of feeds with a single phase")
+
+   call test_reproducer()
+   call test_co2_propane_map()
+   call test_beta_with_a_pure_phase()
+   call test_traces()
+   call test_betato01()
+   call test_volume_specification()
+
+contains
+
+   function co2_propane() result(model)
+      class(ArModel), allocatable :: model
+      real(pr) :: kij(nc, nc)
+
+      kij = 0
+      kij(1, 2) = 0.15_pr
+      kij(2, 1) = 0.15_pr
+      model = PengRobinson76( &
+         [304.14_pr, 369.83_pr], [73.75_pr, 42.48_pr], &
+         [0.239_pr, 0.153_pr], kij=kij)
+   end function co2_propane
+
+   subroutine test_reproducer()
+      !! Liquid at 0.6 bar above its bubble pressure (27.43 bar). The result
+      !! was a split with `beta = 0.152`, where the fugacities of both
+      !! components differ by a factor of 1.1 between the phases.
+      class(ArModel), allocatable :: model
+      type(EquilibriumState) :: fr
+
+      model = co2_propane()
+      fr = flash( &
+         model, [0.16554246_pr, 0.83445754_pr], 311._pr, p_spec=28.039_pr)
+      call assert(fr%kind == "failed", "Liquid above its bubble pressure: no split")
+      call assert(fr%P == -1, "Liquid above its bubble pressure: P = -1")
+      call assert(fr%beta == -1, "Liquid above its bubble pressure: beta = -1")
+   end subroutine test_reproducer
+
+   subroutine test_co2_propane_map()
+      !! Compositions and pressures that cover both phase boundaries.
+      class(ArModel), allocatable :: model
+      type(EquilibriumState) :: fr
+      real(pr), parameter :: T = 311._pr
+      real(pr) :: z(nc)
+      real(pr) :: w(nc)
+      real(pr) :: P
+      real(pr) :: mintpd
+      integer :: i
+      integer :: j
+      integer :: false_splits
+      integer :: missed_splits
+      integer :: splits
+
+      model = co2_propane()
+      splits = 0
+      false_splits = 0
+      missed_splits = 0
+
+      do i = 1, 37
+         z(1) = 0.02_pr*i
+         z(2) = 1 - z(1)
+         do j = 0, 28
+            P = 20 + 0.5_pr*j
+            fr = flash(model, z, T, p_spec=P)
+
+            if (fr%kind == "split") then
+               splits = splits + 1
+               if (.not. in_equilibrium(model, z, fr)) &
+                  false_splits = false_splits + 1
+            else
+               call min_tpd(model, z, P, T, mintpd, w)
+               if (mintpd < -1e-6_pr) missed_splits = missed_splits + 1
+            end if
+         end do
+      end do
+
+      call assert(splits > 400, "CO2-propane map: the two-phase region is found")
+      call assert(false_splits == 0, "CO2-propane map: no false splits")
+      call assert(missed_splits == 0, "CO2-propane map: no missed splits")
+   end subroutine test_co2_propane_map
+
+   subroutine test_beta_with_a_pure_phase()
+      !! CO2 + n-hexadecane, with a vapor that is almost pure CO2. `beta` was
+      !! moved after the last calculation of `x` and `y`, so the result did
+      !! not fulfill the material balance.
+      class(ArModel), allocatable :: model
+      type(EquilibriumState) :: fr
+      real(pr) :: kij(nc, nc)
+      real(pr) :: z(nc)
+      integer :: i
+      integer :: j
+
+      kij = 0
+      kij(1, 2) = 0.12_pr
+      kij(2, 1) = 0.12_pr
+      model = PengRobinson78( &
+         [304.14_pr, 723._pr], [73.75_pr, 14._pr], &
+         [0.225_pr, 0.7174_pr], kij=kij)
+
+      do i = 1, 9
+         z = [0.1_pr*i, 1 - 0.1_pr*i]
+         do j = 0, 10
+            fr = flash(model, z, 285._pr, p_spec=10 + 1._pr*j)
+            if (fr%kind == "failed") cycle
+            call assert( &
+               maxval(abs(fr%beta*fr%y + (1 - fr%beta)*fr%x - z)) < 1e-8_pr, &
+               "CO2-hexadecane: material balance")
+         end do
+      end do
+   end subroutine test_beta_with_a_pure_phase
+
+   subroutine test_traces()
+      class(ArModel), allocatable :: model
+      type(EquilibriumState) :: fr
+      real(pr) :: z(nc)
+      real(pr) :: trace
+      real(pr) :: start
+      real(pr) :: finish
+      integer :: i
+
+      model = co2_propane()
+      do i = 2, 18, 2
+         trace = 10._pr**(-i)
+
+         ! Propane, liquid at 20 bar (saturation pressure of 13 bar)
+         z = [trace, 1 - trace]
+         call cpu_time(start)
+         fr = flash(model, z, 311._pr, p_spec=20._pr)
+         call cpu_time(finish)
+         call assert(fr%kind == "failed", "Traces of CO2: single phase")
+         call assert(finish - start < 0.01_pr, "Traces of CO2: time")
+
+         ! CO2, vapor at 20 bar
+         z = [1 - trace, trace]
+         call cpu_time(start)
+         fr = flash(model, z, 311._pr, p_spec=20._pr)
+         call cpu_time(finish)
+         call assert(fr%kind == "failed", "Traces of propane: single phase")
+         call assert(finish - start < 0.01_pr, "Traces of propane: time")
+      end do
+   end subroutine test_traces
+
+   subroutine test_betato01()
+      real(pr) :: z(nc)
+      real(pr) :: K(nc)
+      real(pr) :: K0(nc)
+
+      ! Steps are enough
+      z = [0.3_pr, 0.7_pr]
+      K0 = [0.5_pr, 0.01_pr]
+      K = K0
+      call betato01(z, K)
+      call assert(sum(z*K) > 1 .and. sum(z/K) > 1, "betato01: liquid")
+      call assert(abs(K(1)/K(2) - K0(1)/K0(2)) < 1e-10_pr, "betato01: same factor")
+
+      K = [200._pr, 3._pr]
+      call betato01(z, K)
+      call assert(sum(z*K) > 1 .and. sum(z/K) > 1, "betato01: vapor")
+
+      ! The interval is too narrow for the steps
+      z = [1e-9_pr, 1 - 1e-9_pr]
+      K = [4._pr, 0.7_pr]
+      call betato01(z, K)
+      call assert(sum(z*K) > 1 .and. sum(z/K) > 1, "betato01: traces")
+
+      ! K-factors with a valid phase fraction are not modified
+      z = [0.3_pr, 0.7_pr]
+      K0 = [4._pr, 0.7_pr]
+      K = K0
+      call betato01(z, K)
+      call assert(all(K == K0), "betato01: valid K-factors are kept")
+   end subroutine test_betato01
+
+   subroutine test_volume_specification()
+      !! Methane + n-butane at volumes where the K-factors oscillate, and the
+      !! iteration did not converge. The result must fulfill the specified
+      !! volume, and be the same as the flash at its pressure.
+      class(ArModel), allocatable :: model
+      type(EquilibriumState) :: tv
+      type(EquilibriumState) :: tp
+      real(pr), parameter :: z(nc) = [0.1_pr, 0.9_pr]
+      real(pr), parameter :: T = 370._pr
+      real(pr) :: V
+      integer :: i
+
+      model = PengRobinson76( &
+         [190.564_pr, 425.12_pr], [45.99_pr, 37.96_pr], &
+         [0.0115478_pr, 0.200164_pr])
+
+      do i = 5, 7
+         V = 0.1_pr*i
+         tv = flash(model, z, T, v_spec=V)
+         call assert(tv%kind == "split", "Oscillating volume flash: split")
+         call assert( &
+            abs(tv%beta*tv%Vy + (1 - tv%beta)*tv%Vx - V) < 1e-5_pr*V, &
+            "Oscillating volume flash: specified volume")
+         tp = flash(model, z, T, p_spec=tv%P)
+         call assert( &
+            abs(tv%beta - tp%beta) < 1e-4_pr, &
+            "Oscillating volume flash: same beta as at its pressure")
+      end do
+   end subroutine test_volume_specification
+
+   logical function in_equilibrium(model, z, fr)
+      !! Isofugacity, material balance, and Gibbs energy lower than the feed.
+      class(ArModel), intent(in) :: model
+      real(pr), intent(in) :: z(:)
+      type(EquilibriumState), intent(in) :: fr
+      real(pr), dimension(size(z)) :: lnf_x, lnf_y, lnf_z
+
+      call model%lnphi_pt(fr%x, fr%P, fr%T, root_type="stable", lnphi=lnf_x)
+      call model%lnphi_pt(fr%y, fr%P, fr%T, root_type="stable", lnphi=lnf_y)
+      call model%lnphi_pt(z, fr%P, fr%T, root_type="stable", lnphi=lnf_z)
+      lnf_x = lnf_x + log(fr%x)
+      lnf_y = lnf_y + log(fr%y)
+      lnf_z = lnf_z + log(z)
+
+      in_equilibrium = &
+         fr%beta > 0 .and. fr%beta < 1 &
+         .and. maxval(abs(fr%beta*fr%y + (1 - fr%beta)*fr%x - z)) < 1e-8_pr &
+         .and. maxval(abs(lnf_x - lnf_y)) < 1e-5_pr &
+         .and. sum(z*lnf_x) < sum(z*lnf_z) + 1e-8_pr
+   end function in_equilibrium
+end program test_flash_single_phase

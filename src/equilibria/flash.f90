@@ -29,6 +29,10 @@ module yaeos__equilibria_flash
    public :: flash
    public :: flash_no_beta_limits
 
+   integer, parameter :: OSCILLATION_ITERS = 40
+   !! Iterations before the oscillations of the K-factors are damped. Most of
+   !! the flashes that converge need less than this.
+
 contains
 
    type(EquilibriumState) function flash(model, z, t, v_spec, p_spec, k0, iters)
@@ -48,9 +52,22 @@ contains
       !! method.
       !!
       !! Iterates until \(\max|\Delta \ln K_i| \le 10^{-6}\) or 500
-      !! iterations. If the iteration fails or converges to the trivial
-      !! solution (\(K_i \approx 1\)), the result has `kind = "failed"` and
-      !! `P = -1`; otherwise `kind = "split"`.
+      !! iterations.
+      !!
+      !! # Result
+      !! - `kind = "split"`: `x` and `y` fulfill the isofugacity criterion and
+      !!   \(0 < \beta < 1\).
+      !! - `kind = "failed"`: no phase split was found. `P = -1`, `beta = -1`,
+      !!   all the elements of `x` and `y` are one (NaN for components that
+      !!   are absent from the feed), and the volumes are not set. This is
+      !!   the result for a feed with a single phase, where the iteration
+      !!   converges to the trivial solution (\(K_i \approx 1\)) or to
+      !!   K-factors without a solution in \(0 < \beta < 1\). It is also the
+      !!   result when 500 iterations are not enough, so it does not prove
+      !!   that the feed is stable: use [[min_tpd]] for that.
+      !!
+      !! When the K-factors become NaN and the iteration goes on with them,
+      !! `x`, `y` and `beta` are NaN and `kind = "split"`.
       use yaeos__auxiliar, only: optval
       class(BaseModel), intent(in) :: model !! Thermodynamic model
       real(pr), intent(in) :: z(:) !! Global composition (molar fractions)
@@ -79,6 +96,7 @@ contains
 
       real(pr) :: g0 !! function g valuated at beta=0 and 1, based on Wilson K factors
       real(pr) :: g1 !! function g valuated at beta=0 and 1, based on Wilson K factors
+      logical :: is_split !! The final K-factors correspond to a phase split
       real(pr) :: bmin
       real(pr) :: bmax
       real(pr) :: Vy
@@ -145,6 +163,25 @@ contains
       do while (maxval(abs(dK)) > 1.e-6_pr)
          its = its + 1
 
+         ! Assure that beta is between the limits
+         call betalimits(z, K, bmin, bmax) ! 26/06/15
+         if ((beta < bmin) .or. (bmax < beta)) then
+            beta = (bmin + bmax)/2
+         end if
+
+         ! Step is too big, go back
+         if (maxval(abs(dK)) > 1.10_pr) then
+            ! 26/11/2014
+            g0 = sum(z*K) - 1._pr
+            g1 = 1._pr - sum(z/K)
+            if (g0 < 0 .or. g1 > 0) then
+               ! bring beta back to range, by touching K
+               call betato01(z, K)
+               call betalimits(z, K, bmin, bmax)
+               beta = (bmin + bmax)/2 ! new guess for beta
+            end if
+         end if
+
          call betato01(z, K)
          call solve_rr(z, K, beta, bmin, bmax)
 
@@ -180,31 +217,13 @@ contains
          lnK = lnfug_x - lnfug_y
          dK = lnK - lnKold
 
-         K = exp(lnK)
-
-         if (its > 10 .and. abs(sum(dK + dKold)) < 0.05_pr) then
-            ! oscilation behavior detected (27/06/15)
+         if (its > OSCILLATION_ITERS .and. dot_product(dK, dKold) < 0) then
+            ! The last two steps have opposite directions: the iteration
+            ! oscillates around the solution, which is closer to the average.
             lnK = (lnK + lnKold)/2
          end if
 
-         ! Assure that beta is between the limits
-         call betalimits(z, K, bmin, bmax) ! 26/06/15
-         if ((beta < bmin) .or. (bmax < beta)) then
-            beta = (bmin + bmax)/2
-         end if
-
-         ! Step is too big, go back
-         if (maxval(abs(dK)) > 1.10_pr) then
-            ! 26/11/2014
-            g0 = sum(z*K) - 1._pr
-            g1 = 1._pr - sum(z/K)
-            if (g0 < 0 .or. g1 > 0) then
-               ! bring beta back to range, by touching K
-               call betato01(z, K)
-               call betalimits(z, K, bmin, bmax)
-               beta = (bmin + bmax)/2 ! new guess for beta
-            end if
-         end if
+         K = exp(lnK)
 
          if (its > 500) then
             p = -1
@@ -217,7 +236,17 @@ contains
       ! ------------------------------------------------------------------------
       if (spec == 'TP') V = beta*Vy + (1 - beta)*Vx
 
-      if (maxval(K) < 1.001_pr .and. minval(K) > 0.999_pr .or. P < 0) then ! trivial solution
+      ! `betato01` scales the K-factors that have no solution in 0 < beta < 1.
+      ! The iteration can converge to such K-factors, those of a feed with a
+      ! single phase. They are not the ones that gave `x` and `y`, so these
+      ! phases are not in equilibrium.
+      is_split = .not. ( &
+         maxval(abs(lnK - log(y/x))) > 1.e-5_pr &
+         .or. sum(z*K) <= 1 .or. sum(z/K) <= 1 &
+         .or. (any(isnan(lnK)) .and. .not. isnan(beta)))
+
+      if (.not. is_split .or. P < 0 .or. &
+         (maxval(K) < 1.001_pr .and. minval(K) > 0.999_pr)) then ! trivial solution
          flash%kind = "failed"
          P = -1.0
          flash%x = x/x
@@ -226,6 +255,7 @@ contains
          flash%iters = its
          flash%P = P
          flash%T = T
+         flash%beta = -1.0
          return
       end if
 
@@ -283,8 +313,6 @@ contains
       real(pr), dimension(size(z)) :: dKold
       real(pr), dimension(size(z)) :: lnKold
 
-      real(pr) :: g0 !! function g valuated at beta=0 and 1, based on Wilson K factors
-      real(pr) :: g1 !! function g valuated at beta=0 and 1, based on Wilson K factors
       real(pr) :: bmin
       real(pr) :: bmax
       real(pr) :: Vy
@@ -376,16 +404,16 @@ contains
          dKold = dK
          lnKold = lnK
 
-         print *, its, lnK
          lnK = lnfug_x - lnfug_y
          dK = lnK - lnKold
 
-         K = exp(lnK)
-
-         if (its > 10 .and. abs(sum(dK + dKold)) < 0.05_pr) then
-            ! oscilation behavior detected (27/06/15)
+         if (its > OSCILLATION_ITERS .and. dot_product(dK, dKold) < 0) then
+            ! The last two steps have opposite directions: the iteration
+            ! oscillates around the solution, which is closer to the average.
             lnK = (lnK + lnKold)/2
          end if
+
+         K = exp(lnK)
 
          if (its > 500) then
             p = -1
@@ -407,6 +435,7 @@ contains
          flash%iters = its
          flash%P = P
          flash%T = T
+         flash%beta = -1.0
          return
       end if
 
