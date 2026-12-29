@@ -18,22 +18,41 @@ contains
       !!
       !! ## Description
       !! Modify K-factor values to assure that \(\beta\) lies between (0,1)
-      implicit none
+      !!
+      !! The Rachford-Rice equation has a root in \(0 < \beta < 1\) when
+      !! \(\sum_i z_i K_i > 1\) and \(\sum_i z_i / K_i > 1\). Multiplying all
+      !! the K-factors by the same factor \(c\) fulfills both when
+      !!
+      !! \[
+      !! \frac{1}{\sum_i z_i K_i} < c < \sum_i \frac{z_i}{K_i}
+      !! \]
+      !!
+      !! \(c\) is searched with steps of 1.1 and 0.9. The interval is very
+      !! narrow when the feed is almost a pure component (its relative width
+      !! is of the order of the fraction of the other components), and the
+      !! steps may not find it. After `MAX_STEPS` the geometric mean of both
+      !! limits is used, which is always inside of it.
+      !!
+      !! K-factors closer than 0.01 to one are not modified. Components that
+      !! are absent from the feed are not considered in this comparison.
       real(pr), intent(in) :: z(:) !! Molar fractions of the system
-      real(pr) :: K(:) !! K factors \(\frac{y_i}{x_i}\)
+      real(pr), intent(in out) :: K(:) !! K factors \(\frac{y_i}{x_i}\)
 
-      real(pr) :: g0 !! function g valuated at beta=0 and 1, based on K factors
-      real(pr) :: g1 !! function g valuated at beta=0 and 1, based on K factors
+      integer, parameter :: MAX_STEPS = 300
+      !! Enough to scale the K-factors by \(10^{12}\)
 
-      g0 = 0._pr
-      g1 = 1.0
-      do while (g0 < 0 .or. g1 > 0)
-         if (&
-            any(isnan([g0, g1])) &
-            .or. all(K==0) &
-            .or. maxval(abs(K - 1)) < 0.01_pr) exit
+      real(pr) :: g0 !! Rachford-Rice function at \(\beta = 0\)
+      real(pr) :: g1 !! Rachford-Rice function at \(\beta = 1\)
+      integer :: i
+
+      do i = 1, MAX_STEPS
          g0 = sum(z*K) - 1._pr
          g1 = 1._pr - sum(z/K)
+         if (&
+            any(isnan([g0, g1])) &
+            .or. all(K==0 .or. z==0) &
+            .or. maxval(abs(K - 1), mask=z/=0) < 0.01_pr) return
+
          if (g0 < 0) then
             ! Increased volatiliy will bring the solution from
             ! subcooled liquid into VLE
@@ -42,8 +61,12 @@ contains
             ! Decreased volatiliy will bring the solution from
             ! superheated vapor into VLE
             K = 0.9_pr * K
+         else
+            return
          end if
       end do
+
+      K = K * sqrt(sum(z/K)/sum(z*K))
    end subroutine betato01
 
    subroutine betalimits(z, K, bmin, bmax)
@@ -123,6 +146,7 @@ contains
 
       do while (abs(g) > 1.d-5 .and. abs(step) > 1.d-10)
          call rachford_rice(z, k, beta, g, dgdb)
+         if (dgdb == 0) exit ! K = 1 in all species: any beta is a solution
          step = -g/dgdb
          beta = beta + step
          do while ((beta < beta_min .or. beta_max < beta) .and. abs(step) > 1e-10)
