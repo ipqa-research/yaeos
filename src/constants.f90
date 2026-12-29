@@ -25,6 +25,11 @@ module yaeos__constants
 
    real(pr), parameter :: NOT_IMPLEMENTED = huge(R) !! Sentinel used for unavailable property values.
    logical :: solving_volume = .false. !! Internal guard indicating an active volume solve.
+
+   ! Each thread solves its own volumes: with a shared flag, a volume solve in
+   ! one thread makes the mixing rules skip the composition derivatives that
+   ! another thread needs. It only has effect if compiled with OpenMP.
+   !$omp threadprivate(solving_volume)
    
    type :: KindEnum
       !! # KindEnum
