@@ -1859,7 +1859,7 @@ contains
             do j=1,nt
                T = Ts(j)
                P = Ps(i)
-               flash_result = flash(model, z, T=T, P_spec=P, iters=iter)
+               flash_result = flash(model, z, T=T, P_spec=P)
                betas(i, j) = flash_result%beta
                statuses(i, j) = flash_result%status
 

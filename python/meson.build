@@ -52,8 +52,11 @@ incdir_f2py = run_command(py,
 #   fflags = '-g -fPIC -funroll-loops -fstack-arrays -Ofast -frepack-arrays -faggressive-function-elimination -fopenmp'
 # endif
 
-fflags = '-g -fno-tree-vrp -fPIC -O2'
-cflags = '-g -fno-tree-vrp -fPIC'
+# The library needs OpenMP too, not only the extension: `flash_grid` calls it
+# from several threads, and without the flag the `threadprivate` directives
+# (Fortran) and pragmas (C) are ignored.
+fflags = '-g -fno-tree-vrp -fPIC -O2 -fopenmp'
+cflags = '-g -fno-tree-vrp -fPIC -fopenmp'
 fpm_build_dir = meson_path / 'fpm_build'
 
 ## GLIBC patches
