@@ -8,6 +8,7 @@ import importlib.metadata
 
 import yaeos.constants as constants
 import yaeos.envelopes as envelopes
+from yaeos.flash_status import FlashStatus
 from yaeos.gpec import GPEC
 from yaeos.lib import yaeos_c
 from yaeos.models.excess_gibbs import (
@@ -46,6 +47,7 @@ from yaeos.models.residual_helmholtz.volume_translation import (
 __all__ = [
     "envelopes",
     "constants",
+    "FlashStatus",
     "GPEC",
     "yaeos_c",
     "SoaveRedlichKwong",

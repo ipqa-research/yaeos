@@ -21,7 +21,11 @@ module yaeos__equilibria_flash
    use yaeos__equilibria_rachford_rice, only: betato01, betalimits, rachford_rice, solve_rr
    use yaeos__equilibria_auxiliar, only: k_wilson
    use yaeos__solvers_pressure_equality, only: pressure_equality_V_beta_xy
+   use yaeos__equilibria_flash_status, only: &
+      flash_split, flash_trivial, flash_no_split, flash_not_converged, &
+      flash_numerical_error
    use iso_fortran_env, only: error_unit
+   use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan
    implicit none
 
    private
@@ -32,6 +36,9 @@ module yaeos__equilibria_flash
    integer, parameter :: OSCILLATION_ITERS = 40
    !! Iterations before the oscillations of the K-factors are damped. Most of
    !! the flashes that converge need less than this.
+
+   real(pr), parameter :: TRIVIAL_K = 0.001_pr
+   !! K-factors closer than this to one are the trivial solution.
 
 contains
 
@@ -60,7 +67,7 @@ contains
       !!   \(0 < \beta < 1\).
       !! - `kind = "failed"`: no phase split was found. `P = -1`, `beta = -1`,
       !!   all the elements of `x` and `y` are one (NaN for components that
-      !!   are absent from the feed), and the volumes are not set. This is
+      !!   are absent from the feed), and the volumes are NaN. This is
       !!   the result for a feed with a single phase, where the iteration
       !!   converges to the trivial solution (\(K_i \approx 1\)) or to
       !!   K-factors without a solution in \(0 < \beta < 1\). It is also the
@@ -69,6 +76,16 @@ contains
       !!
       !! When the K-factors become NaN and the iteration goes on with them,
       !! `x`, `y` and `beta` are NaN and `kind = "split"`.
+      !!
+      !! `status` tells the reason of each result, with the codes of
+      !! [[yaeos__equilibria_flash_status]]:
+      !!
+      !! - `flash_split`: the only one with a valid split.
+      !! - `flash_trivial` and `flash_no_split`: the iteration converged, but
+      !!   not to a split.
+      !! - `flash_not_converged`: 500 iterations were not enough, or there is
+      !!   no pressure for the specified volume.
+      !! - `flash_numerical_error`: the K-factors are NaN.
       use yaeos__equilibria_stability, only: min_tpd
       class(BaseModel), intent(in) :: model !! Thermodynamic model
       real(pr), intent(in) :: z(:) !! Global composition (molar fractions)
@@ -270,8 +287,11 @@ contains
          .or. sum(z*K) <= 1 .or. sum(z/K) <= 1 &
          .or. (any(isnan(lnK)) .and. .not. isnan(beta)))
 
-      if (.not. is_split .or. P < 0 .or. &
-         (maxval(K) < 1.001_pr .and. minval(K) > 0.999_pr)) then ! trivial solution
+      flash%status = iteration_status(z, K, lnK, beta, converged=.not. P < 0)
+      if (flash%status == flash_split .and. .not. is_split) &
+         flash%status = flash_no_split
+
+      if (.not. is_split .or. P < 0 .or. is_trivial(K)) then
          flash%kind = "failed"
          P = -1.0
          flash%x = x/x
@@ -281,6 +301,8 @@ contains
          flash%P = P
          flash%T = T
          flash%beta = -1.0
+         flash%Vx = ieee_value(1._pr, ieee_quiet_nan)
+         flash%Vy = ieee_value(1._pr, ieee_quiet_nan)
          return
       end if
 
@@ -310,7 +332,9 @@ contains
       !! - TP (with T and P_spec variables)
       !! - TV (with T and V_spec variables)
       !!
-      !! Failure handling is the same as in [[flash]].
+      !! Failure handling is the same as in [[flash]], except that K-factors
+      !! without a solution in \(0 < \beta < 1\) are not a failure:
+      !! `kind = "split"`, and `status = flash_no_split`.
       use yaeos__auxiliar, only: optval
       class(BaseModel), intent(in) :: model !! Thermodynamic model
       real(pr), intent(in) :: z(:) !! Global composition (molar fractions)
@@ -384,6 +408,11 @@ contains
          else
             error stop "Flash: GeModel requires K0 to initialize"
          end if
+
+         spec = "T"
+         P = 1._pr ! Not used by the model
+         Vx = 0._pr
+         Vy = 0._pr
       end select
 
 
@@ -451,7 +480,9 @@ contains
       ! ------------------------------------------------------------------------
       if (spec == 'TP') V = beta*Vy + (1 - beta)*Vx
 
-      if (maxval(K) < 1.001_pr .and. minval(K) > 0.999_pr .or. P < 0) then ! trivial solution
+      flash%status = iteration_status(z, K, lnK, beta, converged=.not. P < 0)
+
+      if (is_trivial(K) .or. P < 0) then
          flash%kind = "failed"
          P = -1.0
          flash%x = x/x
@@ -461,6 +492,8 @@ contains
          flash%P = P
          flash%T = T
          flash%beta = -1.0
+         flash%Vx = ieee_value(1._pr, ieee_quiet_nan)
+         flash%Vy = ieee_value(1._pr, ieee_quiet_nan)
          return
       end if
 
@@ -476,4 +509,36 @@ contains
       flash%Vy = Vy
       flash%beta = beta
    end function flash_no_beta_limits
+
+   pure logical function is_trivial(K)
+      !! # is_trivial
+      !! All the K-factors are one: both phases have the composition of the
+      !! feed.
+      real(pr), intent(in) :: K(:) !! K-factors
+
+      is_trivial = &
+         maxval(K) < 1 + TRIVIAL_K .and. minval(K) > 1 - TRIVIAL_K
+   end function is_trivial
+
+   pure integer function iteration_status(z, K, lnK, beta, converged)
+      !! # iteration_status
+      !! How the successive substitutions ended, from their last K-factors.
+      real(pr), intent(in) :: z(:) !! Global composition (molar fractions)
+      real(pr), intent(in) :: K(:) !! K-factors
+      real(pr), intent(in) :: lnK(:) !! Logarithm of the K-factors
+      real(pr), intent(in) :: beta !! Phase fraction
+      logical, intent(in) :: converged !! The iteration converged
+
+      if (any(isnan(lnK)) .or. isnan(beta)) then
+         iteration_status = flash_numerical_error
+      else if (.not. converged) then
+         iteration_status = flash_not_converged
+      else if (is_trivial(K)) then
+         iteration_status = flash_trivial
+      else if (sum(z*K) <= 1 .or. sum(z/K) <= 1) then
+         iteration_status = flash_no_split
+      else
+         iteration_status = flash_split
+      end if
+   end function iteration_status
 end module yaeos__equilibria_flash

@@ -37,6 +37,9 @@ module yaeos__equilibria_flash_second_order
    use yaeos__equilibria_rachford_rice, only: betato01
    use yaeos__equilibria_auxiliar, only: k_wilson
    use yaeos__equilibria_stability, only: min_tpd
+   use yaeos__equilibria_flash_status, only: &
+      flash_split, flash_trivial, flash_not_converged, flash_numerical_error
+   use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan
    implicit none
 
    private
@@ -65,6 +68,15 @@ contains
       !! - `iters`: number of iterations used.
       !! - `tol`: gradient-norm tolerance (default `1e-8`).
       !! - `max_iters`: maximum number of iterations (default `200`).
+      !!
+      !! ## Result
+      !! A failed flash has `kind = "failed"`, `P = -1`, `beta = -1` and NaN
+      !! volumes. `status` tells the reason, with the codes of
+      !! [[yaeos__equilibria_flash_status]]: `flash_trivial` (both phases are
+      !! equal), `flash_not_converged` (the iterations ran out, or no step
+      !! decreases the Gibbs energy) or `flash_numerical_error` (NaN).
+      !! `flash_no_split` is not used, since the phase amounts are always
+      !! inside of their limits.
       !!
       class(BaseModel), intent(in) :: model !! Thermodynamic model
       real(pr), intent(in) :: z(:) !! Global mole fractions
@@ -267,13 +279,26 @@ contains
       ! A small gradient and two different phases are required. This rejects
       ! non-converged calculations and the trivial solution x = y.
       ! The failed state is formatted exactly as in `flash`.
-      if (maxval(abs(g)) > tolerance .or. maxval(abs(x - y)) < 1e-10_pr) then
+      if (any(isnan(g)) .or. isnan(Gibbs)) then
+         flash%status = flash_numerical_error
+      else if (maxval(abs(g)) > tolerance) then
+         flash%status = flash_not_converged
+      else if (maxval(abs(x - y)) < 1e-10_pr) then
+         flash%status = flash_trivial
+      else
+         flash%status = flash_split
+      end if
+
+      if (flash%status /= flash_split) then
          flash%kind = "failed"
          flash%P = -1.0_pr
          flash%x = x/x
          flash%y = y/y
          flash%iters = iterations
          flash%T = T
+         flash%beta = -1.0_pr
+         flash%Vx = ieee_value(1._pr, ieee_quiet_nan)
+         flash%Vy = ieee_value(1._pr, ieee_quiet_nan)
          if (present(iters)) iters = iterations
          return
       end if

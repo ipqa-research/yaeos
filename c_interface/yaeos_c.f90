@@ -1528,7 +1528,7 @@ contains
       tm_value = ftm(model=ar_models(id)%model, z=z, w=w, P=P, T=T)
    end subroutine tm
 
-   subroutine flash(id, z, T, P, x, y, k0, Pout, Tout, Vx, Vy, beta)
+   subroutine flash(id, z, T, P, x, y, k0, Pout, Tout, Vx, Vy, beta, status)
       use yaeos, only: EquilibriumState, fflash => flash
       integer(c_int), intent(in) :: id
       real(c_double), intent(in) :: z(:)
@@ -1542,6 +1542,7 @@ contains
       real(c_double), intent(out) :: Vx
       real(c_double), intent(out) :: Vy
       real(c_double), intent(out) :: beta
+      integer(c_int), intent(out) :: status !! Code of `yaeos.FlashStatus`
 
       type(EquilibriumState) :: result
       integer :: iters
@@ -1552,14 +1553,16 @@ contains
          result = fflash(ar_models(id)%model, z, t, p_spec=p, k0=k0, iters=iters)
       end if
 
+      status = result%status
+
       if (.not. allocated(result%x) .or. .not. allocated(result%y)) then
          Pout = P
          Tout = T
          x = z
          y = z
          beta = -1.0
-         Vx = 1.0
-         Vy = 1.0
+         Vx = makenan()
+         Vy = makenan()
          return
       end if
 
@@ -1568,7 +1571,7 @@ contains
 
    subroutine flash_second_order(&
       id, z, T, P, light_root, miters, tol, x, y, k0, &
-      Pout, Tout, Vx, Vy, beta &
+      Pout, Tout, Vx, Vy, beta, status &
       )
       use yaeos, only: EquilibriumState, fflash => flash_second_order
       integer(c_int), intent(in) :: id
@@ -1586,6 +1589,7 @@ contains
       real(c_double), intent(out) :: Vx
       real(c_double), intent(out) :: Vy
       real(c_double), intent(out) :: beta
+      integer(c_int), intent(out) :: status !! Code of `yaeos.FlashStatus`
 
       type(EquilibriumState) :: result
 
@@ -1602,6 +1606,8 @@ contains
       end if
 
       ! Unlike the `flash` wrappers, also detect a non-converged flash.
+      status = result%status
+
       if (.not. allocated(result%x) .or. .not. allocated(result%y) &
          .or. trim(result%kind) == "failed") then
          Pout = P
@@ -1609,8 +1615,8 @@ contains
          x = z
          y = z
          beta = -1.0
-         Vx = 1.0
-         Vy = 1.0
+         Vx = makenan()
+         Vy = makenan()
          return
       end if
 
@@ -1620,7 +1626,7 @@ contains
 
    subroutine flash_second_order_ge(&
       id, z, T, miters, tol, x, y, k0, &
-      Pout, Tout, Vx, Vy, beta &
+      Pout, Tout, Vx, Vy, beta, status &
       )
       use yaeos, only: EquilibriumState, fflash => flash_second_order, pr
       integer(c_int), intent(in) :: id
@@ -1636,6 +1642,7 @@ contains
       real(c_double), intent(out) :: Vx
       real(c_double), intent(out) :: Vy
       real(c_double), intent(out) :: beta
+      integer(c_int), intent(out) :: status !! Code of `yaeos.FlashStatus`
 
       type(EquilibriumState) :: result
 
@@ -1652,6 +1659,8 @@ contains
       end if
 
       ! Unlike the `flash` wrappers, also detect a non-converged flash.
+      status = result%status
+
       if (.not. allocated(result%x) .or. .not. allocated(result%y) &
          .or. trim(result%kind) == "failed") then
          Pout = 1.01325_pr
@@ -1659,8 +1668,8 @@ contains
          x = z
          y = z
          beta = -1.0
-         Vx = 0.0
-         Vy = 0.0
+         Vx = makenan()
+         Vy = makenan()
          return
       end if
 
@@ -1741,7 +1750,7 @@ contains
 
    end subroutine solve_mp_flash
 
-   subroutine flash_vt(id, z, T, V, x, y, k0, Pout, Tout, Vx, Vy, beta)
+   subroutine flash_vt(id, z, T, V, x, y, k0, Pout, Tout, Vx, Vy, beta, status)
       use yaeos, only: EquilibriumState, fflash => flash
       integer(c_int), intent(in) :: id
       real(c_double), intent(in) :: z(:)
@@ -1755,6 +1764,7 @@ contains
       real(c_double), intent(out) :: Vx
       real(c_double), intent(out) :: Vy
       real(c_double), intent(out) :: beta
+      integer(c_int), intent(out) :: status !! Code of `yaeos.FlashStatus`
 
       type(EquilibriumState) :: result
       integer :: iters
@@ -1765,21 +1775,23 @@ contains
          result = fflash(ar_models(id)%model, z, T, v_spec=V, k0=k0, iters=iters)
       end if
 
+      status = result%status
+
       if (.not. allocated(result%x) .or. .not. allocated(result%y)) then
          Pout = -1.0
          Tout = T
          x = z
          y = z
          beta = -1.0
-         Vx = 1.0
-         Vy = 1.0
+         Vx = makenan()
+         Vy = makenan()
          return
       end if
 
       call equilibria_state_to_arrays(result, x, y, Pout, Tout, Vx, Vy, beta)
    end subroutine flash_vt
 
-   subroutine flash_ge(id, z, T, x, y, k0, Pout, Tout, Vx, Vy, beta)
+   subroutine flash_ge(id, z, T, x, y, k0, Pout, Tout, Vx, Vy, beta, status)
       use yaeos, only: EquilibriumState, fflash => flash
       integer(c_int), intent(in) :: id
       real(c_double), intent(in) :: z(:)
@@ -1792,6 +1804,7 @@ contains
       real(c_double), intent(out) :: Vx
       real(c_double), intent(out) :: Vy
       real(c_double), intent(out) :: beta
+      integer(c_int), intent(out) :: status !! Code of `yaeos.FlashStatus`
 
       type(EquilibriumState) :: result
       integer :: iters
@@ -1802,20 +1815,22 @@ contains
          result = fflash(ge_models(id)%model, z, t, k0=k0, iters=iters)
       end if
 
+      status = result%status
+
       if (.not. allocated(result%x) .or. .not. allocated(result%y)) then
          Tout = T
          x = z
          y = z
          beta = -1
-         Vx = 1
-         Vy = 1
+         Vx = makenan()
+         Vy = makenan()
          return
       end if
 
       call equilibria_state_to_arrays(result, x, y, Pout, Tout, Vx, Vy, beta)
    end subroutine flash_ge
 
-   subroutine flash_grid(id, z, Ts, Ps, xs, ys, Vxs, Vys, betas, parallel)
+   subroutine flash_grid(id, z, Ts, Ps, xs, ys, Vxs, Vys, betas, parallel, statuses)
       use yaeos, only: EquilibriumState, flash
       integer(c_int), intent(in) :: id
       real(c_double), intent(in) :: z(:)
@@ -1824,6 +1839,8 @@ contains
       real(c_double), dimension(size(Ps), size(Ts), size(z)), intent(out) :: xs, ys
       real(c_double), dimension(size(Ps), size(Ts)), intent(out) :: Vxs, Vys, betas
       logical, intent(in) :: parallel
+      integer(c_int), intent(out) :: statuses(size(Ps), size(Ts))
+      !! Codes of `yaeos.FlashStatus`, one per point
 
       class(ArModel), allocatable :: model
       type(EquilibriumState) :: flash_result
@@ -1837,13 +1854,14 @@ contains
       nt = size(Ts)
 
       if (parallel) then
-         !$OMP PARALLEL DO PRIVATE(i, j, t, p, flash_result) SHARED(model, z, ts, ps, betas, Vxs, Vys, xs, ys)
+         !$OMP PARALLEL DO PRIVATE(i, j, t, p, flash_result) SHARED(model, z, ts, ps, betas, Vxs, Vys, xs, ys, statuses)
          do i=1,np
             do j=1,nt
                T = Ts(j)
                P = Ps(i)
                flash_result = flash(model, z, T=T, P_spec=P, iters=iter)
                betas(i, j) = flash_result%beta
+               statuses(i, j) = flash_result%status
 
                Vxs(i, j) = flash_result%Vx
                Vys(i, j) = flash_result%Vy
@@ -1859,6 +1877,7 @@ contains
                P = Ps(i)
                flash_result = flash(model, z, T=T, P_spec=P, iters=iter)
                betas(i, j) = flash_result%beta
+               statuses(i, j) = flash_result%status
                print *, i, j, flash_result%iters, flash_result%beta
 
                Vxs(i, j) = flash_result%Vx
