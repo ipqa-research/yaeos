@@ -259,7 +259,13 @@ contains
          where (z == 0._pr) lnK = 0._pr
          dK = lnK - lnKold
 
-         if (its > OSCILLATION_ITERS .and. dot_product(dK, dKold) < 0) then
+         if (spec == "TV") then
+            ! The pressure changes in every iteration, and full steps can move
+            ! away from the solution. Then round-off decides if they end in it
+            ! or in K = 1. Half steps converge to the same solution.
+            lnK = (lnK + lnKold)/2
+         else if ( &
+            its > OSCILLATION_ITERS .and. dot_product(dK, dKold) < 0) then
             ! The last two steps have opposite directions: the iteration
             ! oscillates around the solution, which is closer to the average.
             lnK = (lnK + lnKold)/2

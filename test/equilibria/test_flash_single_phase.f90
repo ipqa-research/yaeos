@@ -204,13 +204,21 @@ contains
       !! Methane + n-butane at volumes where the K-factors oscillate, and the
       !! iteration did not converge. The result must fulfill the specified
       !! volume, and be the same as the flash at its pressure.
+      !!
+      !! Changes of the volume of the size of round-off must not change the
+      !! result. With full steps the iteration amplifies them, and up to half of
+      !! these flashes end in the trivial solution: then the result depends on
+      !! the compiler and the processor.
       class(ArModel), allocatable :: model
       type(EquilibriumState) :: tv
       type(EquilibriumState) :: tp
+      type(EquilibriumState) :: near
       real(pr), parameter :: z(nc) = [0.1_pr, 0.9_pr]
       real(pr), parameter :: T = 370._pr
+      real(pr), parameter :: ROUND_OFF = 1e-14_pr !! Relative change of V
       real(pr) :: V
       integer :: i
+      integer :: j
 
       model = PengRobinson76( &
          [190.564_pr, 425.12_pr], [45.99_pr, 37.96_pr], &
@@ -227,6 +235,16 @@ contains
          call assert( &
             abs(tv%beta - tp%beta) < 1e-4_pr, &
             "Oscillating volume flash: same beta as at its pressure")
+
+         do j = -20, 20
+            near = flash(model, z, T, v_spec=V*(1 + j*ROUND_OFF))
+            call assert( &
+               near%kind == "split", &
+               "Oscillating volume flash: split with changes of round-off size")
+            call assert( &
+               abs(tv%beta - near%beta) < 1e-6_pr, &
+               "Oscillating volume flash: same beta with changes of round-off size")
+         end do
       end do
    end subroutine test_volume_specification
 
