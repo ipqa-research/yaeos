@@ -28,7 +28,8 @@ class FlashStatus(IntEnum):
         The iteration converged to two equal phases (K = 1).
     NO_SPLIT : int
         The iteration converged, but its K-factors have no solution with
-        0 < beta < 1.
+        0 < beta < 1. In the second-order flash: the amount of one phase went
+        to zero.
     NOT_CONVERGED : int
         The iterations ran out, there was no acceptable step, or the pressure
         of a flash at specified volume was not found.
@@ -44,7 +45,7 @@ class FlashStatus(IntEnum):
     NUMERICAL_ERROR = 5
 
 
-def warn_flash_failure(method: str, status, conditions: str) -> None:
+def warn_flash_failure(method: str, status, conditions: str = "") -> None:
     """Warn if flashes did not converge or produced NaN.
 
     The other results without a split are expected for a feed with a single
@@ -55,9 +56,9 @@ def warn_flash_failure(method: str, status, conditions: str) -> None:
     method : str
         Name of the method that the user called.
     status : int or array_like
-        Status of the flash, or of all the flashes of a grid.
-    conditions : str
-        Conditions of the calculation, for the message.
+        Status of the flash, or two-dimensional array with the ones of a grid.
+    conditions : str, optional
+        Conditions of a single flash, for the message.
     """
     status = np.atleast_1d(status)
     not_converged = np.count_nonzero(status == FlashStatus.NOT_CONVERGED)
@@ -66,16 +67,15 @@ def warn_flash_failure(method: str, status, conditions: str) -> None:
     if not_converged + nans == 0:
         return
 
-    if status.size > 1:
-        reason = (
-            f"{not_converged} points did not converge and {nans} gave NaN, "
-            f"of {status.size}"
+    if status.ndim > 1:
+        message = (
+            f"{method}: {not_converged} points did not converge and {nans} "
+            f"gave NaN, of {status.size}; see the status of each point."
         )
     else:
         reason = "NaN result" if nans else "not converged"
+        message = (
+            f"{method} failed at {conditions} ({reason}); try another k0."
+        )
 
-    warn(
-        f"{method} failed at {conditions} ({reason}); try another k0.",
-        RuntimeWarning,
-        stacklevel=3,
-    )
+    warn(message, RuntimeWarning, stacklevel=3)

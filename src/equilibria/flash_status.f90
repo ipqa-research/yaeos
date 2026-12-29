@@ -45,7 +45,8 @@ module yaeos__equilibria_flash_status
       !! The iteration converged to two equal phases (\(K_i = 1\)).
       enumerator :: flash_no_split = 3
       !! The iteration converged, but there is no solution of the
-      !! Rachford-Rice equation in \(0 < \beta < 1\) with its K-factors.
+      !! Rachford-Rice equation in \(0 < \beta < 1\) with its K-factors. In
+      !! the second-order flash: the amount of one phase went to zero.
       enumerator :: flash_not_converged = 4
       !! The iterations ran out, there was no acceptable step, or the
       !! pressure of a flash at specified volume was not found.

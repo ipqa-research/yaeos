@@ -546,9 +546,7 @@ class GeModel(ABC):
         x, y, pressure, temperature, volume_x, volume_y, beta, status = (
             yaeos_c.flash_ge(self.id, z, t=temperature, k0=k0)
         )
-        warn_flash_failure(
-            "flash_t", status, f"T = {temperature} K"
-        )
+        warn_flash_failure("flash_t", status, f"T = {temperature} K")
 
         flash_result = {
             "x": x,
@@ -3165,7 +3163,7 @@ class ArModel(ABC):
         xs, ys, vxs, vys, betas, statuses = yaeos_c.flash_grid(
             self.id, z, pressures, temperatures, parallel=parallel
         )
-        warn_flash_failure("flash_pt_grid", statuses, "the given P and T")
+        warn_flash_failure("flash_pt_grid", statuses)
 
         flash = {
             "x": xs,

@@ -267,12 +267,15 @@ outputs.
 **Failure sentinels are routine-specific.** When a saturation
 calculation returns a state whose `kind` is `"failed"`, the wrapper sets
 the pressure or the temperature to NaN instead of returning a number. The
-flash wrappers use a different signal: `beta = -1`, with `x` and `y` set
-to the feed composition and `Vx` and `Vy` set to `1`. `flash_second_order`
-additionally checks `trim(result%kind) == "failed"`, which plain `flash`
-does not. Check for failure before using a result: a NaN propagates
-through NumPy arithmetic without raising, and `beta == -1` is easy to miss
-in a dictionary.
+flash wrappers use a different signal: `beta = -1`, with NaN in `Vx` and
+`Vy`. The other fields are different in each wrapper: `flash`, `flash_vt`
+and `flash_ge` return `P = -1` and ones in `x` and `y`, while the
+second-order wrappers return the specified pressure and the feed
+composition. All of them return `status` as the last argument (`statuses`,
+one per point, in `flash_grid`): the codes of
+`yaeos__equilibria_flash_status`, which tell why there is no split. Check it
+before using a result: a NaN propagates through NumPy arithmetic without
+raising, and `beta == -1` is easy to miss in a dictionary.
 
 ## Trace of one call: pressure
 

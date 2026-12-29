@@ -23,8 +23,9 @@ module yaeos__equilibria_equilibrium_state
       !!
       !! # Description
       !! Stores the state kind, phase compositions, volumes, conditions, phase
-      !! fraction, iteration count, and how a flash ended. `x` denotes the heavy phase and `y` the
-      !! light phase; `beta` is the light-phase mole fraction.
+      !! fraction, iteration count, and how a flash ended. `x` denotes the
+      !! heavy phase and `y` the light phase; `beta` is the light-phase mole
+      !! fraction.
       !!
       !! # Examples
       !! ```fortran
