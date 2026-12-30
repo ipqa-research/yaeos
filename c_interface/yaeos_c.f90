@@ -37,7 +37,7 @@ module yaeos_c
    ! Multifluid equations
    public :: multifluid_gerg2008
    ! SAFT equations
-   public :: pcsaft, pcsaft_set_kij
+   public :: pcsaft, pcsaft_associating, pcsaft_set_kij
 
    ! Volume Translations
    public :: constant_volume_translation, linear_volume_translation
@@ -61,12 +61,14 @@ module yaeos_c
 
    ! Thermoprops ArModels
    ! VT properties
-   public :: lnphi_vt, pressure, volume, enthalpy_residual_vt
+   public :: lnphi_vt, lnphi_vt_only
+   public :: pressure, volume, enthalpy_residual_vt
    public :: gibbs_residual_vt, helmholtz_residual_vt, entropy_residual_vt
    public :: Cv_residual_vt, Cp_residual_vt, internal_energy_residual_vt
 
    ! PT properties
-   public :: lnphi_pt, helmholtz_residual_pt, enthalpy_residual_pt
+   public :: lnphi_pt, lnphi_pt_only
+   public :: helmholtz_residual_pt, enthalpy_residual_pt
    public :: gibbs_residual_pt, entropy_residual_pt, internal_energy_residual_pt
    public :: Cv_residual_pt, Cp_residual_pt
 
@@ -825,6 +827,26 @@ contains
       call extend_ar_models_list(id)
    end subroutine pcsaft
 
+   subroutine pcsaft_associating(id, m, sigma, epsilon_k, kij, sites_a, sites_b, &
+      epsilon_assoc, kappa_assoc, fixed_point_iterations, newton_iterations)
+      use yaeos, only: init_pcsaft
+      integer(c_int), intent(out) :: id
+      real(c_double), intent(in) :: m(:)
+      real(c_double), intent(in) :: sigma(size(m))
+      real(c_double), intent(in) :: epsilon_k(size(m))
+      real(c_double), intent(in) :: kij(size(m), size(m))
+      integer(c_int), intent(in) :: sites_a(size(m))
+      integer(c_int), intent(in) :: sites_b(size(m))
+      real(c_double), intent(in) :: epsilon_assoc(size(m))
+      real(c_double), intent(in) :: kappa_assoc(size(m))
+      integer(c_int), intent(in) :: fixed_point_iterations
+      integer(c_int), intent(in) :: newton_iterations
+
+      ar_model = init_pcsaft(m, sigma, epsilon_k, kij, sites_a, sites_b, &
+         epsilon_assoc, kappa_assoc, fixed_point_iterations, newton_iterations)
+      call extend_ar_models_list(id)
+   end subroutine pcsaft_associating
+
    subroutine pcsaft_set_kij(ar_id, i, j, kij)
       use yaeos, only: pcsaft
       integer(c_int), intent(in) :: ar_id
@@ -835,8 +857,7 @@ contains
       associate (ar_model => ar_models(ar_id)%model)
          select type(ar_model)
           class is (PCSAFT)
-            ar_model%kij(i, j) = kij
-            ar_model%kij(j, i) = kij
+            call ar_model%set_kij(i, j, kij)
          end select
       end associate
    end subroutine pcsaft_set_kij
@@ -902,6 +923,23 @@ contains
          Ar=Ar, ArV=ArV, ArT=ArT, ArTV=ArTV, &
          ArV2=ARV2, ArT2=ArT2, Arn=Arn, ArVn=ArVn, ArTn=ArTn, Arn2=Arn2)
    end subroutine helmholtz_residual_vt
+
+   subroutine lnphi_vt_only(id, n, v, t, lnphi)
+      !! # lnphi_vt_only
+      !! \(\ln \phi_i\) at given volume, without derivatives.
+      !!
+      !! # Description
+      !! f2py passes every optional array as present, so `lnphi_vt` called
+      !! from Python always computes all the derivatives. This is the entry
+      !! point for the values alone.
+      integer(c_int), intent(in) :: id !! Handle of the model
+      real(c_double), intent(in) :: n(:) !! Moles vector [mol]
+      real(c_double), intent(in) :: v !! Volume [L]
+      real(c_double), intent(in) :: t !! Temperature [K]
+      real(c_double), intent(out) :: lnphi(size(n)) !! \(\ln \phi_i\)
+
+      call ar_models(id)%model%lnphi_vt(n=n, V=v, T=t, lnPhi=lnphi)
+   end subroutine lnphi_vt_only
 
    subroutine lnphi_vt(id, n, v, t, lnphi, dlnphidp, dlnphidt, dlnphidn)
       integer(c_int), intent(in) :: id
@@ -999,6 +1037,24 @@ contains
    end subroutine Cp_residual_vt
 
    ! PT properties
+   subroutine lnphi_pt_only(id, n, p, t, root_type, lnphi)
+      !! # lnphi_pt_only
+      !! \(\ln \phi_i\) at given pressure, without derivatives.
+      !!
+      !! # Description
+      !! The counterpart of `lnphi_vt_only` for `lnphi_pt`.
+      integer(c_int), intent(in) :: id !! Handle of the model
+      real(c_double), intent(in) :: n(:) !! Moles vector [mol]
+      real(c_double), intent(in) :: p !! Pressure [bar]
+      real(c_double), intent(in) :: t !! Temperature [K]
+      character(len=15), intent(in) :: root_type
+      !! Volume root: "liquid", "vapor" or "stable"
+      real(c_double), intent(out) :: lnphi(size(n)) !! \(\ln \phi_i\)
+
+      call ar_models(id)%model%lnphi_pt(&
+         n=n, P=p, T=t, root_type=root_type, lnPhi=lnphi)
+   end subroutine lnphi_pt_only
+
    subroutine lnphi_pt(id, n, p, t, root_type, lnphi, dlnphidp, dlnphidt, dlnphidn)
       integer(c_int), intent(in) :: id
       real(c_double), intent(in) :: n(:), p, t
@@ -1472,7 +1528,7 @@ contains
       tm_value = ftm(model=ar_models(id)%model, z=z, w=w, P=P, T=T)
    end subroutine tm
 
-   subroutine flash(id, z, T, P, x, y, k0, Pout, Tout, Vx, Vy, beta)
+   subroutine flash(id, z, T, P, x, y, k0, Pout, Tout, Vx, Vy, beta, status)
       use yaeos, only: EquilibriumState, fflash => flash
       integer(c_int), intent(in) :: id
       real(c_double), intent(in) :: z(:)
@@ -1486,6 +1542,7 @@ contains
       real(c_double), intent(out) :: Vx
       real(c_double), intent(out) :: Vy
       real(c_double), intent(out) :: beta
+      integer(c_int), intent(out) :: status !! Code of `yaeos.FlashStatus`
 
       type(EquilibriumState) :: result
       integer :: iters
@@ -1496,14 +1553,16 @@ contains
          result = fflash(ar_models(id)%model, z, t, p_spec=p, k0=k0, iters=iters)
       end if
 
+      status = result%status
+
       if (.not. allocated(result%x) .or. .not. allocated(result%y)) then
          Pout = P
          Tout = T
          x = z
          y = z
          beta = -1.0
-         Vx = 1.0
-         Vy = 1.0
+         Vx = makenan()
+         Vy = makenan()
          return
       end if
 
@@ -1512,7 +1571,7 @@ contains
 
    subroutine flash_second_order(&
       id, z, T, P, light_root, miters, tol, x, y, k0, &
-      Pout, Tout, Vx, Vy, beta &
+      Pout, Tout, Vx, Vy, beta, status &
       )
       use yaeos, only: EquilibriumState, fflash => flash_second_order
       integer(c_int), intent(in) :: id
@@ -1530,6 +1589,7 @@ contains
       real(c_double), intent(out) :: Vx
       real(c_double), intent(out) :: Vy
       real(c_double), intent(out) :: beta
+      integer(c_int), intent(out) :: status !! Code of `yaeos.FlashStatus`
 
       type(EquilibriumState) :: result
 
@@ -1546,6 +1606,8 @@ contains
       end if
 
       ! Unlike the `flash` wrappers, also detect a non-converged flash.
+      status = result%status
+
       if (.not. allocated(result%x) .or. .not. allocated(result%y) &
          .or. trim(result%kind) == "failed") then
          Pout = P
@@ -1553,8 +1615,8 @@ contains
          x = z
          y = z
          beta = -1.0
-         Vx = 1.0
-         Vy = 1.0
+         Vx = makenan()
+         Vy = makenan()
          return
       end if
 
@@ -1564,7 +1626,7 @@ contains
 
    subroutine flash_second_order_ge(&
       id, z, T, miters, tol, x, y, k0, &
-      Pout, Tout, Vx, Vy, beta &
+      Pout, Tout, Vx, Vy, beta, status &
       )
       use yaeos, only: EquilibriumState, fflash => flash_second_order, pr
       integer(c_int), intent(in) :: id
@@ -1580,6 +1642,7 @@ contains
       real(c_double), intent(out) :: Vx
       real(c_double), intent(out) :: Vy
       real(c_double), intent(out) :: beta
+      integer(c_int), intent(out) :: status !! Code of `yaeos.FlashStatus`
 
       type(EquilibriumState) :: result
 
@@ -1596,6 +1659,8 @@ contains
       end if
 
       ! Unlike the `flash` wrappers, also detect a non-converged flash.
+      status = result%status
+
       if (.not. allocated(result%x) .or. .not. allocated(result%y) &
          .or. trim(result%kind) == "failed") then
          Pout = 1.01325_pr
@@ -1603,8 +1668,8 @@ contains
          x = z
          y = z
          beta = -1.0
-         Vx = 0.0
-         Vy = 0.0
+         Vx = makenan()
+         Vy = makenan()
          return
       end if
 
@@ -1685,7 +1750,7 @@ contains
 
    end subroutine solve_mp_flash
 
-   subroutine flash_vt(id, z, T, V, x, y, k0, Pout, Tout, Vx, Vy, beta)
+   subroutine flash_vt(id, z, T, V, x, y, k0, Pout, Tout, Vx, Vy, beta, status)
       use yaeos, only: EquilibriumState, fflash => flash
       integer(c_int), intent(in) :: id
       real(c_double), intent(in) :: z(:)
@@ -1699,6 +1764,7 @@ contains
       real(c_double), intent(out) :: Vx
       real(c_double), intent(out) :: Vy
       real(c_double), intent(out) :: beta
+      integer(c_int), intent(out) :: status !! Code of `yaeos.FlashStatus`
 
       type(EquilibriumState) :: result
       integer :: iters
@@ -1709,21 +1775,23 @@ contains
          result = fflash(ar_models(id)%model, z, T, v_spec=V, k0=k0, iters=iters)
       end if
 
+      status = result%status
+
       if (.not. allocated(result%x) .or. .not. allocated(result%y)) then
          Pout = -1.0
          Tout = T
          x = z
          y = z
          beta = -1.0
-         Vx = 1.0
-         Vy = 1.0
+         Vx = makenan()
+         Vy = makenan()
          return
       end if
 
       call equilibria_state_to_arrays(result, x, y, Pout, Tout, Vx, Vy, beta)
    end subroutine flash_vt
 
-   subroutine flash_ge(id, z, T, x, y, k0, Pout, Tout, Vx, Vy, beta)
+   subroutine flash_ge(id, z, T, x, y, k0, Pout, Tout, Vx, Vy, beta, status)
       use yaeos, only: EquilibriumState, fflash => flash
       integer(c_int), intent(in) :: id
       real(c_double), intent(in) :: z(:)
@@ -1736,6 +1804,7 @@ contains
       real(c_double), intent(out) :: Vx
       real(c_double), intent(out) :: Vy
       real(c_double), intent(out) :: beta
+      integer(c_int), intent(out) :: status !! Code of `yaeos.FlashStatus`
 
       type(EquilibriumState) :: result
       integer :: iters
@@ -1746,20 +1815,22 @@ contains
          result = fflash(ge_models(id)%model, z, t, k0=k0, iters=iters)
       end if
 
+      status = result%status
+
       if (.not. allocated(result%x) .or. .not. allocated(result%y)) then
          Tout = T
          x = z
          y = z
          beta = -1
-         Vx = 1
-         Vy = 1
+         Vx = makenan()
+         Vy = makenan()
          return
       end if
 
       call equilibria_state_to_arrays(result, x, y, Pout, Tout, Vx, Vy, beta)
    end subroutine flash_ge
 
-   subroutine flash_grid(id, z, Ts, Ps, xs, ys, Vxs, Vys, betas, parallel)
+   subroutine flash_grid(id, z, Ts, Ps, xs, ys, Vxs, Vys, betas, parallel, statuses)
       use yaeos, only: EquilibriumState, flash
       integer(c_int), intent(in) :: id
       real(c_double), intent(in) :: z(:)
@@ -1768,6 +1839,8 @@ contains
       real(c_double), dimension(size(Ps), size(Ts), size(z)), intent(out) :: xs, ys
       real(c_double), dimension(size(Ps), size(Ts)), intent(out) :: Vxs, Vys, betas
       logical, intent(in) :: parallel
+      integer(c_int), intent(out) :: statuses(size(Ps), size(Ts))
+      !! Codes of `yaeos.FlashStatus`, one per point
 
       class(ArModel), allocatable :: model
       type(EquilibriumState) :: flash_result
@@ -1781,13 +1854,14 @@ contains
       nt = size(Ts)
 
       if (parallel) then
-         !$OMP PARALLEL DO PRIVATE(i, j, t, p, flash_result) SHARED(model, z, ts, ps, betas, Vxs, Vys, xs, ys)
+         !$OMP PARALLEL DO PRIVATE(i, j, t, p, flash_result) SHARED(model, z, ts, ps, betas, Vxs, Vys, xs, ys, statuses)
          do i=1,np
             do j=1,nt
                T = Ts(j)
                P = Ps(i)
-               flash_result = flash(model, z, T=T, P_spec=P, iters=iter)
+               flash_result = flash(model, z, T=T, P_spec=P)
                betas(i, j) = flash_result%beta
+               statuses(i, j) = flash_result%status
 
                Vxs(i, j) = flash_result%Vx
                Vys(i, j) = flash_result%Vy
@@ -1803,6 +1877,7 @@ contains
                P = Ps(i)
                flash_result = flash(model, z, T=T, P_spec=P, iters=iter)
                betas(i, j) = flash_result%beta
+               statuses(i, j) = flash_result%status
                print *, i, j, flash_result%iters, flash_result%beta
 
                Vxs(i, j) = flash_result%Vx
@@ -1926,9 +2001,9 @@ contains
    subroutine pt_mp_phase_envelope(&
       id, z, np, x_l0, w0, betas0, P0, T0, ns0, ds0, &
       beta_w, kinds_x, kind_w, max_points, stop_pressure, &
-      allow_negative_betas, &
+      allow_negative_betas, min_pressure, min_temperature, &
       x_ls, ws, betas, Ps, Ts, iters, ns, main_kinds, ref_kinds, &
-      Pcs, Tcs &
+      Pcs, Tcs, status &
       )
       use yaeos, only: PTEnvelMP, pt_envelope
       integer(c_int), intent(in) :: id
@@ -1944,6 +2019,8 @@ contains
       real(c_double), intent(in) :: beta_w
       real(c_double), intent(in) :: stop_pressure
       logical, intent(in) :: allow_negative_betas
+      real(c_double), intent(in) :: min_pressure
+      real(c_double), intent(in) :: min_temperature
 
       integer(c_int), intent(in) :: ns0
       real(c_double), intent(in) :: ds0
@@ -1962,7 +2039,8 @@ contains
       character(len=14), intent(out) :: ref_kinds(max_points)
       real(c_double), intent(out) :: Tcs(max_points)
       real(c_double), intent(out) :: Pcs(max_points)
-
+      integer(c_int), intent(out) :: status
+      !! Why the line ended (`yaeos__equilibria_boundaries_status` code).
 
       integer :: i, j
 
@@ -1985,7 +2063,8 @@ contains
          x_l0=x_l0, w0=w0, betas0=betas0, &
          P0=P0, T0=T0, ns0=ns0, ds0=ds0, &
          beta_w=beta_w, points=max_points, max_pressure=stop_pressure, &
-         allow_negative_betas=allow_negative_betas &
+         allow_negative_betas=allow_negative_betas, &
+         min_pressure=min_pressure, min_temperature=min_temperature &
          )
 
       do i=1,size(pt_mp%points)
@@ -2006,12 +2085,14 @@ contains
          Tcs(i) = pt_mp%Tc(i)
          Pcs(i) = pt_mp%Pc(i)
       end do
+      status = pt_mp%status
    end subroutine pt_mp_phase_envelope
 
    subroutine px_mp_phase_envelope(&
       id, z0, zi, np, T, x_l0, w0, betas0, P0, alpha0, ns0, ds0, &
-      beta_w, kinds_x, kind_w, max_points, &
-      x_ls, ws, betas, Ps, alphas, iters, ns, main_kinds, ref_kinds, Pcs, acs &
+      beta_w, kinds_x, kind_w, max_points, stop_pressure, &
+      x_ls, ws, betas, Ps, alphas, iters, ns, main_kinds, ref_kinds, Pcs, acs, &
+      status &
       )
       use yaeos, only: PXEnvelMP, px_envelope
       integer(c_int), intent(in) :: id
@@ -2031,6 +2112,8 @@ contains
       integer(c_int), intent(in) :: kinds_x(np)
       integer(c_int), intent(in) :: kind_w
       integer(c_int), intent(in) :: max_points
+      real(c_double), intent(in) :: stop_pressure
+      !! The line ends above this pressure [bar].
 
       real(c_double), intent(out) :: x_ls(max_points, np, size(z0))
       real(c_double), intent(out) :: ws(max_points, size(z0))
@@ -2045,6 +2128,8 @@ contains
       character(len=14), intent(out) :: ref_kinds(max_points)
       real(c_double), intent(out) :: Pcs(max_points)
       real(c_double), intent(out) :: acs(max_points)
+      integer(c_int), intent(out) :: status
+      !! Why the line ended (`yaeos__equilibria_boundaries_status` code).
 
       character(len=14) :: x_kinds(np), w_kind
 
@@ -2066,7 +2151,8 @@ contains
       px_mp = px_envelope(&
          model=ar_models(id)%model, np=np, z0=z0, zi=zi, T=T, x_l0=x_l0, &
          w0=w0, betas0=betas0, P0=P0, alpha0=alpha0, ns0=ns0, ds0=ds0, &
-         beta_w=beta_w, kinds_x=x_kinds, kind_w=w_kind, points=max_points &
+         beta_w=beta_w, kinds_x=x_kinds, kind_w=w_kind, points=max_points, &
+         max_pressure=stop_pressure &
          )
 
       do i=1,size(px_mp%points)
@@ -2077,8 +2163,8 @@ contains
          betas(i, :) = px_mp%points(i)%betas
          Ps(i) = px_mp%points(i)%P
          alphas(i) = px_mp%alpha(i)
-         iters = px_mp%points(i)%iters
-         ns = px_mp%points(i)%ns
+         iters(i) = px_mp%points(i)%iters
+         ns(i) = px_mp%points(i)%ns
          main_kinds(i, :) = px_mp%points(i)%kinds_x
          ref_kinds(i) = px_mp%points(i)%kind_w
       end do
@@ -2087,11 +2173,13 @@ contains
          Pcs(i) = px_mp%Pc(i)
          acs(i) = px_mp%ac(i)
       end do
+      status = px_mp%status
    end subroutine px_mp_phase_envelope
 
    subroutine tx_mp_phase_envelope(&
       id, z0, zi, np, P, beta_w, kinds_x, kind_w, x_l0, w0, betas0, T0, alpha0, ns0, ds0, max_points, &
-      x_ls, ws, betas, Ts, alphas, iters, ns, main_kinds, ref_kinds, Tcs, acs &
+      x_ls, ws, betas, Ts, alphas, iters, ns, main_kinds, ref_kinds, Tcs, acs, &
+      status &
       )
       use yaeos, only: TXEnvelMP, tx_envelope
       integer(c_int), intent(in) :: id
@@ -2124,6 +2212,8 @@ contains
       character(len=14), intent(out) :: ref_kinds(max_points)
       real(c_double), intent(out) :: Tcs(max_points)
       real(c_double), intent(out) :: acs(max_points)
+      integer(c_int), intent(out) :: status
+      !! Why the line ended (`yaeos__equilibria_boundaries_status` code).
 
       integer :: i, j
 
@@ -2156,8 +2246,8 @@ contains
          betas(i, :) = tx_mp%points(i)%betas
          Ts(i) = tx_mp%points(i)%T
          alphas(i) = tx_mp%alpha(i)
-         iters = tx_mp%points(i)%iters
-         ns = tx_mp%points(i)%ns
+         iters(i) = tx_mp%points(i)%iters
+         ns(i) = tx_mp%points(i)%ns
          main_kinds(i, :) = tx_mp%points(i)%kinds_x
          ref_kinds(i) = tx_mp%points(i)%kind_w
       end do
@@ -2166,6 +2256,7 @@ contains
          Tcs(i) = tx_mp%Tc(i)
          acs(i) = tx_mp%ac(i)
       end do
+      status = tx_mp%status
    end subroutine tx_mp_phase_envelope
 
    ! ==========================================================================
@@ -2175,7 +2266,8 @@ contains
       id, nc, np, nstab, kinds_x, kind_w, z, x_l0, w0, betas0, P0, T0, &
       spec_variable, spec_variable_value, ns0, S0, dS0, &
       ws_stab, &
-      x_ls, ws, betas, Ts, Ps, w_more_stable, found_unstability, max_points &
+      x_ls, ws, betas, Ts, Ps, w_more_stable, found_unstability, &
+      vanished_phase, max_points &
       )
       !! Calculates a generalized isopleth line for a given model and conditions.
       !! This subroutine computes the generalized isopleth line for a given model and conditions,
@@ -2201,6 +2293,9 @@ contains
       real(c_double), intent(out) :: Ps(max_points)
       real(c_double), intent(out) :: w_more_stable(nc)
       logical, intent(out) :: found_unstability
+      integer(c_int), intent(out) :: vanished_phase
+      !! Index in `betas` (1-based, np+1 = reference phase) of the phase
+      !! that vanished at the end of the line; 0 if none vanished.
 
       character(len=14) :: kx(np), kw
 
@@ -2218,7 +2313,7 @@ contains
          )
 
       found_unstability = line%found_unstability
-
+      vanished_phase = line%vanished_phase
 
       x_ls = makenan()
       ws = makenan()

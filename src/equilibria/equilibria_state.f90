@@ -14,6 +14,7 @@ module yaeos__equilibria_equilibrium_state
    !! print *, result%kind, result%beta, result%x, result%y
    !! ```
    use yaeos__constants, only: pr
+   use yaeos__equilibria_flash_status, only: flash_not_set
    implicit none
 
    type :: EquilibriumState
@@ -22,8 +23,9 @@ module yaeos__equilibria_equilibrium_state
       !!
       !! # Description
       !! Stores the state kind, phase compositions, volumes, conditions, phase
-      !! fraction, and iteration count. `x` denotes the heavy phase and `y` the
-      !! light phase; `beta` is the light-phase mole fraction.
+      !! fraction, iteration count, and how a flash ended. `x` denotes the
+      !! heavy phase and `y` the light phase; `beta` is the light-phase mole
+      !! fraction.
       !!
       !! # Examples
       !! ```fortran
@@ -47,6 +49,9 @@ module yaeos__equilibria_equilibrium_state
       !! Pressure [bar]
       real(pr) :: beta
       !! Mole fraction of light-phase
+      integer :: status = flash_not_set
+      !! How the flash ended: a code of [[yaeos__equilibria_flash_status]].
+      !! `flash_not_set` in the results of other calculations.
    contains
       private
       procedure, pass :: write => write_EquilibriumState

@@ -12,7 +12,8 @@ phase-equilibrium calculations in process and reservoir modelling.
 
 In `yaeos`, flash routines return the [[EquilibriumState]] derived type, which
 contains the phase compositions, molar volumes, pressure, temperature, phase
-fraction, and the number of iterations used.
+fraction, the number of iterations used, and a status that tells how the flash
+ended.
 
 The two main specifications are:
 
@@ -77,6 +78,7 @@ provide `k0`. The result is a
 | Field | Meaning |
 |:------|:--------|
 | `kind` | `"split"` for an accepted split, `"failed"` for a trivial solution or iteration failure |
+| `status` | How the flash ended, see [below](#how-a-flash-ended) |
 | `x` | Heavy-phase mole fractions |
 | `y` | Light-phase mole fractions |
 | `Vx` | Heavy-phase molar volume [L/mol] |
@@ -85,6 +87,39 @@ provide `k0`. The result is a
 | `P` | Pressure [bar] |
 | `beta` | Mole fraction of the light phase |
 | `iters` | Iterations used |
+
+## How a flash ended
+
+`status` is one of these codes, for [[flash]], [[flash_no_beta_limits]] and
+[[flash_second_order]]. `flash_status_name(result%status)` gives its name, and
+the Python results have the same codes in `yaeos.FlashStatus`.
+
+| Code | Meaning |
+|:-----|:--------|
+| `flash_not_set` | No flash was calculated: saturation points, or a call with invalid specifications |
+| `flash_split` | Two phases that fulfill isofugacity, with \(0<\beta<1\) |
+| `flash_trivial` | Converged to two equal phases (\(K_i=1\)) |
+| `flash_no_split` | Converged, but the K-factors have no solution with \(0<\beta<1\). In `flash_second_order`, the amount of one phase went to zero |
+| `flash_not_converged` | The iterations ran out, there was no acceptable step, or there is no pressure for the specified volume |
+| `flash_numerical_error` | The K-factors are NaN |
+
+```fortran
+use yaeos, only: flash_not_converged, flash_status_name
+
+result = flash(model, z, T, p_spec=P)
+print *, flash_status_name(result%status)
+if (result%status == flash_not_converged) print *, "Try another k0"
+```
+
+`flash_trivial` and `flash_no_split` are the usual results for a feed with a
+single phase. They do **not** prove that the feed is stable: another `k0` can
+find a split. Only a [stability analysis](stability.html) tests it.
+
+In a failed flash `P = -1`, `beta = -1`, and `Vx` and `Vy` are NaN. Two results
+have `kind = "split"` without a valid split, and only `status` shows it: NaN in
+the K-factors (`flash_numerical_error`), and the results of
+[[flash_no_beta_limits]] without a solution in \(0<\beta<1\)
+(`flash_no_split`).
 
 ## PT flash
 
@@ -253,7 +288,8 @@ coefficients.
 The second-order method is an alternative when successive substitution stalls,
 not a guarantee of convergence or of the globally stable split. Check `kind`,
 balances, and stability again. It rejects an excessive final gradient or
-identical compositions; failure is reported with `kind="failed"` and `P=-1`.
+identical compositions; failure is reported with `kind="failed"`, `P=-1` and
+`beta=-1`, and `status` tells the reason.
 Use strictly positive normalized feeds: the scaled variables and logarithms
 in this implementation divide by each `z(i)`.
 
@@ -333,7 +369,7 @@ repeat phase addition until global stability is established.
 - A failed flash means no accepted two-phase result was obtained. It may reflect
   a single-phase feed, poor initialization, a trivial solution, or numerical
   failure. It does **not** establish that the feed is stable.
-- Always check `result%kind` before using the compositions.
+- Always check `result%status == flash_split` before using the compositions.
 - Use `k0` from a previous, nearby calculation when building tables or phase
   envelopes. This reduces iterations and avoids convergence to a trivial
   solution.

@@ -37,10 +37,19 @@ module yaeos__equilibria_flash_second_order
    use yaeos__equilibria_rachford_rice, only: betato01
    use yaeos__equilibria_auxiliar, only: k_wilson
    use yaeos__equilibria_stability, only: min_tpd
+   use yaeos__equilibria_flash_status, only: &
+      flash_split, flash_trivial, flash_no_split, flash_not_converged, &
+      flash_numerical_error
+   use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan
    implicit none
 
    private
    public :: flash_second_order
+
+   real(pr), parameter :: VANISHED_PHASE = 1e-8_pr
+   !! Amount of a phase [mol per mol of feed]. When the minimization ends
+   !! without a zero gradient and one phase is below this amount, the Gibbs
+   !! energy decreases towards a single phase.
 
 contains
 
@@ -65,6 +74,15 @@ contains
       !! - `iters`: number of iterations used.
       !! - `tol`: gradient-norm tolerance (default `1e-8`).
       !! - `max_iters`: maximum number of iterations (default `200`).
+      !!
+      !! ## Result
+      !! A failed flash has `kind = "failed"`, `P = -1`, `beta = -1` and NaN
+      !! volumes. `status` tells the reason, with the codes of
+      !! [[yaeos__equilibria_flash_status]]: `flash_trivial` (both phases are
+      !! equal), `flash_no_split` (one phase vanished: the usual result for a
+      !! feed with a single phase), `flash_not_converged` (the iterations ran
+      !! out, or no step decreases the Gibbs energy) or
+      !! `flash_numerical_error` (NaN).
       !!
       class(BaseModel), intent(in) :: model !! Thermodynamic model
       real(pr), intent(in) :: z(:) !! Global mole fractions
@@ -133,14 +151,23 @@ contains
             ! phase. It is the natural initial estimate when no vapour-like
             ! root exists in the model.
             call min_tpd(model, z, P_spec, T, mintpd, w)
-            K = w/z
+            where (z /= 0._pr)
+               K = w/z
+            elsewhere
+               K = 0._pr
+            end where
          end select
       end if
 
       ! A null K-factor would put all of a component in a single phase and make
       ! the composition logarithms undefined. A tiny positive value keeps the
       ! initialization inside the admissible region.
-      K = max(K, 1e-30_pr)
+      where (z /= 0._pr)
+         K = max(K, 1e-30_pr)
+      elsewhere
+         ! Neutral ratio for absent species in the Rachford-Rice initialization.
+         K = 1._pr
+      end where
 
       ! Make sure that the K-factors are usable for a two-phase initialization.
       call betato01(z, K)
@@ -150,7 +177,11 @@ contains
       ! minimization with one of the phases almost absent.
       beta = 0.5_pr
       l = z*(1 - beta)/(1 + beta*(K - 1))
-      theta = l/z
+      where (z /= 0._pr)
+         theta = l/z
+      elsewhere
+         theta = 0.5_pr
+      end where
 
       ! ========================================================================
       ! Gibbs energy minimization
@@ -254,13 +285,29 @@ contains
       ! A small gradient and two different phases are required. This rejects
       ! non-converged calculations and the trivial solution x = y.
       ! The failed state is formatted exactly as in `flash`.
-      if (maxval(abs(g)) > tolerance .or. maxval(abs(x - y)) < 1e-10_pr) then
+      if (any(isnan(g)) .or. isnan(Gibbs)) then
+         flash%status = flash_numerical_error
+      else if (maxval(abs(g)) > tolerance &
+         .and. min(Ltot, Vtot) < VANISHED_PHASE) then
+         flash%status = flash_no_split
+      else if (maxval(abs(g)) > tolerance) then
+         flash%status = flash_not_converged
+      else if (maxval(abs(x - y)) < 1e-10_pr) then
+         flash%status = flash_trivial
+      else
+         flash%status = flash_split
+      end if
+
+      if (flash%status /= flash_split) then
          flash%kind = "failed"
          flash%P = -1.0_pr
          flash%x = x/x
          flash%y = y/y
          flash%iters = iterations
          flash%T = T
+         flash%beta = -1.0_pr
+         flash%Vx = ieee_value(1._pr, ieee_quiet_nan)
+         flash%Vy = ieee_value(1._pr, ieee_quiet_nan)
          if (present(iters)) iters = iterations
          return
       end if
@@ -341,13 +388,24 @@ contains
             )
       end select
 
-      Gibbs = sum(l*(log(x) + lnphi_l)) + sum(v*(log(y) + lnphi_v))
-      g = log(x) + lnphi_l - log(y) - lnphi_v
+      ! Exclude absent species from the ideal-mixing terms and the Newton step.
+      where (z /= 0._pr)
+         lnphi_l = log(x) + lnphi_l
+         lnphi_v = log(y) + lnphi_v
+      elsewhere
+         lnphi_l = 0._pr
+         lnphi_v = 0._pr
+      end where
+      Gibbs = sum(l*lnphi_l) + sum(v*lnphi_v)
+      g = lnphi_l - lnphi_v
 
       ! Q + Phi, with Q the ideal-mixing contribution and Phi the fugacity
       ! coefficient derivatives of both phases.
+      H = 0._pr
       do j = 1, nc
+         if (z(j) == 0._pr) cycle
          do i = 1, nc
+            if (z(i) == 0._pr) cycle
             H(i, j) = -1/Ltot - 1/Vtot + dlnphi_l(i, j) + dlnphi_v(i, j)
          end do
          H(j, j) = H(j, j) + 1/l(j) + 1/v(j)

@@ -5,7 +5,7 @@ program test_flash_second_order
    use yaeos, only: UNIQUAC, setup_uniquac
    use yaeos__equilibria_stability, only: min_tpd
    use testing_aux, only: assert, test_title
-   use auxiliar_functions, only: allclose, rel_error
+   use auxiliar_functions, only: allclose, isclose, rel_error
 
    implicit none
 
@@ -15,6 +15,7 @@ program test_flash_second_order
    call test_pr78_ternary()
    call test_unifac_lle()
    call test_nrtl_lle()
+   call test_nrtl_lle_with_absent_component()
    call test_ar_lle_liquid_root()
    call test_uniquac_ss_failure_point()
 
@@ -166,6 +167,53 @@ contains
       call assert(maxval(abs(so%y - ss%y)) < 1e-5_pr, "NRTL: light composition")
       call assert(abs(so%beta - ss%beta) < 1e-5_pr, "NRTL: phase fraction")
    end subroutine test_nrtl_lle
+
+   subroutine test_nrtl_lle_with_absent_component()
+      type(NRTL) :: model
+      type(EquilibriumState) :: ss
+      type(EquilibriumState) :: so
+      real(pr) :: a(3, 3)
+      real(pr) :: b(3, 3)
+      real(pr) :: c(3, 3)
+      real(pr) :: lngamma_x(3)
+      real(pr) :: lngamma_y(3)
+      real(pr), parameter :: z(3) = [0.3_pr, 0._pr, 0.7_pr]
+      real(pr), parameter :: T = 300._pr
+
+      ! The first and third components form the same immiscible NRTL pair.
+      a = 0._pr
+      b = 0._pr
+      c = 0._pr
+      a(1, 3) = 5._pr
+      a(3, 1) = 5._pr
+      c(1, 3) = 0.3_pr
+      c(3, 1) = 0.3_pr
+      model = NRTL(a, b, c)
+
+      ss = flash(model, z, T)
+      so = flash_second_order(model, z, T, P_spec=1._pr)
+
+      call assert(ss%kind == "split", "NRTL absent component: successive substitutions converged")
+      call assert(so%kind == "split", "NRTL absent component: second order converged")
+      call assert(ss%beta > 0._pr .and. ss%beta < 1._pr, "NRTL absent component: successive substitutions beta")
+      call assert(so%beta > 0._pr .and. so%beta < 1._pr, "NRTL absent component: second-order beta")
+      call assert(ss%x(2) == 0._pr .and. ss%y(2) == 0._pr, "NRTL absent component: zero in both SS phases")
+      call assert(so%x(2) == 0._pr .and. so%y(2) == 0._pr, "NRTL absent component: zero in both SO phases")
+      call assert(maxval(abs((1 - ss%beta)*ss%x + ss%beta*ss%y - z)) < 1e-8_pr, "NRTL: SS material balance")
+      call assert(maxval(abs((1 - so%beta)*so%x + so%beta*so%y - z)) < 1e-8_pr, "NRTL: SO material balance")
+      call assert(maxval(abs(so%x - ss%x)) < 1e-5_pr, "NRTL absent component: heavy composition")
+      call assert(maxval(abs(so%y - ss%y)) < 1e-5_pr, "NRTL absent component: light composition")
+
+      call model%ln_activity_coefficient(ss%x, T, lngamma=lngamma_x)
+      call model%ln_activity_coefficient(ss%y, T, lngamma=lngamma_y)
+      call assert(all(isclose(ss%x*exp(lngamma_x), ss%y*exp(lngamma_y), 1e-6_pr, 0._pr)), &
+         "NRTL absent component: SS phase activities agree")
+
+      call model%ln_activity_coefficient(so%x, T, lngamma=lngamma_x)
+      call model%ln_activity_coefficient(so%y, T, lngamma=lngamma_y)
+      call assert(all(isclose(so%x*exp(lngamma_x), so%y*exp(lngamma_y), 1e-6_pr, 0._pr)), &
+         "NRTL absent component: SO phase activities agree")
+   end subroutine test_nrtl_lle_with_absent_component
 
    subroutine test_ar_lle_liquid_root()
       !! Cubic model with a liquid-liquid split. The light phase is forced to

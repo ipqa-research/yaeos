@@ -52,8 +52,11 @@ incdir_f2py = run_command(py,
 #   fflags = '-g -fPIC -funroll-loops -fstack-arrays -Ofast -frepack-arrays -faggressive-function-elimination -fopenmp'
 # endif
 
-fflags = '-g -fno-tree-vrp -fPIC -O2'
-cflags = '-g -fno-tree-vrp -fPIC'
+# The library needs OpenMP too, not only the extension: `flash_grid` calls it
+# from several threads, and without the flag the `threadprivate` directives
+# (Fortran) and pragmas (C) are ignored.
+fflags = '-g -fno-tree-vrp -fPIC -O2 -fopenmp'
+cflags = '-g -fno-tree-vrp -fPIC -fopenmp'
 fpm_build_dir = meson_path / 'fpm_build'
 
 ## GLIBC patches
@@ -71,6 +74,10 @@ if not is_windows
     error('Fortran compiler version 14.1 or newer is required!')
   endif
 
+  # Local arrays on the stack: avoids a malloc/free per array in every
+  # model evaluation (~20 % faster). The O(nc^3) work arrays are allocatable,
+  # so they stay on the heap. Not on Windows, where the default stack is 1 MB.
+  fflags = fflags + ' -fstack-arrays'
   fflags = fflags + ' -ftrampoline-impl=heap -fno-tree-slp-vectorize -fno-aggressive-loop-optimizations -ffree-line-length-none -fno-strict-aliasing -fno-common -fno-inline-small-functions'
   cflags = cflags + ' -ftrampoline-impl=heap -fno-tree-slp-vectorize -fno-aggressive-loop-optimizations -ffree-line-length-none -fno-strict-aliasing -fno-common -fno-inline-small-functions'
   fpm = run_command(
@@ -149,6 +156,7 @@ python_sources = [
     python_lib / 'core.py',
     python_lib / 'constants.py',
     python_lib / 'envelopes.py',
+    python_lib / 'flash_status.py',
     python_lib / 'gpec.py',
 ]
 py.install_sources(python_sources, subdir:python_lib)

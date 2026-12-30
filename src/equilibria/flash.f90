@@ -21,13 +21,24 @@ module yaeos__equilibria_flash
    use yaeos__equilibria_rachford_rice, only: betato01, betalimits, rachford_rice, solve_rr
    use yaeos__equilibria_auxiliar, only: k_wilson
    use yaeos__solvers_pressure_equality, only: pressure_equality_V_beta_xy
+   use yaeos__equilibria_flash_status, only: &
+      flash_split, flash_trivial, flash_no_split, flash_not_converged, &
+      flash_numerical_error
    use iso_fortran_env, only: error_unit
+   use, intrinsic :: ieee_arithmetic, only: ieee_value, ieee_quiet_nan
    implicit none
 
    private
 
    public :: flash
    public :: flash_no_beta_limits
+
+   integer, parameter :: OSCILLATION_ITERS = 40
+   !! Iterations before the oscillations of the K-factors are damped. Most of
+   !! the flashes that converge need less than this.
+
+   real(pr), parameter :: TRIVIAL_K = 0.001_pr
+   !! K-factors closer than this to one are the trivial solution.
 
 contains
 
@@ -41,17 +52,41 @@ contains
       !!
       !! - TP (with T and P_spec variables)
       !! - TV (with T and V_spec variables)
+      !! - T for a GeModel
       !!
-      !! This algorithm assumes that the specified T and P/V correspond to
-      !! vapor-liquid separation predicted by the provided model (\(0 \lt \beta \lt 1\)) and
-      !! solves the equilibria and mass-balance equations with a fixed-point
-      !! method.
+      !! For a GeModel, omitting `k0` initializes the liquid-liquid split from
+      !! the trial composition that minimizes the tangent-plane distance.
+      !! The fixed-point iteration solves the phase equilibrium and material
+      !! balance equations for a two-phase split (\(0 \lt \beta \lt 1\)).
       !!
       !! Iterates until \(\max|\Delta \ln K_i| \le 10^{-6}\) or 500
-      !! iterations. If the iteration fails or converges to the trivial
-      !! solution (\(K_i \approx 1\)), the result has `kind = "failed"` and
-      !! `P = -1`; otherwise `kind = "split"`.
-      use yaeos__auxiliar, only: optval
+      !! iterations.
+      !!
+      !! # Result
+      !! - `kind = "split"`: `x` and `y` fulfill the isofugacity criterion and
+      !!   \(0 < \beta < 1\).
+      !! - `kind = "failed"`: no phase split was found. `P = -1`, `beta = -1`,
+      !!   all the elements of `x` and `y` are one (NaN for components that
+      !!   are absent from the feed), and the volumes are NaN. This is
+      !!   the result for a feed with a single phase, where the iteration
+      !!   converges to the trivial solution (\(K_i \approx 1\)) or to
+      !!   K-factors without a solution in \(0 < \beta < 1\). It is also the
+      !!   result when 500 iterations are not enough, so it does not prove
+      !!   that the feed is stable: use [[min_tpd]] for that.
+      !!
+      !! When the K-factors become NaN and the iteration goes on with them,
+      !! `x`, `y` and `beta` are NaN and `kind = "split"`.
+      !!
+      !! `status` tells the reason of each result, with the codes of
+      !! [[yaeos__equilibria_flash_status]]:
+      !!
+      !! - `flash_split`: the only one with a valid split.
+      !! - `flash_trivial` and `flash_no_split`: the iteration converged, but
+      !!   not to a split.
+      !! - `flash_not_converged`: 500 iterations were not enough, or there is
+      !!   no pressure for the specified volume.
+      !! - `flash_numerical_error`: the K-factors are NaN.
+      use yaeos__equilibria_stability, only: min_tpd
       class(BaseModel), intent(in) :: model !! Thermodynamic model
       real(pr), intent(in) :: z(:) !! Global composition (molar fractions)
       real(pr), intent(in) :: t !! Temperature [K]
@@ -79,12 +114,14 @@ contains
 
       real(pr) :: g0 !! function g valuated at beta=0 and 1, based on Wilson K factors
       real(pr) :: g1 !! function g valuated at beta=0 and 1, based on Wilson K factors
+      real(pr), dimension(size(z)) :: lnK_xy !! \(\ln K\) that gave `x` and `y`
+      logical :: is_split !! The final K-factors correspond to a phase split
       real(pr) :: bmin
       real(pr) :: bmax
       real(pr) :: Vy
       real(pr) :: Vx
 
-      character(len=2) :: spec !! Flash specification [PT | VT]
+      character(len=2) :: spec !! Flash specification [TP | TV | T]
 
 
       ! ========================================================================
@@ -120,13 +157,37 @@ contains
          end if
 
        class is (GeModel)
+         if (present(v_spec) .or. present(p_spec)) then
+            write(error_unit, *) "Flash: GeModel can only spec T"
+            return
+         end if
+
+         spec = "T"
+         P = 1._pr ! Reference pressure for the activity-coefficient stability call.
+         Vx = 0._pr
+         Vy = 0._pr
+
          if (present(K0)) then
             K = K0
          else
-            error stop "Flash: GeModel requires K0 to initialize"
+            block
+               real(pr) :: mintpd
+
+               ! Store the trial composition in K, then convert it to phase ratios.
+               call min_tpd(model, z, P=P, T=T, mintpd=mintpd, w=K)
+               where (z /= 0._pr)
+                  K = K/z
+               elsewhere
+                  K = 0._pr
+               end where
+            end block
          end if
       end select
 
+
+      ! Absent species have no phase ratio. Use a neutral value in the solver
+      ! so they contribute zero to Rachford-Rice and can enter log(K).
+      where (z == 0._pr) K = 1._pr
 
       ! Get K values that assure that beta is between 0 and 1
       call betato01(z, K)
@@ -136,6 +197,7 @@ contains
       beta = (bmin + bmax)/2 ! first guess for beta
 
       lnK = log(K)
+      where (z == 0._pr) lnK = 0._pr
 
       ! ========================================================================
       ! Solve with successive substitutions
@@ -144,48 +206,6 @@ contains
       its = 0
       do while (maxval(abs(dK)) > 1.e-6_pr)
          its = its + 1
-
-         call betato01(z, K)
-         call solve_rr(z, K, beta, bmin, bmax)
-
-         y = z * K / (1 + beta*(K - 1._pr))
-         x = y/K
-
-         ! Calculate fugacities for each kind of specification
-
-         select type (model)
-          class is (GeModel)
-            if (present(v_spec) .or. present(p_spec)) then
-               write(error_unit, *) "Flash: GeModel can only spec T"
-               return
-            end if
-            call model%ln_activity_coefficient(y, T, lngamma=lnfug_y)
-            call model%ln_activity_coefficient(x, T, lngamma=lnfug_x)
-          class is (ArModel)
-            select case (spec)
-             case("TV")
-               ! find Vy,Vx (vV and vL) from V balance and P equality equations
-               call pressure_equality_V_beta_xy(model, T, V, beta, x, y, Vx, Vy, P)
-               call model%lnphi_pt(y, P, T, V=Vy, root_type="stable", lnPhi=lnfug_y)
-               call model%lnphi_pt(x, P, T, V=Vx, root_type="liquid", lnPhi=lnfug_x)
-             case("TP")
-               call model%lnphi_pt(y, P, T, V=Vy, root_type="stable", lnPhi=lnfug_y)
-               call model%lnphi_pt(x, P, T, V=Vx, root_type="liquid", lnPhi=lnfug_x)
-            end select
-         end select
-
-         dKold = dK
-         lnKold = lnK
-
-         lnK = lnfug_x - lnfug_y
-         dK = lnK - lnKold
-
-         K = exp(lnK)
-
-         if (its > 10 .and. abs(sum(dK + dKold)) < 0.05_pr) then
-            ! oscilation behavior detected (27/06/15)
-            lnK = (lnK + lnKold)/2
-         end if
 
          ! Assure that beta is between the limits
          call betalimits(z, K, bmin, bmax) ! 26/06/15
@@ -206,6 +226,53 @@ contains
             end if
          end if
 
+         call betato01(z, K)
+         lnK_xy = log(K)
+         call solve_rr(z, K, beta, bmin, bmax)
+
+         y = z * K / (1 + beta*(K - 1._pr))
+         x = y/K
+
+         ! Calculate fugacities for each kind of specification
+
+         select type (model)
+          class is (GeModel)
+            call model%ln_activity_coefficient(y, T, lngamma=lnfug_y)
+            call model%ln_activity_coefficient(x, T, lngamma=lnfug_x)
+          class is (ArModel)
+            select case (spec)
+             case("TV")
+               ! find Vy,Vx (vV and vL) from V balance and P equality equations
+               call pressure_equality_V_beta_xy(model, T, V, beta, x, y, Vx, Vy, P)
+               call model%lnphi_pt(y, P, T, V=Vy, root_type="stable", lnPhi=lnfug_y)
+               call model%lnphi_pt(x, P, T, V=Vx, root_type="liquid", lnPhi=lnfug_x)
+             case("TP")
+               call model%lnphi_pt(y, P, T, V=Vy, root_type="stable", lnPhi=lnfug_y)
+               call model%lnphi_pt(x, P, T, V=Vx, root_type="liquid", lnPhi=lnfug_x)
+            end select
+         end select
+
+         dKold = dK
+         lnKold = lnK
+
+         lnK = lnfug_x - lnfug_y
+         where (z == 0._pr) lnK = 0._pr
+         dK = lnK - lnKold
+
+         if (spec == "TV") then
+            ! The pressure changes in every iteration, and full steps can move
+            ! away from the solution. Then round-off decides if they end in it
+            ! or in K = 1. Half steps converge to the same solution.
+            lnK = (lnK + lnKold)/2
+         else if ( &
+            its > OSCILLATION_ITERS .and. dot_product(dK, dKold) < 0) then
+            ! The last two steps have opposite directions: the iteration
+            ! oscillates around the solution, which is closer to the average.
+            lnK = (lnK + lnKold)/2
+         end if
+
+         K = exp(lnK)
+
          if (its > 500) then
             p = -1
             exit
@@ -217,7 +284,20 @@ contains
       ! ------------------------------------------------------------------------
       if (spec == 'TP') V = beta*Vy + (1 - beta)*Vx
 
-      if (maxval(K) < 1.001_pr .and. minval(K) > 0.999_pr .or. P < 0) then ! trivial solution
+      ! `betato01` scales the K-factors that have no solution in 0 < beta < 1.
+      ! The iteration can converge to such K-factors, those of a feed with a
+      ! single phase. They are not the ones that gave `x` and `y`, so these
+      ! phases are not in equilibrium. Absent species have no phase ratio.
+      is_split = .not. ( &
+         maxval(abs(lnK - lnK_xy), mask=z /= 0._pr) > 1.e-5_pr &
+         .or. sum(z*K) <= 1 .or. sum(z/K) <= 1 &
+         .or. (any(isnan(lnK)) .and. .not. isnan(beta)))
+
+      flash%status = iteration_status(z, K, lnK, beta, converged=.not. P < 0)
+      if (flash%status == flash_split .and. .not. is_split) &
+         flash%status = flash_no_split
+
+      if (.not. is_split .or. P < 0 .or. is_trivial(K)) then
          flash%kind = "failed"
          P = -1.0
          flash%x = x/x
@@ -226,6 +306,9 @@ contains
          flash%iters = its
          flash%P = P
          flash%T = T
+         flash%beta = -1.0
+         flash%Vx = ieee_value(1._pr, ieee_quiet_nan)
+         flash%Vy = ieee_value(1._pr, ieee_quiet_nan)
          return
       end if
 
@@ -255,7 +338,9 @@ contains
       !! - TP (with T and P_spec variables)
       !! - TV (with T and V_spec variables)
       !!
-      !! Failure handling is the same as in [[flash]].
+      !! Failure handling is the same as in [[flash]], except that K-factors
+      !! without a solution in \(0 < \beta < 1\) are not a failure:
+      !! `kind = "split"`, and `status = flash_no_split`.
       use yaeos__auxiliar, only: optval
       class(BaseModel), intent(in) :: model !! Thermodynamic model
       real(pr), intent(in) :: z(:) !! Global composition (molar fractions)
@@ -283,8 +368,6 @@ contains
       real(pr), dimension(size(z)) :: dKold
       real(pr), dimension(size(z)) :: lnKold
 
-      real(pr) :: g0 !! function g valuated at beta=0 and 1, based on Wilson K factors
-      real(pr) :: g1 !! function g valuated at beta=0 and 1, based on Wilson K factors
       real(pr) :: bmin
       real(pr) :: bmax
       real(pr) :: Vy
@@ -331,6 +414,11 @@ contains
          else
             error stop "Flash: GeModel requires K0 to initialize"
          end if
+
+         spec = "T"
+         P = 1._pr ! Not used by the model
+         Vx = 0._pr
+         Vy = 0._pr
       end select
 
 
@@ -376,16 +464,16 @@ contains
          dKold = dK
          lnKold = lnK
 
-         print *, its, lnK
          lnK = lnfug_x - lnfug_y
          dK = lnK - lnKold
 
-         K = exp(lnK)
-
-         if (its > 10 .and. abs(sum(dK + dKold)) < 0.05_pr) then
-            ! oscilation behavior detected (27/06/15)
+         if (its > OSCILLATION_ITERS .and. dot_product(dK, dKold) < 0) then
+            ! The last two steps have opposite directions: the iteration
+            ! oscillates around the solution, which is closer to the average.
             lnK = (lnK + lnKold)/2
          end if
+
+         K = exp(lnK)
 
          if (its > 500) then
             p = -1
@@ -398,7 +486,9 @@ contains
       ! ------------------------------------------------------------------------
       if (spec == 'TP') V = beta*Vy + (1 - beta)*Vx
 
-      if (maxval(K) < 1.001_pr .and. minval(K) > 0.999_pr .or. P < 0) then ! trivial solution
+      flash%status = iteration_status(z, K, lnK, beta, converged=.not. P < 0)
+
+      if (is_trivial(K) .or. P < 0) then
          flash%kind = "failed"
          P = -1.0
          flash%x = x/x
@@ -407,6 +497,9 @@ contains
          flash%iters = its
          flash%P = P
          flash%T = T
+         flash%beta = -1.0
+         flash%Vx = ieee_value(1._pr, ieee_quiet_nan)
+         flash%Vy = ieee_value(1._pr, ieee_quiet_nan)
          return
       end if
 
@@ -422,4 +515,36 @@ contains
       flash%Vy = Vy
       flash%beta = beta
    end function flash_no_beta_limits
+
+   pure logical function is_trivial(K)
+      !! # is_trivial
+      !! All the K-factors are one: both phases have the composition of the
+      !! feed.
+      real(pr), intent(in) :: K(:) !! K-factors
+
+      is_trivial = &
+         maxval(K) < 1 + TRIVIAL_K .and. minval(K) > 1 - TRIVIAL_K
+   end function is_trivial
+
+   pure integer function iteration_status(z, K, lnK, beta, converged)
+      !! # iteration_status
+      !! How the successive substitutions ended, from their last K-factors.
+      real(pr), intent(in) :: z(:) !! Global composition (molar fractions)
+      real(pr), intent(in) :: K(:) !! K-factors
+      real(pr), intent(in) :: lnK(:) !! Logarithm of the K-factors
+      real(pr), intent(in) :: beta !! Phase fraction
+      logical, intent(in) :: converged !! The iteration converged
+
+      if (any(isnan(lnK)) .or. isnan(beta)) then
+         iteration_status = flash_numerical_error
+      else if (.not. converged) then
+         iteration_status = flash_not_converged
+      else if (is_trivial(K)) then
+         iteration_status = flash_trivial
+      else if (sum(z*K) <= 1 .or. sum(z/K) <= 1) then
+         iteration_status = flash_no_split
+      else
+         iteration_status = flash_split
+      end if
+   end function iteration_status
 end module yaeos__equilibria_flash

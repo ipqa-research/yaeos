@@ -213,9 +213,9 @@ this repository's interface file:
 
 * An `intent(out)` scalar becomes the value of the call. The pressure `P`
   is `intent(out)`, so the call returns a float. Several `intent(out)`
-  arguments come back as a tuple in declaration order: `flash` has seven
+  arguments come back as a tuple in declaration order: `flash` has eight
   of them, and the Python wrapper unpacks them as
-  `x, y, pressure, temperature, volume_x, volume_y, beta`.
+  `x, y, pressure, temperature, volume_x, volume_y, beta, status`.
 * An `optional, intent(inout)` argument becomes an optional keyword.
   Omitting it, or passing `None`, means the argument is not passed at all
   and the Fortran side sees `.not. present(...)`. A rank-0 argument wants
@@ -294,13 +294,15 @@ in `self.a`, `self.b` and `self.c` but passes the original arguments to
 |:--|:--|
 | Scalar property | `float` |
 | Property with derivatives | `(value, {"dt": ..., "dv": ..., "dn": ...})` |
-| Flash | `dict` with `x`, `y`, `Vx`, `Vy`, `P`, `T`, `beta` |
+| Flash | `dict` with `x`, `y`, `Vx`, `Vy`, `P`, `T`, `beta`, `status` |
 | Phase envelope | `PTEnvelope`, `PXEnvelope` or `TXEnvelope` object |
 | Stability analysis | `({"w": ..., "tm": ...}, {"tm": [...], "w": [...]})` |
 
 Two failure conventions cross the boundary and must be checked. `beta == -1`
-means the flash did not converge: the compositions are then the feed
-composition and the volumes are placeholders. `NaN` means a value does not
+means that the flash did not find a split: the compositions are then
+placeholders and the volumes are NaN. `status`, a `yaeos.FlashStatus`, tells
+the reason, and there is a `RuntimeWarning` if the flash did not converge or
+gave NaN. `NaN` means a value does not
 exist — a saturation pressure that failed, or an envelope point that was
 never computed. NumPy propagates `NaN` silently, so filter on it
 explicitly. The envelope classes in `python/yaeos/envelopes.py` already

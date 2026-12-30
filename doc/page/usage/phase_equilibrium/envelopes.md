@@ -38,7 +38,7 @@ In `yaeos` it is possible to calculate two-phase envelopes of different kinds.
 - Isopleths, at constant composition (this page).
 - P-x and T-x envelopes, at constant pressure or temperature while the
   composition changes, through [[px_envelope_2ph]] and [[tx_envelope_2ph]].
-- Three-phase envelopes, through [[pt_envelope_3ph]].
+- Three-phase envelopes, through [[pt_envelope_3ph]] and [[px_envelope_3ph]].
 
 ## How a point is solved
 
@@ -209,6 +209,7 @@ Gives the following plot:
 | [[px_envelope_2ph]] | P-x at constant temperature | Temperature and a feed/injection pair |
 | [[tx_envelope_2ph]] | T-x at constant pressure | Pressure and a feed/injection pair |
 | [[pt_envelope_3ph]] | P-T for a three-phase line | Composition and initial phase compositions |
+| [[px_envelope_3ph]] | P-x for a three-phase line | Temperature, a feed/injection pair and initial phase compositions |
 
 The P-x and T-x routines take two compositions, `z0` (the main phase) and
 `z_injection` (the injected fluid), plus a mixing parameter `alpha0`. They are
@@ -223,16 +224,28 @@ phase changes along the path.
 - Reuse the previous point when you need a single point rather than a whole
   curve: a saturation calculation with the previous `y0` and pressure or
   temperature as the initial guess is usually cheaper and more stable.
-- The critical point is detected when the logarithm of the composition ratios
-  changes sign between two consecutive points; the crossing is interpolated and
-  the two phase kinds are swapped, which is what produces the branch change.
-  The interpolated point is reported in `cps`. If the trace crosses a critical
-  point without the sign change being detected, the branch change is missed.
-  Compare `size(cps)` with the number of branch changes you expect.
-- Near a critical point the two phases become nearly identical and the solver
-  reduces its step size and jumps over the region. Points close to the critical
-  point are the least reliable ones in the set; treat them as indicative.
-- The trace stops when the internal 2000 bar limit is reached, when the step size
+- The P-T, P-x and T-x routines (and their multiphase versions
+  [[pt_envelope]], [[px_envelope(function)]] and [[tx_envelope(function)]])
+  share one continuation method ([[yaeos__equilibria_boundaries_mp_continuation]]).
+  A point is accepted only if it converged, lies close to the predicted point
+  and is not the trivial solution (equal phases); otherwise the step is halved
+  and retried.
+- Near a critical point the difference between the largest and the smallest
+  \(\ln K\) of the near-critical phase is specified and changed in fixed
+  steps, and the region where it vanishes is jumped over. If that fails (a
+  near-critical "neck" that does not reach the critical point) the method
+  falls back to small steps along the line.
+- A crossed critical point is detected when all the \(\ln K\) of a phase
+  change sign between two consecutive points. It is interpolated, refined
+  with [[critical_point]] for two-phase lines, and reported in `cps` (or
+  `Tc`/`Pc`/`ac` in the multiphase types); the two phase kinds are swapped,
+  which is what produces the branch change. Binary P-x and T-x lines end
+  exactly at the critical point, which is the last point.
+- Every line has a `status` component that tells why it ended (critical
+  point, composition limit, pressure or temperature limit, maximum points, or
+  a numerical failure), see [[yaeos__equilibria_boundaries_status]]. In
+  Python it is `end_status`.
+- The P-T trace stops when the 2000 bar limit is reached, when the step size
   collapses, when a point fails to converge, or when the requested number of
   points is reached. A short envelope is not necessarily a wrong one.
 - Check the branch labels and the phase fractions along the envelope. A

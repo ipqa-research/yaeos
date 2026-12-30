@@ -39,6 +39,7 @@ program test_sddlc
    call model%set_mixrule(mr)
 
    call test_numdiff
+   call test_numdiff_multicomponent
 
    do i=1,4
       a = as(i)
@@ -99,4 +100,73 @@ contains
       call individual_ar_calls(model, z, V, T, individual_calls)
       call assert(individual_calls, "Individual calls should work")
    end subroutine test_numdiff
+   subroutine test_numdiff_multicomponent
+      !! All the derivatives of a four-component sDDLC model, with
+      !! temperature-dependent interactions, against numerical derivatives.
+      use yaeos, only: individual_ar_calls
+      integer, parameter :: n4 = 4
+      type(CubicEoS) :: model4
+      real(pr) :: Tc4(n4), Pc4(n4), w4(n4), zc4(n4), q4(n4)
+      real(pr) :: k4(n4, n4), k04(n4, n4), Tref4(n4, n4), l4(n4, n4)
+      real(pr) :: n(n4), V, T
+      real(pr) :: Ar_num, ArV_num, ArT_num, ArV2_num, ArT2_num, ArTV_num
+      real(pr), dimension(n4) :: Arn_num, ArVn_num, ArTn_num
+      real(pr), dimension(n4, n4) :: Arn2_num
+      real(pr) :: Ar, ArV, ArT, ArV2, ArT2, ArTV
+      real(pr), dimension(n4) :: Arn, ArVn, ArTn
+      real(pr), dimension(n4, n4) :: Arn2
+      real(pr), parameter :: tol = 1e-5
+      logical :: individual_calls
+
+      ! Methane, CO2, n-butane, benzene
+      Tc4 = [190.564_pr, 304.21_pr, 425.12_pr, 562.05_pr]
+      Pc4 = [45.99_pr, 73.83_pr, 37.96_pr, 48.95_pr]
+      w4 = [0.0115_pr, 0.2236_pr, 0.2002_pr, 0.2103_pr]
+      zc4 = [0.286_pr, 0.274_pr, 0.274_pr, 0.268_pr]
+      q4 = [1.16_pr, 1.6_pr, 2.9_pr, 4.7_pr]
+
+      k4 = reshape([0.0_pr, 0.10_pr, 0.02_pr, 0.03_pr, &
+                    0.10_pr, 0.0_pr, 0.13_pr, 0.08_pr, &
+                    0.02_pr, 0.13_pr, 0.0_pr, 0.01_pr, &
+                    0.03_pr, 0.08_pr, 0.01_pr, 0.0_pr], [n4, n4])
+      k04 = reshape([0.0_pr, 0.05_pr, -0.02_pr, 0.04_pr, &
+                     0.05_pr, 0.0_pr, 0.0_pr, -0.03_pr, &
+                     -0.02_pr, 0.0_pr, 0.0_pr, 0.02_pr, &
+                     0.04_pr, -0.03_pr, 0.02_pr, 0.0_pr], [n4, n4])
+      Tref4 = 250
+      l4 = reshape([0.0_pr, 0.01_pr, -0.02_pr, 0.0_pr, &
+                    0.01_pr, 0.0_pr, 0.03_pr, 0.01_pr, &
+                    -0.02_pr, 0.03_pr, 0.0_pr, 0.0_pr, &
+                    0.0_pr, 0.01_pr, 0.0_pr, 0.0_pr], [n4, n4])
+
+      model4 = RKPR(Tc4, Pc4, w4, zc4)
+      call model4%set_mixrule(sDDLC(q=q4, k=k4, k0=k04, Tref=Tref4, l=l4))
+
+      n = [0.4_pr, 0.3_pr, 0.2_pr, 0.1_pr]
+      V = 0.15
+      T = 320
+
+      call numeric_ar_derivatives(model4, n, V, T, 1e-4_pr, 1e-4_pr, 1e-4_pr*T, &
+         Ar_num, ArV_num, ArT_num, Arn_num, ArV2_num, ArT2_num, &
+         ArTV_num, ArVn_num, ArTn_num, Arn2_num)
+
+      call model4%residual_helmholtz(n, V, T, &
+         Ar=Ar, ArV=ArV, ArT=ArT, Arn=Arn, ArV2=ArV2, ArT2=ArT2, ArTV=ArTV, &
+         ArVn=ArVn, ArTn=ArTn, Arn2=Arn2)
+
+      call assert(allclose([Ar_num], [Ar], tol), "Ar (4 components)")
+      call assert(allclose([ArV_num], [ArV], tol), "ArV (4 components)")
+      call assert(allclose([ArT_num], [ArT], tol), "ArT (4 components)")
+      call assert(allclose([ArV2_num], [ArV2], tol), "ArV2 (4 components)")
+      call assert(allclose([ArT2_num], [ArT2], tol), "ArT2 (4 components)")
+      call assert(allclose([ArTV_num], [ArTV], tol), "ArTV (4 components)")
+      call assert(allclose(Arn_num, Arn, tol), "Arn (4 components)")
+      call assert(allclose(ArVn_num, ArVn, tol), "ArVn (4 components)")
+      call assert(allclose(ArTn_num, ArTn, tol), "ArTn (4 components)")
+      call assert(allclose(reshape(Arn2_num, [n4*n4]), reshape(Arn2, [n4*n4]), tol), &
+         "Arn2 (4 components)")
+
+      call individual_ar_calls(model4, n, V, T, individual_calls)
+      call assert(individual_calls, "Individual calls should work (4 components)")
+   end subroutine test_numdiff_multicomponent
 end program test_sddlc

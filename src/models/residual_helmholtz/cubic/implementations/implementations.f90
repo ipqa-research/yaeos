@@ -152,10 +152,15 @@ contains
       composition%w = w
 
       allocate(alpha%k(nc))
-      where (composition%w <=0.491)
-         alpha%k = 0.37464 + 1.54226 * composition%w - 0.26992 * composition%w**2
+      where (composition%w <= 0.491_pr)
+         alpha%k = 0.37464_pr &
+            + 1.54226_pr * composition%w &
+            - 0.26992_pr * composition%w**2
       elsewhere
-         alpha%k = 0.379642 + 1.48503 * composition%w - 0.164423 * composition%w**2 + 0.016666 * composition%w**3
+         alpha%k = 0.379642_pr &
+            + 1.48503_pr * composition%w &
+            - 0.164423_pr * composition%w**2 &
+            + 0.016666_pr * composition%w**3
       end where
 
       if (present(kij)) then

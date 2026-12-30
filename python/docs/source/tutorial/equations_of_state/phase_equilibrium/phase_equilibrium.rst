@@ -27,9 +27,10 @@ Two-phase results contain ``x`` (heavy phase), ``y`` (light phase), and
 ``beta`` (light-phase mole fraction). A saturation result has the incipient
 phase with zero amount: ``beta`` is 0 at a bubble point and 1 at a dew point.
 Check phase normalization and
-``z = (1 - beta) * x + beta * y`` before using a flash result. The documented
-``flash_pt`` failure value is ``beta == -1``; a failed saturation calculation
-reports a non-finite pressure instead. A single-phase state is not an error
+``z = (1 - beta) * x + beta * y`` before using a flash result. A flash without
+a split has ``beta == -1``, and its ``status`` tells the reason (see
+``yaeos.FlashStatus``); a failed saturation calculation reports a non-finite
+pressure instead. A single-phase state is not an error
 merely because two distinct phase compositions cannot be found.
 
 Near critical points the phases become similar, making initialization and

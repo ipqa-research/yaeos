@@ -37,8 +37,10 @@ module yaeos__models_ar_cubic_quadratic_mixing
       !! rule = QMR(k=kij, l=lij)
       !! call model%set_mixrule(rule)
       !! ```
-      real(pr), allocatable :: k(:, :) !! Attractive Binary Interaction parameter matrix
-      real(pr), allocatable :: l(:, :) !! Repulsive Binary Interaction parameter matrix
+      real(pr), allocatable :: k(:, :)
+      !! Attractive binary interaction parameters: symmetric, zero diagonal.
+      real(pr), allocatable :: l(:, :)
+      !! Repulsive binary interaction parameters: symmetric.
    contains
       procedure :: aij => kij_constant !! Default attractive parameter combining rule
       procedure :: Dmix !! Attractive parameter mixing rule
@@ -59,8 +61,10 @@ module yaeos__models_ar_cubic_quadratic_mixing
       !! ```fortran
       !! rule = QMRTD(k=k_inf, k0=k0, Tref=Tref, l=l)
       !! ```
-      real(pr), allocatable :: k0(:, :) !! Temperature-dependent interaction amplitudes.
-      real(pr), allocatable :: Tref(:, :) !! Pair-specific reference temperatures [K].
+      real(pr), allocatable :: k0(:, :)
+      !! Temperature-dependent amplitudes: symmetric, zero diagonal.
+      real(pr), allocatable :: Tref(:, :)
+      !! Pair-specific reference temperatures [K]: symmetric.
    contains
       procedure :: aij => kij_exp_tdep
    end type QMRTD
@@ -138,18 +142,14 @@ contains
       real(pr), intent(out) :: dDidT(:) !! \(\frac{d^2D}{dTn_i}\)
       real(pr), intent(out) :: dDij(:, :) !! \(\frac{d^2D}{dn_{ij}}\)
 
-      integer :: i !! Loop index `i`.
       integer :: j !! Loop index `j`.
-      integer :: nc !! Number of components.
-      real(pr) :: aux !! Intermediate accumulator.
-      real(pr) :: aux2 !! Second intermediate accumulator.
-      real(pr) :: aij(size(ai), size(ai))
-      real(pr) :: daijdt(size(ai), size(ai))
-      real(pr) :: daijdt2(size(ai), size(ai))
+      real(pr) :: half_dDi2T(size(ai))
+      !! Half of the composition gradient of \(d^2D/dT^2\).
+      real(pr) :: aij(size(ai), size(ai)) !! \(a_{ij}\)
+      real(pr) :: daijdt(size(ai), size(ai)) !! \(da_{ij}/dT\)
+      real(pr) :: daijdt2(size(ai), size(ai)) !! \(d^2a_{ij}/dT^2\)
 
-      nc = size(ai)
-
-     call self%aij(T, ai, daidt, daidt2, aij, daijdt, daijdt2)
+      call self%aij(T, ai, daidt, daidt2, aij, daijdt, daijdt2)
 
       D = 0
       dDdT = 0
@@ -157,29 +157,25 @@ contains
 
       if (solving_volume) then
          D = dot_product(n, matmul(n, aij))
-      else
-      do i = 1, nc
-         aux = 0
-         aux2 = 0
-         dDi(i) = 0
-         dDidT(i) = 0
-
-         do j = 1, nc
-            dDi(i) = dDi(i) + 2*n(j)*aij(i, j)
-
-            dDidT(i) = dDidT(i) + 2*n(j)*daijdT(i, j)
-            aux2 = aux2 + n(j)*daijdT2(i, j)
-
-            dDij(i, j) = 2*aij(i, j)
-            aux = aux + n(j)*aij(i, j)
-         end do
-
-         D = D + n(i)*aux
-
-         dDdT = dDdT + n(i)*dDidT(i) * 0.5_pr
-         dDdT2 = dDdT2 + n(i)*aux2
-      end do
+         return
       end if
+
+      dDi = 0
+      dDidT = 0
+      half_dDi2T = 0
+
+      ! Whole columns, the order in which the matrices are stored
+      do j = 1, size(ai)
+         dDi = dDi + 2*n(j)*aij(:, j)
+         dDidT = dDidT + 2*n(j)*daijdt(:, j)
+         half_dDi2T = half_dDi2T + n(j)*daijdt2(:, j)
+         dDij(:, j) = 2*aij(:, j)
+      end do
+
+      ! D and its T derivatives are homogeneous of degree 2 in n
+      D = dot_product(n, dDi)/2
+      dDdT = dot_product(n, dDidT)/2
+      dDdT2 = dot_product(n, half_dDi2T)
    end subroutine Dmix
 
    subroutine Bmix(self, n, bi, B, dBi, dBij)
@@ -240,6 +236,14 @@ contains
       !! \[
       !!  a_{ij} = \sqrt{a_i a_j} (1 - k_{ij})
       !! \]
+      !!
+      !! It is evaluated as \(s_i s_j (1 - k_{ij})\) with
+      !! \(s_i = \sqrt{a_i}\), so the square roots are taken once per
+      !! component. The matrix `k` must be symmetric; its diagonal is not
+      !! used, because \(a_{ii} = a_i\).
+      !!
+      !! While `solving_volume` is set only `aij` is computed; the
+      !! derivative arrays are then left undefined.
       class(QMR), intent(in) :: self !! Mixing rule object.
       real(pr), intent(in) :: T !! Temperature [K]
       real(pr), intent(in) :: a(:) !! Pure components attractive parameters \(a_i\)
@@ -251,31 +255,35 @@ contains
 
       integer :: i !! Loop index `i`.
       integer :: j !! Loop index `j`.
-      real(pr) :: sqrt_aii_ajj
-      real(pr) :: inner_sum
+      real(pr) :: s(size(a)) !! \(s_i = \sqrt{a_i}\)
+      real(pr) :: ds(size(a)) !! \(ds_i/dT\)
+      real(pr) :: ds2(size(a)) !! \(d^2s_i/dT^2\)
 
-      do i=1, size(a)
-         aij(i, i) = a(i)
-         daijdt(i, i) = dadt(i)
-         daijdt2(i, i) = dadt2(i)
+      s = sqrt(a)
 
-         do j=i+1, size(a)
-            sqrt_aii_ajj = sqrt(a(i) * a(j))
-
-            aij(i, j)    = sqrt_aii_ajj * (1 - self%k(i, j))
-
-            inner_sum = a(i) * dadt(j) + a(j) * dadt(i)
-            daijdt(i, j) = 0.5_pr * aij(i, j) * (inner_sum) / (a(i)*a(j))
-
-            daijdt2(i, j) = &
-               (1 - self%k(i, j))*(dadT(j)*dadT(i)/sqrt(a(i)*a(j)) &
-               + sqrt(a(i)/a(j))*(dadT2(j) - dadT(j)**2/(2*a(j))) &
-               + sqrt(a(j)/a(i))*(dadT2(i) - dadT(i)**2/(2*a(i))))/2
-
-            aij(j, i) = aij(i, j)
-            daijdt(j, i) = daijdt(i, j)
-            daijdt2(j, i) = daijdt2(i, j)
+      if (solving_volume) then
+         ! The volume solver only needs a_ij: skip the derivatives.
+         do j = 1, size(a)
+            do i = 1, size(a)
+               aij(i, j) = (1 - self%k(i, j))*s(i)*s(j)
+            end do
+            aij(j, j) = a(j)
          end do
+         return
+      end if
+
+      call sqrt_derivatives(s, dadt, dadt2, ds, ds2)
+
+      do j = 1, size(a)
+         do i = 1, size(a)
+            aij(i, j) = (1 - self%k(i, j))*s(i)*s(j)
+            daijdt(i, j) = (1 - self%k(i, j))*(ds(i)*s(j) + s(i)*ds(j))
+            daijdt2(i, j) = (1 - self%k(i, j)) &
+               *(ds2(i)*s(j) + 2*ds(i)*ds(j) + s(i)*ds2(j))
+         end do
+         aij(j, j) = a(j)
+         daijdt(j, j) = dadt(j)
+         daijdt2(j, j) = dadt2(j)
       end do
    end subroutine kij_constant
 
@@ -294,7 +302,15 @@ contains
       !! \[
       !!  a_{ij} = \sqrt{a_i a_j} (1 - k_{ij})
       !! \]
-      use hyperdual_mod
+      !!
+      !! The temperature derivatives are evaluated analytically. Pairs with
+      !! \(k_{ij}^0 = 0\) use \(k_{ij} = k_{ij}^\infty\) without evaluating
+      !! the exponential (so \(T^*_{ij}\) is not used for them). As in
+      !! [[kij_constant(proc)]], \(\sqrt{a_i a_j}\) is the product of the
+      !! square roots of each component. The parameter matrices must be
+      !! symmetric; their diagonals are not used, because
+      !! \(a_{ii} = a_i\). While `solving_volume` is set only `aij` is
+      !! computed; the derivative arrays are then left undefined.
       class(QMRTD), intent(in) :: self !! Mixing rule object.
       real(pr), intent(in) :: T !! Temperature [K]
       real(pr), intent(in) :: a(:) !! Pure components attractive parameters \(a_i\)
@@ -304,49 +320,85 @@ contains
       real(pr), intent(out) :: daijdt(:, :) !! \(\frac{da_{ij}}{dT}\)
       real(pr), intent(out) :: daijdt2(:, :) !! \(\frac{d^2a_{ij}}{dT^2}\)
 
-      real(pr) :: k0(size(a), size(a))
-      real(pr) :: kinf(size(a), size(a))
-      real(pr) :: Tstar(size(a), size(a))
-
-      type(hyperdual) :: aij_hd(size(a), size(a))
-      type(hyperdual) :: kij_hd(size(a), size(a))
-      type(hyperdual) :: T_hd
-      type(hyperdual) :: a_hd(size(a))
+      real(pr) :: kij !! \(k_{ij}(T)\).
+      real(pr) :: dkij !! \(dk_{ij}/dT\).
+      real(pr) :: dkij2 !! \(d^2k_{ij}/dT^2\).
+      real(pr) :: expo !! \(k^0_{ij}\exp(-T/T^*_{ij})\).
+      real(pr) :: g !! \(\sqrt{a_i a_j}\).
+      real(pr) :: dg !! \(d\sqrt{a_i a_j}/dT\).
+      real(pr) :: dg2 !! \(d^2\sqrt{a_i a_j}/dT^2\).
+      real(pr) :: s(size(a)) !! \(s_i = \sqrt{a_i}\)
+      real(pr) :: ds(size(a)) !! \(ds_i/dT\)
+      real(pr) :: ds2(size(a)) !! \(d^2s_i/dT^2\)
 
       integer :: i !! Loop index `i`.
       integer :: j !! Loop index `j`.
-      integer :: nc !! Number of components.
 
-      T_hd = T
-      T_hd%f1 = 1
-      T_hd%f2 = 1
+      s = sqrt(a)
 
-      k0 = self%k0
-      kinf = self%k
-
-      Tstar = self%Tref
-
-      kij_hd = kinf + k0 * exp(-T_hd / Tstar)
-
-      a_hd = a
-      
-      ! Inject the already calculated derivatives
-      a_hd%f1 = dadt
-      a_hd%f2 = dadt
-      a_hd%f12 = dadt2
-
-      nc = size(a)
-
-      do i=1,size(a)
-         aij_hd(i, i) = sqrt(a_hd(i) * a_hd(i))
-         do j=i+1,size(a)
-            aij_hd(i, j) = sqrt(a_hd(i) * a_hd(j)) * (1._pr - kij_hd(i, j))
-            aij_hd(j, i) = aij_hd(i, j)
+      if (solving_volume) then
+         ! The volume solver only needs a_ij: skip the derivatives.
+         do j = 1, size(a)
+            do i = 1, j - 1
+               kij = self%k(i, j)
+               if (self%k0(i, j) /= 0) &
+                  kij = kij + self%k0(i, j)*exp(-T/self%Tref(i, j))
+               aij(i, j) = s(i)*s(j)*(1 - kij)
+               aij(j, i) = aij(i, j)
+            end do
+            aij(j, j) = a(j)
          end do
-      end do
+         return
+      end if
 
-      aij = aij_hd%f0
-      daijdt = aij_hd%f1
-      daijdt2 = aij_hd%f12
+      call sqrt_derivatives(s, dadt, dadt2, ds, ds2)
+
+      do j = 1, size(a)
+         do i = 1, j - 1
+            kij = self%k(i, j)
+            dkij = 0
+            dkij2 = 0
+            if (self%k0(i, j) /= 0) then
+               expo = self%k0(i, j)*exp(-T/self%Tref(i, j))
+               kij = kij + expo
+               dkij = -expo/self%Tref(i, j)
+               dkij2 = expo/self%Tref(i, j)**2
+            end if
+
+            g = s(i)*s(j)
+            dg = ds(i)*s(j) + s(i)*ds(j)
+            dg2 = ds2(i)*s(j) + 2*ds(i)*ds(j) + s(i)*ds2(j)
+
+            aij(i, j) = g*(1 - kij)
+            daijdt(i, j) = dg*(1 - kij) - g*dkij
+            daijdt2(i, j) = dg2*(1 - kij) - 2*dg*dkij - g*dkij2
+
+            aij(j, i) = aij(i, j)
+            daijdt(j, i) = daijdt(i, j)
+            daijdt2(j, i) = daijdt2(i, j)
+         end do
+         aij(j, j) = a(j)
+         daijdt(j, j) = dadt(j)
+         daijdt2(j, j) = dadt2(j)
+      end do
    end subroutine kij_exp_tdep
+
+   pure subroutine sqrt_derivatives(s, dadt, dadt2, ds, ds2)
+      !! # sqrt_derivatives
+      !! Temperature derivatives of \(s_i = \sqrt{a_i}\).
+      !!
+      !! # Description
+      !! \[
+      !!    s_i' = \frac{a_i'}{2 s_i} \qquad
+      !!    s_i'' = \frac{a_i''}{2 s_i} - \frac{s_i'^2}{s_i}
+      !! \]
+      real(pr), intent(in) :: s(:) !! \(\sqrt{a_i}\)
+      real(pr), intent(in) :: dadt(:) !! \(da_i/dT\)
+      real(pr), intent(in) :: dadt2(:) !! \(d^2a_i/dT^2\)
+      real(pr), intent(out) :: ds(:) !! \(ds_i/dT\)
+      real(pr), intent(out) :: ds2(:) !! \(d^2s_i/dT^2\)
+
+      ds = dadt/(2*s)
+      ds2 = dadt2/(2*s) - ds**2/s
+   end subroutine sqrt_derivatives
 end module yaeos__models_ar_cubic_quadratic_mixing
