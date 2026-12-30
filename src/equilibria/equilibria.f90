@@ -23,6 +23,9 @@ module yaeos__equilibria
       EquilibriumState, MPEquilibriumState
 
    ! Phase split calculations
+   use yaeos__equilibria_flash_status, only: &
+      flash_not_set, flash_split, flash_trivial, flash_no_split, &
+      flash_not_converged, flash_numerical_error, flash_status_name
    use yaeos__equilibria_flash, only: flash, flash_no_beta_limits
    use yaeos__equilibria_flash_second_order, only: flash_second_order
 

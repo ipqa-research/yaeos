@@ -22,6 +22,7 @@ from yaeos.envelopes import (
     PXEnvelope,
     TXEnvelope,
 )
+from yaeos.flash_status import FlashStatus, warn_flash_failure
 from yaeos.lib import yaeos_c
 
 MAX_POINTS_ENVELOPES = 1000
@@ -534,20 +535,25 @@ class GeModel(ABC):
                 - x: "phase 1" mole fractions
                 - y: "phase 2" mole fractions
                 - T: temperature [K]
-                - beta: "phase 2" fraction
+                - beta: "phase 2" fraction. If beta is -1 flash was not
+                        successful.
+                - status: how the flash ended, a
+                        :class:`~yaeos.flash_status.FlashStatus`
         """
         if k0 is None:
             k0 = np.zeros(len(z))
 
-        x, y, pressure, temperature, volume_x, volume_y, beta = (
+        x, y, pressure, temperature, volume_x, volume_y, beta, status = (
             yaeos_c.flash_ge(self.id, z, t=temperature, k0=k0)
         )
+        warn_flash_failure("flash_t", status, f"T = {temperature} K")
 
         flash_result = {
             "x": x,
             "y": y,
             "T": temperature,
             "beta": beta,
+            "status": FlashStatus(status),
         }
 
         return flash_result
@@ -582,15 +588,21 @@ class GeModel(ABC):
                 - x: "phase 1" mole fractions
                 - y: "phase 2" mole fractions
                 - T: temperature [K]
-                - beta: "phase 2" fraction
+                - beta: "phase 2" fraction. If beta is -1 flash was not
+                        successful.
+                - status: how the flash ended, a
+                        :class:`~yaeos.flash_status.FlashStatus`
         """
         if k0 is None:
             k0 = [0 for i in range(len(z))]
 
-        x, y, pressure, temperature, volume_x, volume_y, beta = (
+        x, y, pressure, temperature, volume_x, volume_y, beta, status = (
             yaeos_c.flash_second_order_ge(
                 self.id, z, t=temperature, k0=k0, miters=max_iter, tol=tol
             )
+        )
+        warn_flash_failure(
+            "flash_t_second_order", status, f"T = {temperature} K"
         )
 
         flash_result = {
@@ -598,6 +610,7 @@ class GeModel(ABC):
             "y": y,
             "T": temperature,
             "beta": beta,
+            "status": FlashStatus(status),
         }
 
         return flash_result
@@ -2762,9 +2775,17 @@ class ArModel(ABC):
                 - P: pressure [bar]
                 - T: temperature [K]
                 - beta: light phase fraction. If beta is -1 flash was not
-                        successful. If the iteration failed numerically,
-                        beta, x, y and the volumes are NaN and a
-                        RuntimeWarning is issued.
+                        successful, and the volumes are NaN. If the
+                        iteration failed numerically, beta, x and y are NaN
+                        too.
+                - status: how the flash ended, a
+                        :class:`~yaeos.flash_status.FlashStatus`
+
+        Warns
+        -----
+        RuntimeWarning
+            If the flash did not converge or gave NaN. There is no warning if
+            it converged without finding a split.
 
         Example
         -------
@@ -2790,7 +2811,8 @@ class ArModel(ABC):
             #   'Vy': 3.218831515959867,
             #   'P': 8.0,
             #   'T': 350.0,
-            #   'beta': 0.35975821044266726
+            #   'beta': 0.35975821044266726,
+            #   'status': <FlashStatus.SPLIT: 1>
             # }
 
             print(model.flash_pt([0.5, 0.5], 8.0, 350.0))
@@ -2798,17 +2820,11 @@ class ArModel(ABC):
         if k0 is None:
             k0 = [0 for i in range(len(z))]
 
-        x, y, pressure, temperature, volume_x, volume_y, beta = yaeos_c.flash(
-            self.id, z, p=pressure, t=temperature, k0=k0
+        conditions = f"P = {pressure} bar, T = {temperature} K"
+        x, y, pressure, temperature, volume_x, volume_y, beta, status = (
+            yaeos_c.flash(self.id, z, p=pressure, t=temperature, k0=k0)
         )
-
-        if not np.isfinite(beta):
-            warn(
-                f"flash_pt failed at P = {pressure} bar, T = {temperature} K "
-                "(NaN result); try another k0.",
-                RuntimeWarning,
-                stacklevel=2,
-            )
+        warn_flash_failure("flash_pt", status, conditions)
 
         flash_result = {
             "x": x,
@@ -2818,6 +2834,7 @@ class ArModel(ABC):
             "P": pressure,
             "T": temperature,
             "beta": beta,
+            "status": FlashStatus(status),
         }
 
         return flash_result
@@ -2864,7 +2881,15 @@ class ArModel(ABC):
                 - P: pressure [bar]
                 - T: temperature [K]
                 - beta: light phase fraction. If beta is -1 flash was not
-                        successful.
+                        successful, and the volumes are NaN.
+                - status: how the flash ended, a
+                        :class:`~yaeos.flash_status.FlashStatus`
+
+        Warns
+        -----
+        RuntimeWarning
+            If the flash did not converge or gave NaN. There is no warning if
+            it converged without finding a split.
 
         Example
         -------
@@ -2886,7 +2911,8 @@ class ArModel(ABC):
         if k0 is None:
             k0 = [0 for i in range(len(z))]
 
-        x, y, pressure, temperature, volume_x, volume_y, beta = (
+        conditions = f"P = {pressure} bar, T = {temperature} K"
+        x, y, pressure, temperature, volume_x, volume_y, beta, status = (
             yaeos_c.flash_second_order(
                 self.id,
                 z,
@@ -2898,6 +2924,7 @@ class ArModel(ABC):
                 tol=tol,
             )
         )
+        warn_flash_failure("flash_pt_second_order", status, conditions)
 
         flash_result = {
             "x": x,
@@ -2907,6 +2934,7 @@ class ArModel(ABC):
             "P": pressure,
             "T": temperature,
             "beta": beta,
+            "status": FlashStatus(status),
         }
 
         return flash_result
@@ -3011,7 +3039,15 @@ class ArModel(ABC):
                 - P: pressure [bar]
                 - T: temperature [K]
                 - beta: light phase fraction. If beta is -1 flash was not
-                        successful.
+                        successful, and the volumes are NaN.
+                - status: how the flash ended, a
+                        :class:`~yaeos.flash_status.FlashStatus`
+
+        Warns
+        -----
+        RuntimeWarning
+            If the flash did not converge or gave NaN. There is no warning if
+            it converged without finding a split.
 
         Example
         -------
@@ -3037,7 +3073,8 @@ class ArModel(ABC):
             #     'Vy': 31.706890870110417,
             #     'P': 1.0001131874567775,
             #     'T': 393.15,
-            #     'beta': 0.34063818069513246
+            #     'beta': 0.34063818069513246,
+            #     'status': <FlashStatus.SPLIT: 1>
             # }
 
             print(model.flash_vt([0.5, 0.5], 10.96, 393.15))
@@ -3045,8 +3082,11 @@ class ArModel(ABC):
         if k0 is None:
             k0 = [0 for i in range(len(z))]
 
-        x, y, pressure, temperature, volume_x, volume_y, beta = (
+        x, y, pressure, temperature, volume_x, volume_y, beta, status = (
             yaeos_c.flash_vt(self.id, z, v=volume, t=temperature, k0=k0)
+        )
+        warn_flash_failure(
+            "flash_vt", status, f"V = {volume} L/mol, T = {temperature} K"
         )
 
         flash_result = {
@@ -3057,6 +3097,7 @@ class ArModel(ABC):
             "P": pressure,
             "T": temperature,
             "beta": beta,
+            "status": FlashStatus(status),
         }
 
         return flash_result
@@ -3088,6 +3129,15 @@ class ArModel(ABC):
                 - P: pressure [bar]
                 - T: temperature [K]
                 - beta: light phase fraction
+                - status: how the flash of each point ended, an integer array
+                        with the values of
+                        :class:`~yaeos.flash_status.FlashStatus`
+
+        Warns
+        -----
+        RuntimeWarning
+            One warning for the whole grid, if there are points that did not
+            converge or gave NaN.
 
         Example
         -------
@@ -3110,9 +3160,10 @@ class ArModel(ABC):
 
             print(grid["beta"])
         """
-        xs, ys, vxs, vys, betas = yaeos_c.flash_grid(
+        xs, ys, vxs, vys, betas, statuses = yaeos_c.flash_grid(
             self.id, z, pressures, temperatures, parallel=parallel
         )
+        warn_flash_failure("flash_pt_grid", statuses)
 
         flash = {
             "x": xs,
@@ -3122,6 +3173,7 @@ class ArModel(ABC):
             "P": pressures,
             "T": temperatures,
             "beta": betas,
+            "status": statuses,
         }
 
         return flash

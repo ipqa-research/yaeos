@@ -45,8 +45,9 @@ that the returned volume is positive and finite: some implementations signal
 a failed solve with a negative value such as ``-1``.
 For a two-phase ``ArModel.flash_pt`` result, ``x`` and ``y`` are heavy- and
 light-phase mole fractions; ``beta`` is the light-phase mole fraction of the
-whole feed, not its volume fraction. The documented failure value is
-``beta == -1``. For an admissible split, check that the values are finite,
+whole feed, not its volume fraction. ``status`` tells how the flash ended:
+only ``FlashStatus.SPLIT`` is a valid split, and in the other cases
+``beta == -1``, or NaN. For an admissible split, check that the values are finite,
 that the phase compositions are normalized, and that the material balance
 ``z = (1 - beta) * x + beta * y`` holds. A converged split alone does not
 prove global stability.
@@ -68,4 +69,10 @@ or the :doc:`liquid-mixture tutorials <tutorial/gibbs_excess/gibbs_excess>`.
 .. automodule:: yaeos.core
     :members:
     :undoc-members:
+    :show-inheritance:
+
+How a flash ended
+-----------------
+
+.. autoclass:: yaeos.flash_status.FlashStatus
     :show-inheritance:
